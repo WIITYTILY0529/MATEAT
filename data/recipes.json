@@ -1,0 +1,1885 @@
+[
+  {
+    "recipe_name": "계란볶음밥",
+    "ingredients": [
+      "밥",
+      "계란",
+      "대파",
+      "식용유",
+      "간장"
+    ],
+    "cooking_time": 10,
+    "cooking_tool": [
+      "프라이팬"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "볶음밥",
+    "servings": 1,
+    "hashtag": [
+      "간단요리",
+      "계란",
+      "볶음밥"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 12,
+    "comment": 2,
+    "is_ad": false,
+    "text": "밥, 계란, 대파, 식용유, 간장을(를) 사용하는 계란볶음밥 레시피입니다.",
+    "steps": [
+      "팬에 식용유를 두르고 대파를 볶습니다.",
+      "계란을 넣어 익힙니다.",
+      "밥을 넣고 간장으로 간을 하며 볶습니다."
+    ]
+  },
+  {
+    "recipe_name": "참치마요덮밥",
+    "ingredients": [
+      "밥",
+      "참치",
+      "마요네즈",
+      "김 가루",
+      "간장"
+    ],
+    "cooking_time": 5,
+    "cooking_tool": [
+      "그릇"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "덮밥",
+    "servings": 1,
+    "hashtag": [
+      "간단요리",
+      "참치",
+      "덮밥"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 18,
+    "comment": 3,
+    "is_ad": false,
+    "text": "밥, 참치, 마요네즈, 김 가루, 간장을(를) 사용하는 참치마요덮밥 레시피입니다. 불을 사용하지 않고 만들 수 있습니다.",
+    "steps": [
+      "참치의 기름을 뺍니다.",
+      "참치와 마요네즈를 섞어 밥 위에 올립니다.",
+      "김 가루와 간장을 더합니다."
+    ]
+  },
+  {
+    "recipe_name": "김치찌개",
+    "ingredients": [
+      "김치",
+      "돼지고기",
+      "두부",
+      "대파",
+      "물"
+    ],
+    "cooking_time": 30,
+    "cooking_tool": [
+      "냄비"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "찌개",
+    "servings": 2,
+    "hashtag": [
+      "집밥",
+      "김치찌개"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 35,
+    "comment": 5,
+    "is_ad": false,
+    "text": "김치, 돼지고기, 두부, 대파, 물을(를) 사용하는 김치찌개 레시피입니다.",
+    "steps": [
+      "냄비에 돼지고기와 김치를 볶습니다.",
+      "물을 넣어 끓입니다.",
+      "두부와 대파를 넣고 충분히 익힙니다."
+    ]
+  },
+  {
+    "recipe_name": "토마토파스타",
+    "ingredients": [
+      "스파게티 면",
+      "토마토소스",
+      "마늘"
+    ],
+    "cooking_time": 20,
+    "cooking_tool": [
+      "냄비",
+      "프라이팬"
+    ],
+    "cuisine": "이탈리아",
+    "difficulty": "medium",
+    "category": "파스타",
+    "servings": 1,
+    "hashtag": [
+      "파스타",
+      "토마토"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 20,
+    "comment": 4,
+    "is_ad": true,
+    "text": "스파게티 면, 토마토소스, 마늘을(를) 사용하는 토마토파스타 레시피입니다.",
+    "steps": [
+      "스파게티 면을 삶습니다.",
+      "면을 삶는 동안 팬에서 마늘과 토마토소스를 가열합니다.",
+      "삶은 면을 소스에 넣고 섞습니다."
+    ]
+  },
+  {
+    "recipe_name": "채소볶음",
+    "ingredients": [
+      "양배추",
+      "당근",
+      "양파",
+      "간장",
+      "소금",
+      "식용유"
+    ],
+    "cooking_time": 15,
+    "cooking_tool": [
+      "프라이팬"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "볶음",
+    "servings": 2,
+    "hashtag": [
+      "채소",
+      "반찬"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 8,
+    "comment": 1,
+    "is_ad": false,
+    "text": "양배추, 당근, 양파, 간장, 소금, 식용유을(를) 사용하는 채소볶음 레시피입니다.",
+    "steps": [
+      "양배추, 당근, 양파를 먹기 좋은 크기로 썹니다.",
+      "팬에 식용유를 두르고 채소를 볶습니다.",
+      "간장과 소금으로 간을 합니다."
+    ]
+  },
+  {
+    "recipe_name": "소고기잡채",
+    "ingredients": [
+      "당면",
+      "소고기",
+      "시금치",
+      "당근",
+      "간장",
+      "설탕",
+      "참기름"
+    ],
+    "cooking_time": 40,
+    "cooking_tool": [
+      "냄비",
+      "프라이팬"
+    ],
+    "cuisine": "한국",
+    "difficulty": "medium",
+    "category": "잡채",
+    "servings": 3,
+    "hashtag": [
+      "잡채",
+      "소고기"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 42,
+    "comment": 7,
+    "is_ad": false,
+    "text": "당면, 소고기, 시금치, 당근, 간장, 설탕, 참기름을(를) 사용하는 소고기잡채 레시피입니다.",
+    "steps": [
+      "당면을 삶습니다.",
+      "소고기와 시금치, 당근을 각각 볶습니다.",
+      "모든 재료에 간장, 설탕, 참기름을 넣고 섞습니다."
+    ]
+  },
+  {
+    "recipe_name": "계란볶음밥",
+    "ingredients": [
+      "밥",
+      "계란",
+      "마늘",
+      "식용유",
+      "간장"
+    ],
+    "cooking_time": 10,
+    "cooking_tool": [
+      "프라이팬"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "볶음밥",
+    "servings": 1,
+    "hashtag": [
+      "간단요리",
+      "계란",
+      "볶음밥"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 12,
+    "comment": 2,
+    "is_ad": false,
+    "text": "밥, 계란, 마늘, 식용유, 간장을(를) 사용하는 계란볶음밥 레시피입니다.",
+    "steps": [
+      "팬에 식용유를 두르고 마늘을 볶습니다.",
+      "계란을 넣어 익힙니다.",
+      "밥을 넣고 간장으로 간을 하며 볶습니다."
+    ]
+  },
+  {
+    "recipe_name": "김치찌개",
+    "ingredients": [
+      "김치",
+      "참치",
+      "두부",
+      "대파",
+      "물"
+    ],
+    "cooking_time": 20,
+    "cooking_tool": [
+      "냄비"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "찌개",
+    "servings": 2,
+    "hashtag": [
+      "김치찌개",
+      "찌개",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 17,
+    "comment": 3,
+    "is_ad": false,
+    "text": "김치, 참치, 두부, 대파, 물을(를) 사용하는 김치찌개 레시피입니다. 돼지고기를 사용하지 않는 참치 버전입니다.",
+    "steps": [
+      "냄비에 김치와 물을 넣고 끓입니다.",
+      "참치와 두부를 넣고 끓인 뒤 대파를 넣습니다."
+    ]
+  },
+  {
+    "recipe_name": "김치찌개",
+    "ingredients": [
+      "김치",
+      "두부",
+      "버섯",
+      "양파",
+      "물"
+    ],
+    "cooking_time": 25,
+    "cooking_tool": [
+      "냄비"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "찌개",
+    "servings": 2,
+    "hashtag": [
+      "김치찌개",
+      "찌개",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 34,
+    "comment": 6,
+    "is_ad": false,
+    "text": "김치, 두부, 버섯, 양파, 물을(를) 사용하는 김치찌개 레시피입니다. 돼지고기와 대파를 사용하지 않는 버전입니다.",
+    "steps": [
+      "김치와 양파를 냄비에 넣고 물을 부어 끓입니다.",
+      "버섯과 두부를 넣고 익힙니다."
+    ]
+  },
+  {
+    "recipe_name": "토마토파스타",
+    "ingredients": [
+      "스파게티 면",
+      "토마토소스",
+      "양파"
+    ],
+    "cooking_time": 20,
+    "cooking_tool": [
+      "냄비",
+      "프라이팬"
+    ],
+    "cuisine": "이탈리아",
+    "difficulty": "easy",
+    "category": "파스타",
+    "servings": 1,
+    "hashtag": [
+      "토마토파스타",
+      "파스타",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 51,
+    "comment": 9,
+    "is_ad": false,
+    "text": "스파게티 면, 토마토소스, 양파을(를) 사용하는 토마토파스타 레시피입니다. 마늘을 사용하지 않습니다.",
+    "steps": [
+      "냄비에 물을 준비해 면을 삶습니다.",
+      "프라이팬에서 토마토소스와 잘게 썬 양파를 끓인 뒤 면을 넣고 섞습니다."
+    ]
+  },
+  {
+    "recipe_name": "채소볶음",
+    "ingredients": [
+      "양배추",
+      "당근",
+      "버섯",
+      "간장",
+      "식용유"
+    ],
+    "cooking_time": 12,
+    "cooking_tool": [
+      "프라이팬"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "볶음",
+    "servings": 2,
+    "hashtag": [
+      "채소볶음",
+      "볶음",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 68,
+    "comment": 12,
+    "is_ad": false,
+    "text": "양배추, 당근, 버섯, 간장, 식용유을(를) 사용하는 채소볶음 레시피입니다. 양파를 사용하지 않습니다.",
+    "steps": [
+      "양배추와 당근, 버섯을 썹니다.",
+      "프라이팬에 식용유를 두르고 채소를 볶은 뒤 간장으로 간합니다."
+    ]
+  },
+  {
+    "recipe_name": "참치마요덮밥",
+    "ingredients": [
+      "밥",
+      "참치",
+      "마요네즈",
+      "계란",
+      "간장"
+    ],
+    "cooking_time": 10,
+    "cooking_tool": [
+      "프라이팬",
+      "그릇"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "덮밥",
+    "servings": 1,
+    "hashtag": [
+      "참치마요덮밥",
+      "덮밥",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 85,
+    "comment": 15,
+    "is_ad": false,
+    "text": "밥, 참치, 마요네즈, 계란, 간장을(를) 사용하는 참치마요덮밥 레시피입니다. 김 가루를 사용하지 않는 버전입니다.",
+    "steps": [
+      "팬에서 계란을 익힙니다.",
+      "그릇에 밥을 담고 참치와 계란을 올립니다.",
+      "마요네즈와 간장을 더합니다."
+    ]
+  },
+  {
+    "recipe_name": "된장찌개",
+    "ingredients": [
+      "된장",
+      "두부",
+      "애호박",
+      "양파",
+      "감자",
+      "물"
+    ],
+    "cooking_time": 25,
+    "cooking_tool": [
+      "냄비"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "찌개",
+    "servings": 2,
+    "hashtag": [
+      "된장찌개",
+      "찌개",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 102,
+    "comment": 18,
+    "is_ad": false,
+    "text": "된장, 두부, 애호박, 양파, 감자, 물을(를) 사용하는 된장찌개 레시피입니다.",
+    "steps": [
+      "물에 된장을 풀고 썬 감자를 넣어 끓입니다.",
+      "감자가 익기 시작하면 애호박과 양파를 넣습니다.",
+      "두부를 넣고 한 번 더 끓입니다."
+    ]
+  },
+  {
+    "recipe_name": "순두부찌개",
+    "ingredients": [
+      "순두부",
+      "계란",
+      "양파",
+      "고춧가루",
+      "식용유",
+      "소금",
+      "물"
+    ],
+    "cooking_time": 20,
+    "cooking_tool": [
+      "냄비"
+    ],
+    "cuisine": "한국",
+    "difficulty": "medium",
+    "category": "찌개",
+    "servings": 2,
+    "hashtag": [
+      "순두부찌개",
+      "찌개",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 119,
+    "comment": 0,
+    "is_ad": false,
+    "text": "순두부, 계란, 양파, 고춧가루, 식용유, 소금, 물을(를) 사용하는 순두부찌개 레시피입니다.",
+    "steps": [
+      "냄비에 식용유와 고춧가루를 넣고 약한 불에서 짧게 볶습니다.",
+      "양파와 물을 넣고 끓입니다.",
+      "순두부와 계란을 넣어 익히고 소금으로 간합니다."
+    ]
+  },
+  {
+    "recipe_name": "미역국",
+    "ingredients": [
+      "미역",
+      "소고기",
+      "참기름",
+      "간장",
+      "물"
+    ],
+    "cooking_time": 35,
+    "cooking_tool": [
+      "냄비"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "국",
+    "servings": 3,
+    "hashtag": [
+      "미역국",
+      "국",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 136,
+    "comment": 3,
+    "is_ad": false,
+    "text": "미역, 소고기, 참기름, 간장, 물을(를) 사용하는 미역국 레시피입니다.",
+    "steps": [
+      "미역을 물에 불려 씻습니다.",
+      "참기름을 두른 냄비에서 소고기와 미역을 볶습니다.",
+      "물을 넣어 끓이고 간장으로 간합니다."
+    ]
+  },
+  {
+    "recipe_name": "콩나물국",
+    "ingredients": [
+      "콩나물",
+      "마늘",
+      "대파",
+      "소금",
+      "물"
+    ],
+    "cooking_time": 15,
+    "cooking_tool": [
+      "냄비"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "국",
+    "servings": 2,
+    "hashtag": [
+      "콩나물국",
+      "국",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 153,
+    "comment": 6,
+    "is_ad": false,
+    "text": "콩나물, 마늘, 대파, 소금, 물을(를) 사용하는 콩나물국 레시피입니다.",
+    "steps": [
+      "씻은 콩나물과 물을 냄비에 넣고 끓입니다.",
+      "마늘과 대파를 넣고 충분히 익힌 뒤 소금으로 간합니다."
+    ]
+  },
+  {
+    "recipe_name": "감자수프",
+    "ingredients": [
+      "감자",
+      "양파",
+      "우유",
+      "버터",
+      "소금",
+      "물"
+    ],
+    "cooking_time": 30,
+    "cooking_tool": [
+      "냄비",
+      "블렌더"
+    ],
+    "cuisine": "프랑스",
+    "difficulty": "medium",
+    "category": "수프",
+    "servings": 2,
+    "hashtag": [
+      "감자수프",
+      "수프",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 170,
+    "comment": 9,
+    "is_ad": false,
+    "text": "감자, 양파, 우유, 버터, 소금, 물을(를) 사용하는 감자수프 레시피입니다.",
+    "steps": [
+      "냄비에서 버터와 양파를 볶습니다.",
+      "감자와 물을 넣고 부드럽게 익힌 뒤 블렌더로 갑니다.",
+      "냄비에 다시 담아 우유를 넣고 데운 뒤 소금으로 간합니다."
+    ]
+  },
+  {
+    "recipe_name": "김치볶음밥",
+    "ingredients": [
+      "밥",
+      "김치",
+      "대파",
+      "식용유",
+      "간장"
+    ],
+    "cooking_time": 12,
+    "cooking_tool": [
+      "프라이팬"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "볶음밥",
+    "servings": 1,
+    "hashtag": [
+      "김치볶음밥",
+      "볶음밥",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 187,
+    "comment": 12,
+    "is_ad": true,
+    "text": "밥, 김치, 대파, 식용유, 간장을(를) 사용하는 김치볶음밥 레시피입니다.",
+    "steps": [
+      "팬에 식용유를 두르고 대파와 김치를 볶습니다.",
+      "밥을 넣고 고르게 섞으며 볶은 뒤 간장으로 간합니다."
+    ]
+  },
+  {
+    "recipe_name": "새우볶음밥",
+    "ingredients": [
+      "밥",
+      "새우",
+      "계란",
+      "당근",
+      "식용유",
+      "소금"
+    ],
+    "cooking_time": 15,
+    "cooking_tool": [
+      "프라이팬"
+    ],
+    "cuisine": "중국",
+    "difficulty": "easy",
+    "category": "볶음밥",
+    "servings": 1,
+    "hashtag": [
+      "새우볶음밥",
+      "볶음밥",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 3,
+    "comment": 15,
+    "is_ad": false,
+    "text": "밥, 새우, 계란, 당근, 식용유, 소금을(를) 사용하는 새우볶음밥 레시피입니다.",
+    "steps": [
+      "팬에 식용유를 두르고 잘게 썬 당근과 새우를 익힙니다.",
+      "계란을 넣고 저어 익힌 뒤 밥을 넣어 볶고 소금으로 간합니다."
+    ]
+  },
+  {
+    "recipe_name": "비빔밥",
+    "ingredients": [
+      "밥",
+      "시금치",
+      "당근",
+      "콩나물",
+      "고추장",
+      "참기름",
+      "소금",
+      "물"
+    ],
+    "cooking_time": 30,
+    "cooking_tool": [
+      "냄비",
+      "그릇"
+    ],
+    "cuisine": "한국",
+    "difficulty": "medium",
+    "category": "비빔밥",
+    "servings": 2,
+    "hashtag": [
+      "비빔밥",
+      "비빔밥",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 20,
+    "comment": 18,
+    "is_ad": false,
+    "text": "밥, 시금치, 당근, 콩나물, 고추장, 참기름, 소금, 물을(를) 사용하는 비빔밥 레시피입니다.",
+    "steps": [
+      "냄비에서 시금치와 콩나물, 잘게 썬 당근을 각각 물에 익힙니다.",
+      "채소를 건져 소금과 참기름으로 간합니다.",
+      "그릇에 밥과 채소를 담고 고추장을 넣어 비빕니다."
+    ]
+  },
+  {
+    "recipe_name": "카레라이스",
+    "ingredients": [
+      "밥",
+      "카레가루",
+      "감자",
+      "당근",
+      "양파",
+      "닭고기",
+      "식용유",
+      "물"
+    ],
+    "cooking_time": 35,
+    "cooking_tool": [
+      "냄비"
+    ],
+    "cuisine": "일본",
+    "difficulty": "easy",
+    "category": "카레",
+    "servings": 3,
+    "hashtag": [
+      "카레라이스",
+      "카레",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 37,
+    "comment": 0,
+    "is_ad": false,
+    "text": "밥, 카레가루, 감자, 당근, 양파, 닭고기, 식용유, 물을(를) 사용하는 카레라이스 레시피입니다.",
+    "steps": [
+      "감자와 당근, 양파, 닭고기를 썹니다.",
+      "냄비에 식용유를 두르고 재료를 볶다가 물을 넣어 익힙니다.",
+      "카레가루를 풀어 끓이고 밥과 함께 담습니다."
+    ]
+  },
+  {
+    "recipe_name": "오므라이스",
+    "ingredients": [
+      "밥",
+      "계란",
+      "양파",
+      "당근",
+      "케첩",
+      "식용유",
+      "소금"
+    ],
+    "cooking_time": 20,
+    "cooking_tool": [
+      "프라이팬"
+    ],
+    "cuisine": "일본",
+    "difficulty": "medium",
+    "category": "볶음밥",
+    "servings": 1,
+    "hashtag": [
+      "오므라이스",
+      "볶음밥",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 54,
+    "comment": 3,
+    "is_ad": false,
+    "text": "밥, 계란, 양파, 당근, 케첩, 식용유, 소금을(를) 사용하는 오므라이스 레시피입니다.",
+    "steps": [
+      "식용유를 두른 팬에서 양파와 당근을 볶고 밥과 케첩을 넣어 볶습니다.",
+      "소금으로 간한 계란을 얇게 익혀 볶음밥을 감쌉니다."
+    ]
+  },
+  {
+    "recipe_name": "소고기덮밥",
+    "ingredients": [
+      "밥",
+      "소고기",
+      "양파",
+      "간장",
+      "설탕",
+      "물"
+    ],
+    "cooking_time": 20,
+    "cooking_tool": [
+      "프라이팬"
+    ],
+    "cuisine": "일본",
+    "difficulty": "easy",
+    "category": "덮밥",
+    "servings": 2,
+    "hashtag": [
+      "소고기덮밥",
+      "덮밥",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 71,
+    "comment": 6,
+    "is_ad": false,
+    "text": "밥, 소고기, 양파, 간장, 설탕, 물을(를) 사용하는 소고기덮밥 레시피입니다.",
+    "steps": [
+      "팬에 간장과 설탕, 물을 넣고 끓입니다.",
+      "양파와 소고기를 넣어 익힙니다.",
+      "그릇에 담은 밥 위에 올립니다."
+    ]
+  },
+  {
+    "recipe_name": "두부덮밥",
+    "ingredients": [
+      "밥",
+      "두부",
+      "양파",
+      "간장",
+      "식용유",
+      "물"
+    ],
+    "cooking_time": 15,
+    "cooking_tool": [
+      "프라이팬"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "덮밥",
+    "servings": 1,
+    "hashtag": [
+      "두부덮밥",
+      "덮밥",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 88,
+    "comment": 9,
+    "is_ad": false,
+    "text": "밥, 두부, 양파, 간장, 식용유, 물을(를) 사용하는 두부덮밥 레시피입니다.",
+    "steps": [
+      "식용유를 두른 팬에서 두부를 노릇하게 굽습니다.",
+      "양파와 간장, 물을 넣고 끓인 뒤 밥 위에 올립니다."
+    ]
+  },
+  {
+    "recipe_name": "잔치국수",
+    "ingredients": [
+      "소면",
+      "애호박",
+      "당근",
+      "간장",
+      "소금",
+      "물"
+    ],
+    "cooking_time": 20,
+    "cooking_tool": [
+      "냄비"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "국수",
+    "servings": 2,
+    "hashtag": [
+      "잔치국수",
+      "국수",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 105,
+    "comment": 12,
+    "is_ad": false,
+    "text": "소면, 애호박, 당근, 간장, 소금, 물을(를) 사용하는 잔치국수 레시피입니다.",
+    "steps": [
+      "소면을 삶아 물에 헹굽니다.",
+      "냄비에 새 물을 넣고 애호박과 당근을 끓인 뒤 간장과 소금으로 간합니다.",
+      "소면을 넣고 데웁니다."
+    ]
+  },
+  {
+    "recipe_name": "비빔국수",
+    "ingredients": [
+      "소면",
+      "오이",
+      "고추장",
+      "식초",
+      "설탕",
+      "참기름",
+      "물"
+    ],
+    "cooking_time": 15,
+    "cooking_tool": [
+      "냄비",
+      "그릇"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "국수",
+    "servings": 1,
+    "hashtag": [
+      "비빔국수",
+      "국수",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 122,
+    "comment": 15,
+    "is_ad": false,
+    "text": "소면, 오이, 고추장, 식초, 설탕, 참기름, 물을(를) 사용하는 비빔국수 레시피입니다.",
+    "steps": [
+      "소면을 삶아 찬물에 헹굽니다.",
+      "그릇에서 고추장과 식초, 설탕, 참기름을 섞습니다.",
+      "면과 썬 오이를 넣고 비빕니다."
+    ]
+  },
+  {
+    "recipe_name": "크림파스타",
+    "ingredients": [
+      "스파게티 면",
+      "우유",
+      "생크림",
+      "버섯",
+      "버터",
+      "소금",
+      "물"
+    ],
+    "cooking_time": 25,
+    "cooking_tool": [
+      "냄비",
+      "프라이팬"
+    ],
+    "cuisine": "이탈리아",
+    "difficulty": "medium",
+    "category": "파스타",
+    "servings": 2,
+    "hashtag": [
+      "크림파스타",
+      "파스타",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 139,
+    "comment": 18,
+    "is_ad": false,
+    "text": "스파게티 면, 우유, 생크림, 버섯, 버터, 소금, 물을(를) 사용하는 크림파스타 레시피입니다.",
+    "steps": [
+      "냄비에서 면을 삶습니다.",
+      "팬에서 버터와 버섯을 볶고 우유와 생크림을 넣어 끓입니다.",
+      "면을 넣고 섞은 뒤 소금으로 간합니다."
+    ]
+  },
+  {
+    "recipe_name": "알리오올리오",
+    "ingredients": [
+      "스파게티 면",
+      "마늘",
+      "올리브유",
+      "소금",
+      "물"
+    ],
+    "cooking_time": 20,
+    "cooking_tool": [
+      "냄비",
+      "프라이팬"
+    ],
+    "cuisine": "이탈리아",
+    "difficulty": "medium",
+    "category": "파스타",
+    "servings": 1,
+    "hashtag": [
+      "알리오올리오",
+      "파스타",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 156,
+    "comment": 0,
+    "is_ad": false,
+    "text": "스파게티 면, 마늘, 올리브유, 소금, 물을(를) 사용하는 알리오올리오 레시피입니다.",
+    "steps": [
+      "소금을 넣은 물에서 면을 삶습니다.",
+      "팬에서 올리브유와 얇게 썬 마늘을 약한 불로 익힙니다.",
+      "면과 약간의 면 삶은 물을 넣고 섞습니다."
+    ]
+  },
+  {
+    "recipe_name": "메밀소바",
+    "ingredients": [
+      "메밀면",
+      "간장",
+      "설탕",
+      "무",
+      "김 가루",
+      "물"
+    ],
+    "cooking_time": 15,
+    "cooking_tool": [
+      "냄비",
+      "그릇"
+    ],
+    "cuisine": "일본",
+    "difficulty": "easy",
+    "category": "국수",
+    "servings": 1,
+    "hashtag": [
+      "메밀소바",
+      "국수",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 173,
+    "comment": 3,
+    "is_ad": true,
+    "text": "메밀면, 간장, 설탕, 무, 김 가루, 물을(를) 사용하는 메밀소바 레시피입니다.",
+    "steps": [
+      "냄비에 간장과 설탕, 물을 넣고 끓여 식힙니다.",
+      "메밀면을 삶아 찬물에 헹굽니다.",
+      "그릇에 면과 국물을 담고 간 무와 김 가루를 올립니다."
+    ]
+  },
+  {
+    "recipe_name": "떡볶이",
+    "ingredients": [
+      "떡",
+      "어묵",
+      "고추장",
+      "설탕",
+      "대파",
+      "물"
+    ],
+    "cooking_time": 20,
+    "cooking_tool": [
+      "냄비"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "분식",
+    "servings": 2,
+    "hashtag": [
+      "떡볶이",
+      "분식",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 190,
+    "comment": 6,
+    "is_ad": false,
+    "text": "떡, 어묵, 고추장, 설탕, 대파, 물을(를) 사용하는 떡볶이 레시피입니다.",
+    "steps": [
+      "냄비에 물과 고추장, 설탕을 넣고 끓입니다.",
+      "떡과 어묵을 넣고 저으며 익힙니다.",
+      "대파를 넣고 국물이 걸쭉해질 때까지 끓입니다."
+    ]
+  },
+  {
+    "recipe_name": "감자조림",
+    "ingredients": [
+      "감자",
+      "간장",
+      "설탕",
+      "식용유",
+      "물"
+    ],
+    "cooking_time": 25,
+    "cooking_tool": [
+      "냄비"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "조림",
+    "servings": 2,
+    "hashtag": [
+      "감자조림",
+      "조림",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 6,
+    "comment": 9,
+    "is_ad": false,
+    "text": "감자, 간장, 설탕, 식용유, 물을(를) 사용하는 감자조림 레시피입니다.",
+    "steps": [
+      "감자를 썰어 식용유를 두른 냄비에서 볶습니다.",
+      "간장과 설탕, 물을 넣고 감자가 익을 때까지 조립니다."
+    ]
+  },
+  {
+    "recipe_name": "두부조림",
+    "ingredients": [
+      "두부",
+      "간장",
+      "고춧가루",
+      "마늘",
+      "대파",
+      "식용유",
+      "물"
+    ],
+    "cooking_time": 20,
+    "cooking_tool": [
+      "프라이팬"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "조림",
+    "servings": 2,
+    "hashtag": [
+      "두부조림",
+      "조림",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 23,
+    "comment": 12,
+    "is_ad": false,
+    "text": "두부, 간장, 고춧가루, 마늘, 대파, 식용유, 물을(를) 사용하는 두부조림 레시피입니다.",
+    "steps": [
+      "팬에 식용유를 두르고 두부를 굽습니다.",
+      "간장과 고춧가루, 마늘, 물을 섞어 붓습니다.",
+      "대파를 넣고 양념이 배도록 조립니다."
+    ]
+  },
+  {
+    "recipe_name": "고등어조림",
+    "ingredients": [
+      "고등어",
+      "무",
+      "간장",
+      "고춧가루",
+      "마늘",
+      "양파",
+      "물"
+    ],
+    "cooking_time": 40,
+    "cooking_tool": [
+      "냄비"
+    ],
+    "cuisine": "한국",
+    "difficulty": "medium",
+    "category": "조림",
+    "servings": 3,
+    "hashtag": [
+      "고등어조림",
+      "조림",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 40,
+    "comment": 15,
+    "is_ad": false,
+    "text": "고등어, 무, 간장, 고춧가루, 마늘, 양파, 물을(를) 사용하는 고등어조림 레시피입니다.",
+    "steps": [
+      "냄비에 무와 물을 넣어 먼저 끓입니다.",
+      "고등어와 양파를 올리고 간장, 고춧가루, 마늘을 넣습니다.",
+      "생선과 무가 충분히 익도록 조립니다."
+    ]
+  },
+  {
+    "recipe_name": "제육볶음",
+    "ingredients": [
+      "돼지고기",
+      "양파",
+      "고추장",
+      "간장",
+      "설탕",
+      "마늘",
+      "식용유"
+    ],
+    "cooking_time": 25,
+    "cooking_tool": [
+      "프라이팬",
+      "그릇"
+    ],
+    "cuisine": "한국",
+    "difficulty": "medium",
+    "category": "볶음",
+    "servings": 2,
+    "hashtag": [
+      "제육볶음",
+      "볶음",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 57,
+    "comment": 18,
+    "is_ad": false,
+    "text": "돼지고기, 양파, 고추장, 간장, 설탕, 마늘, 식용유을(를) 사용하는 제육볶음 레시피입니다.",
+    "steps": [
+      "그릇에 돼지고기와 고추장, 간장, 설탕, 마늘을 넣고 섞습니다.",
+      "식용유를 두른 팬에서 고기를 볶고 양파를 넣어 함께 충분히 익힙니다."
+    ]
+  },
+  {
+    "recipe_name": "버섯볶음",
+    "ingredients": [
+      "버섯",
+      "양파",
+      "간장",
+      "참기름"
+    ],
+    "cooking_time": 10,
+    "cooking_tool": [
+      "프라이팬"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "볶음",
+    "servings": 2,
+    "hashtag": [
+      "버섯볶음",
+      "볶음",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 74,
+    "comment": 0,
+    "is_ad": false,
+    "text": "버섯, 양파, 간장, 참기름을(를) 사용하는 버섯볶음 레시피입니다.",
+    "steps": [
+      "팬에 참기름을 두르고 양파와 버섯을 볶습니다.",
+      "재료가 익으면 간장으로 간합니다."
+    ]
+  },
+  {
+    "recipe_name": "시금치무침",
+    "ingredients": [
+      "시금치",
+      "마늘",
+      "참기름",
+      "소금",
+      "물"
+    ],
+    "cooking_time": 10,
+    "cooking_tool": [
+      "냄비",
+      "그릇"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "무침",
+    "servings": 2,
+    "hashtag": [
+      "시금치무침",
+      "무침",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 91,
+    "comment": 3,
+    "is_ad": false,
+    "text": "시금치, 마늘, 참기름, 소금, 물을(를) 사용하는 시금치무침 레시피입니다.",
+    "steps": [
+      "시금치를 끓는 물에 데친 뒤 찬물에 헹구고 물기를 짭니다.",
+      "그릇에서 마늘과 참기름, 소금을 넣고 무칩니다."
+    ]
+  },
+  {
+    "recipe_name": "오이무침",
+    "ingredients": [
+      "오이",
+      "고춧가루",
+      "식초",
+      "설탕",
+      "소금"
+    ],
+    "cooking_time": 10,
+    "cooking_tool": [
+      "그릇"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "무침",
+    "servings": 2,
+    "hashtag": [
+      "오이무침",
+      "무침",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 108,
+    "comment": 6,
+    "is_ad": false,
+    "text": "오이, 고춧가루, 식초, 설탕, 소금을(를) 사용하는 오이무침 레시피입니다.",
+    "steps": [
+      "오이를 썰어 소금을 뿌린 뒤 나온 물을 버립니다.",
+      "고춧가루와 식초, 설탕을 넣고 무칩니다."
+    ]
+  },
+  {
+    "recipe_name": "계란말이",
+    "ingredients": [
+      "계란",
+      "당근",
+      "대파",
+      "소금",
+      "식용유"
+    ],
+    "cooking_time": 15,
+    "cooking_tool": [
+      "프라이팬",
+      "그릇"
+    ],
+    "cuisine": "한국",
+    "difficulty": "medium",
+    "category": "부침",
+    "servings": 2,
+    "hashtag": [
+      "계란말이",
+      "부침",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 125,
+    "comment": 9,
+    "is_ad": false,
+    "text": "계란, 당근, 대파, 소금, 식용유을(를) 사용하는 계란말이 레시피입니다.",
+    "steps": [
+      "그릇에서 계란과 잘게 썬 당근, 대파, 소금을 섞습니다.",
+      "팬에 식용유를 두르고 계란물을 조금씩 부어 익히며 말아 줍니다."
+    ]
+  },
+  {
+    "recipe_name": "감자전",
+    "ingredients": [
+      "감자",
+      "소금",
+      "식용유"
+    ],
+    "cooking_time": 20,
+    "cooking_tool": [
+      "강판",
+      "프라이팬",
+      "그릇"
+    ],
+    "cuisine": "한국",
+    "difficulty": "easy",
+    "category": "부침",
+    "servings": 2,
+    "hashtag": [
+      "감자전",
+      "부침",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 142,
+    "comment": 12,
+    "is_ad": false,
+    "text": "감자, 소금, 식용유을(를) 사용하는 감자전 레시피입니다.",
+    "steps": [
+      "감자를 강판에 갈아 그릇에 담고 소금으로 간합니다.",
+      "식용유를 두른 팬에 얇게 펴서 양면을 노릇하게 굽습니다."
+    ]
+  },
+  {
+    "recipe_name": "닭볶음탕",
+    "ingredients": [
+      "닭고기",
+      "감자",
+      "당근",
+      "양파",
+      "고추장",
+      "간장",
+      "설탕",
+      "물"
+    ],
+    "cooking_time": 45,
+    "cooking_tool": [
+      "냄비"
+    ],
+    "cuisine": "한국",
+    "difficulty": "medium",
+    "category": "탕",
+    "servings": 3,
+    "hashtag": [
+      "닭볶음탕",
+      "탕",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 159,
+    "comment": 15,
+    "is_ad": true,
+    "text": "닭고기, 감자, 당근, 양파, 고추장, 간장, 설탕, 물을(를) 사용하는 닭볶음탕 레시피입니다.",
+    "steps": [
+      "냄비에 닭고기와 물을 넣어 끓입니다.",
+      "감자와 당근, 양파를 넣고 고추장, 간장, 설탕으로 간합니다.",
+      "닭고기와 감자가 충분히 익도록 끓입니다."
+    ]
+  },
+  {
+    "recipe_name": "찜닭",
+    "ingredients": [
+      "닭고기",
+      "당면",
+      "감자",
+      "양파",
+      "간장",
+      "설탕",
+      "마늘",
+      "물"
+    ],
+    "cooking_time": 50,
+    "cooking_tool": [
+      "냄비"
+    ],
+    "cuisine": "한국",
+    "difficulty": "medium",
+    "category": "찜",
+    "servings": 3,
+    "hashtag": [
+      "찜닭",
+      "찜",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 176,
+    "comment": 18,
+    "is_ad": false,
+    "text": "닭고기, 당면, 감자, 양파, 간장, 설탕, 마늘, 물을(를) 사용하는 찜닭 레시피입니다.",
+    "steps": [
+      "당면을 물에 불립니다.",
+      "냄비에 닭고기와 감자, 양파, 간장, 설탕, 마늘, 물을 넣고 끓입니다.",
+      "닭고기가 익으면 당면을 넣고 익힙니다."
+    ]
+  },
+  {
+    "recipe_name": "채소샐러드",
+    "ingredients": [
+      "양상추",
+      "오이",
+      "토마토",
+      "올리브유",
+      "식초",
+      "소금"
+    ],
+    "cooking_time": 8,
+    "cooking_tool": [
+      "그릇"
+    ],
+    "cuisine": "서양식",
+    "difficulty": "easy",
+    "category": "샐러드",
+    "servings": 2,
+    "hashtag": [
+      "채소샐러드",
+      "샐러드",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 193,
+    "comment": 0,
+    "is_ad": false,
+    "text": "양상추, 오이, 토마토, 올리브유, 식초, 소금을(를) 사용하는 채소샐러드 레시피입니다.",
+    "steps": [
+      "양상추와 오이, 토마토를 씻어 썹니다.",
+      "올리브유와 식초, 소금을 섞어 드레싱을 만들고 채소와 가볍게 버무립니다."
+    ]
+  },
+  {
+    "recipe_name": "감자샐러드",
+    "ingredients": [
+      "감자",
+      "오이",
+      "마요네즈",
+      "소금",
+      "물"
+    ],
+    "cooking_time": 25,
+    "cooking_tool": [
+      "냄비",
+      "그릇"
+    ],
+    "cuisine": "서양식",
+    "difficulty": "easy",
+    "category": "샐러드",
+    "servings": 2,
+    "hashtag": [
+      "감자샐러드",
+      "샐러드",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 9,
+    "comment": 3,
+    "is_ad": false,
+    "text": "감자, 오이, 마요네즈, 소금, 물을(를) 사용하는 감자샐러드 레시피입니다.",
+    "steps": [
+      "냄비에서 감자를 삶아 그릇에 담고 으깹니다.",
+      "잘게 썬 오이와 마요네즈, 소금을 넣고 섞습니다."
+    ]
+  },
+  {
+    "recipe_name": "계란샌드위치",
+    "ingredients": [
+      "식빵",
+      "계란",
+      "마요네즈",
+      "소금",
+      "물"
+    ],
+    "cooking_time": 20,
+    "cooking_tool": [
+      "냄비",
+      "그릇"
+    ],
+    "cuisine": "서양식",
+    "difficulty": "easy",
+    "category": "샌드위치",
+    "servings": 1,
+    "hashtag": [
+      "계란샌드위치",
+      "샌드위치",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 26,
+    "comment": 6,
+    "is_ad": false,
+    "text": "식빵, 계란, 마요네즈, 소금, 물을(를) 사용하는 계란샌드위치 레시피입니다.",
+    "steps": [
+      "계란을 물에 삶아 껍질을 벗깁니다.",
+      "그릇에서 계란을 으깨 마요네즈와 소금을 섞습니다.",
+      "식빵 사이에 계란 속을 넣습니다."
+    ]
+  },
+  {
+    "recipe_name": "프렌치토스트",
+    "ingredients": [
+      "식빵",
+      "계란",
+      "우유",
+      "버터",
+      "설탕"
+    ],
+    "cooking_time": 10,
+    "cooking_tool": [
+      "프라이팬",
+      "그릇"
+    ],
+    "cuisine": "프랑스",
+    "difficulty": "easy",
+    "category": "토스트",
+    "servings": 1,
+    "hashtag": [
+      "프렌치토스트",
+      "토스트",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 43,
+    "comment": 9,
+    "is_ad": false,
+    "text": "식빵, 계란, 우유, 버터, 설탕을(를) 사용하는 프렌치토스트 레시피입니다.",
+    "steps": [
+      "그릇에서 계란과 우유를 섞고 식빵을 적십니다.",
+      "팬에 버터를 녹이고 식빵의 양면을 익힙니다.",
+      "설탕을 뿌립니다."
+    ]
+  },
+  {
+    "recipe_name": "팬케이크",
+    "ingredients": [
+      "밀가루",
+      "계란",
+      "우유",
+      "베이킹파우더",
+      "설탕",
+      "식용유"
+    ],
+    "cooking_time": 20,
+    "cooking_tool": [
+      "프라이팬",
+      "그릇"
+    ],
+    "cuisine": "미국",
+    "difficulty": "easy",
+    "category": "디저트",
+    "servings": 2,
+    "hashtag": [
+      "팬케이크",
+      "디저트",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 60,
+    "comment": 12,
+    "is_ad": false,
+    "text": "밀가루, 계란, 우유, 베이킹파우더, 설탕, 식용유을(를) 사용하는 팬케이크 레시피입니다.",
+    "steps": [
+      "그릇에서 밀가루와 베이킹파우더, 설탕을 섞고 계란과 우유를 넣어 반죽합니다.",
+      "식용유를 얇게 두른 팬에서 반죽의 양면을 익힙니다."
+    ]
+  },
+  {
+    "recipe_name": "마파두부",
+    "ingredients": [
+      "두부",
+      "돼지고기",
+      "양파",
+      "두반장",
+      "간장",
+      "식용유",
+      "물"
+    ],
+    "cooking_time": 25,
+    "cooking_tool": [
+      "프라이팬"
+    ],
+    "cuisine": "중국",
+    "difficulty": "medium",
+    "category": "볶음",
+    "servings": 2,
+    "hashtag": [
+      "마파두부",
+      "볶음",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 77,
+    "comment": 15,
+    "is_ad": false,
+    "text": "두부, 돼지고기, 양파, 두반장, 간장, 식용유, 물을(를) 사용하는 마파두부 레시피입니다.",
+    "steps": [
+      "팬에 식용유를 두르고 돼지고기와 양파를 충분히 볶습니다.",
+      "두반장과 간장, 물을 넣고 끓인 뒤 두부를 넣어 양념이 배도록 익힙니다."
+    ]
+  },
+  {
+    "recipe_name": "닭고기타코",
+    "ingredients": [
+      "토르티야",
+      "닭고기",
+      "양상추",
+      "토마토",
+      "소금",
+      "식용유"
+    ],
+    "cooking_time": 25,
+    "cooking_tool": [
+      "프라이팬"
+    ],
+    "cuisine": "멕시코",
+    "difficulty": "medium",
+    "category": "타코",
+    "servings": 2,
+    "hashtag": [
+      "닭고기타코",
+      "타코",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 94,
+    "comment": 18,
+    "is_ad": false,
+    "text": "토르티야, 닭고기, 양상추, 토마토, 소금, 식용유을(를) 사용하는 닭고기타코 레시피입니다.",
+    "steps": [
+      "닭고기에 소금으로 간하고 식용유를 두른 팬에서 충분히 익힙니다.",
+      "토르티야를 팬에서 데운 뒤 닭고기와 썬 양상추, 토마토를 올려 접습니다."
+    ]
+  },
+  {
+    "recipe_name": "구운채소",
+    "ingredients": [
+      "감자",
+      "당근",
+      "양파",
+      "올리브유",
+      "소금"
+    ],
+    "cooking_time": 30,
+    "cooking_tool": [
+      "오븐",
+      "그릇"
+    ],
+    "cuisine": "서양식",
+    "difficulty": "easy",
+    "category": "구이",
+    "servings": 2,
+    "hashtag": [
+      "구운채소",
+      "구이",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 111,
+    "comment": 0,
+    "is_ad": false,
+    "text": "감자, 당근, 양파, 올리브유, 소금을(를) 사용하는 구운채소 레시피입니다.",
+    "steps": [
+      "채소를 비슷한 크기로 썰고 그릇에서 올리브유와 소금을 묻힙니다.",
+      "오븐을 200도로 예열한 뒤 채소를 20분가량 굽고 익은 정도를 확인합니다."
+    ]
+  },
+  {
+    "recipe_name": "초콜릿머핀",
+    "ingredients": [
+      "밀가루",
+      "코코아가루",
+      "계란",
+      "우유",
+      "설탕",
+      "버터",
+      "베이킹파우더"
+    ],
+    "cooking_time": 40,
+    "cooking_tool": [
+      "오븐",
+      "그릇",
+      "머핀틀"
+    ],
+    "cuisine": "미국",
+    "difficulty": "hard",
+    "category": "디저트",
+    "servings": 4,
+    "hashtag": [
+      "초콜릿머핀",
+      "디저트",
+      "학습용샘플"
+    ],
+    "source": {
+      "platform": "mock",
+      "author": "학습용 샘플",
+      "url": null
+    },
+    "like": 128,
+    "comment": 3,
+    "is_ad": false,
+    "text": "밀가루, 코코아가루, 계란, 우유, 설탕, 버터, 베이킹파우더을(를) 사용하는 초콜릿머핀 레시피입니다.",
+    "steps": [
+      "그릇에 밀가루와 코코아가루, 설탕, 베이킹파우더를 섞습니다.",
+      "계란과 우유, 녹인 버터를 넣고 반죽합니다.",
+      "머핀틀에 담아 180도로 예열한 오븐에서 20분가량 굽고 중심이 익었는지 확인합니다."
+    ]
+  }
+]

@@ -1,0 +1,22 @@
+# Ignore everything; allow only project source and essential resources.
+/*
+!/.gitignore
+!/AGENTS.md
+!/WEB_README.md
+!/requirements.txt
+!/chatbot.py
+!/chat_service.py
+!/local_llm.py
+!/rag_flow.py
+!/recipe_store.py
+!/server.py
+
+!/frontend/
+/frontend/*
+!/frontend/index.html
+!/frontend/styles.css
+!/frontend/app.js
+
+!/data/
+/data/*
+!/data/recipes.json
