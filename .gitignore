@@ -3,9 +3,11 @@
 !/.gitignore
 !/AGENTS.md
 !/WEB_README.md
+!/README.md
 !/requirements.txt
 !/chatbot.py
 !/chat_service.py
+!/answer_api.py
 !/local_llm.py
 !/rag_flow.py
 !/recipe_store.py

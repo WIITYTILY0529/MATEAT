@@ -1,7 +1,7 @@
 import json
 
-from local_llm import generate_messages
-from recipe_store import load_recipes
+from answer_api import chat_completion
+from recipe_store import recipe_vocabulary
 
 
 def parse_analysis(raw):
@@ -56,9 +56,9 @@ def resolve_conditions(analysis, current_recipe_name, current_exclusions):
     return result
 
 
-def understand_question(question, current_recipe_name, tokenizer, model, current_exclusions=None, history=None, selected_recipe=None):
-    """첫 번째 LLM 호출: 요리명, 질문 의도, 제외 재료를 추출합니다."""
-    recipes = load_recipes()
+def understand_question(question, current_recipe_name, current_exclusions=None, history=None, selected_recipe=None):
+    """첫 번째 외부 API 호출: 요리명, 질문 의도, 제외 재료를 추출합니다."""
+    recipe_names, ingredients = recipe_vocabulary()
     messages = [
         {"role": "system", "content": (
             '요리 질문을 분석해 JSON만 출력하세요. 형식: '
@@ -94,8 +94,8 @@ def understand_question(question, current_recipe_name, tokenizer, model, current
             "전체 조리법을 묻지 않으면 steps로 분류하지 마세요. 질문에 답하지 마세요."
         )},
         {"role": "user", "content": json.dumps({
-            "저장된 요리명": list(dict.fromkeys(r["recipe_name"] for r in recipes)),
-            "재료 목록": sorted({item for r in recipes for item in r["ingredients"]}),
+            "저장된 요리명": recipe_names,
+            "재료 목록": ingredients,
             "현재 요리": current_recipe_name,
             "현재 제외 재료": current_exclusions or [],
             "최근 대화": (history or [])[-4:],
@@ -103,7 +103,7 @@ def understand_question(question, current_recipe_name, tokenizer, model, current
             "질문": question,
         }, ensure_ascii=False)},
     ]
-    analysis = parse_analysis(generate_messages(messages, tokenizer, model, max_new_tokens=256))
+    analysis = parse_analysis(chat_completion(messages))
     return resolve_conditions(analysis, current_recipe_name, current_exclusions or [])
 
 

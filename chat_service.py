@@ -2,6 +2,7 @@ import threading
 import secrets
 from dataclasses import dataclass, field
 
+from answer_api import AnswerAPIError, api_config, chat_completion
 from recipe_store import excluded_ingredients, find_recipes
 
 
@@ -15,7 +16,7 @@ class Conversation:
 
 
 class ChatService:
-    """웹 세션별 문맥을 관리하고 하나의 GPU 모델을 재사용합니다."""
+    """웹 세션별 문맥을 관리하고 외부 API로 질문 분석과 답변 생성을 요청합니다."""
 
     def __init__(self):
         self.status = "loading"
@@ -23,11 +24,11 @@ class ChatService:
         self.lock = threading.Lock()
 
     def initialize(self):
+        # 실제 연결은 첫 질문에서 확인합니다. 여기서는 환경 변수 설정 여부만 봅니다.
         try:
-            from local_llm import load_llm
-            self.tokenizer, self.model = load_llm()
+            api_config()
             self.status = "ready"
-        except Exception as error:
+        except AnswerAPIError as error:
             self.error = str(error)
             self.status = "error"
 
@@ -35,7 +36,7 @@ class ChatService:
         from rag_flow import understand_question
 
         analysis = understand_question(
-            question, conversation.recipe_name, self.tokenizer, self.model,
+            question, conversation.recipe_name,
             conversation.exclusions, history=conversation.history,
             selected_recipe=conversation.selected_recipe["data"] if conversation.selected_recipe else None,
         )
@@ -94,7 +95,6 @@ class ChatService:
         return result
 
     def finish_answer(self, question, result, conversation):
-        from local_llm import generate_messages
         from rag_flow import build_rag_messages, format_step_answer
 
         analysis = result["analysis"]
@@ -104,7 +104,7 @@ class ChatService:
         else:
             messages = build_rag_messages(question, [r["data"] for r in result["recipes"]],
                                           conversation.history, analysis["exclude_ingredients"])
-            result["answer"] = generate_messages(messages, self.tokenizer, self.model)
+            result["answer"] = chat_completion(messages)
             result["answer_format"] = "text"
         if not result["answer"]:
             raise ValueError("답변이 비어 있습니다. 질문을 다시 보내주세요.")
