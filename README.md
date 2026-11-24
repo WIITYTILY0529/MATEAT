@@ -33,6 +33,7 @@ API 호출 횟수는 질문 하나에 **1회(분석만) 또는 2회(분석 + 답
 | `data/recipes.json` | 최초 적재용 레시피 데이터입니다(현재 학습용 mock 50건). |
 | `data/recipes.sqlite3` | 첫 조회 때 자동 생성되는 DB입니다. |
 | `frontend/` | 모바일 크기 채팅 화면(`index.html`, `styles.css`, `app.js`)입니다. |
+| `extract_recipe.py` | 복사한 블로그 글에서 외부 API로 레시피 정보를 추출해 초안 JSON을 만들고, 확인한 초안을 `recipes.json`에 추가합니다(7절). |
 | `requirements.txt` | 추가 패키지가 없음을 기록합니다. 표준 라이브러리만 사용합니다. |
 | `local_llm.py` | 예전 로컬 Qwen3-8B 코드입니다. **현재 실행 경로에서는 쓰지 않습니다.** |
 
@@ -120,12 +121,40 @@ $env:ANSWER_API_MODEL = "<제공업체의 모델 ID>"
 
 ## 7. 레시피 데이터 추가 (네이버 메이트 글 등)
 
-`data/recipes.json`은 레시피 객체의 배열입니다. 글을 직접 옮겨 적을 때는 아래 형식을 따릅니다.
+### 블로그 글에서 추출하기 (`extract_recipe.py`)
+
+외부 API 환경 변수(4절)를 설정한 PowerShell에서 진행합니다.
+
+1. 글 본문을 복사해 `raw/` 폴더에 UTF-8 텍스트 파일로 저장합니다(예: `raw/kimchi.txt`). `raw/`는 `.gitignore`에 의해 GitHub에 올라가지 않습니다.
+2. 추출해서 초안을 만듭니다. `recipes.json`은 아직 바뀌지 않습니다.
+
+   ```powershell
+   .\.venv\Scripts\python.exe extract_recipe.py raw\kimchi.txt --url "https://blog.naver.com/..." --author "작성자"
+   ```
+
+   - 같은 이름의 `raw\kimchi.json` 초안이 저장되고 화면에 출력됩니다.
+   - 기존 DB에 없는 재료명과, 추가 전에 고쳐야 할 부분(예: 글에 인분이 없음)이 함께 표시됩니다.
+   - 선택 옵션: `--ad`(광고 글로 표시), `--like N`, `--comment N`(공감·댓글 수), `--platform`(기본값 `naver_blog`)
+3. 초안을 원문과 비교해 고칩니다. 특히 재료명 통일, 빠진 단계, 지어낸 내용, `cooking_time`·`servings`를 확인하세요.
+4. 확인한 초안을 추가합니다.
+
+   ```powershell
+   .\.venv\Scripts\python.exe extract_recipe.py --add raw\kimchi.json
+   ```
+
+   검증에 실패하거나 같은 URL의 레시피가 이미 있으면 추가하지 않습니다. 추가한 뒤에는 아래 "DB 다시 만들기"를 진행합니다.
+
+추출 규칙: 재료는 이름만 `ingredients`에 넣고, 양은 원문 표현 그대로 `ingredient_amounts`에 넣습니다. 이미 있는 재료명이 있으면 그 이름에 맞춥니다(예: 파 → 대파). 단계는 조리 동작만 남깁니다. 시간과 인분은 글에 적혀 있을 때만 채웁니다. 원문 전체와 기존 재료명 목록이 외부 API로 전송됩니다.
+
+### 데이터 형식
+
+`data/recipes.json`은 레시피 객체의 배열입니다. 글을 직접 옮겨 적을 때는 아래 형식을 따릅니다. `ingredient_amounts`는 선택 필드로, 추출 스크립트로 추가한 레시피에 들어갑니다.
 
 ```json
 {
   "recipe_name": "계란볶음밥",
   "ingredients": ["밥", "계란", "대파", "식용유", "간장"],
+  "ingredient_amounts": {"밥": "1공기", "계란": "2개"},
   "cooking_time": 10,
   "cooking_tool": ["프라이팬"],
   "cuisine": "한국",

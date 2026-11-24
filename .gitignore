@@ -12,6 +12,7 @@
 !/rag_flow.py
 !/recipe_store.py
 !/server.py
+!/extract_recipe.py
 
 !/frontend/
 /frontend/*
