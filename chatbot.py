@@ -1,22 +1,22 @@
 import json
-import sqlite3
 
 from answer_api import AnswerAPIError, api_config, chat_completion
 from rag_flow import build_rag_messages, format_step_answer, understand_question
-from recipe_store import DB_PATH, excluded_ingredients, find_recipes
+from recipe_store import RecipeStoreError, excluded_ingredients, find_recipes, store_config
 
 
 def main():
     try:
         api_config()
-    except AnswerAPIError as error:
+        store_config()
+    except (AnswerAPIError, RecipeStoreError) as error:
         print(error)
         return
     current_recipe_name = None
     current_exclusions = []
     history = []
     print("챗봇 준비 완료! 종료: 종료/exit/quit, 대화 초기화: 초기화")
-    print("이 버전은 한 번에 한 요리를 SQLite에서 조회합니다.")
+    print("이 버전은 한 번에 한 요리를 Supabase에서 조회합니다.")
 
     while True:
         question = input("\n질문: ").strip()
@@ -43,7 +43,7 @@ def main():
             print(json.dumps(analysis, ensure_ascii=False, indent=2))
             name = analysis["recipe_name"]
             if name is None:
-                print("[2. SQLite 조회] 요리 미지정 — 조회하지 않았습니다.")
+                print("[2. Supabase 조회] 요리 미지정 — 조회하지 않았습니다.")
                 print("답변: 어떤 요리에 대한 질문인가요? 요리 하나를 지정해 주세요.")
                 continue
 
@@ -54,7 +54,7 @@ def main():
                 current_exclusions = []
                 history.clear()
             candidates = find_recipes(name)
-            print("[2. SQLite 조회] 파일:", DB_PATH)
+            print("[2. Supabase 조회] 요리명·별칭 검색")
             if not candidates:
                 current_recipe_name = None
                 current_exclusions = []
@@ -72,7 +72,7 @@ def main():
                 if blocked:
                     print(f"[후보 {number}] 제외: {', '.join(blocked)} 포함")
                 else:
-                    print(f"[후보 {number}] 통과: {', '.join(recipe['ingredients'])}")
+                    print(f"[후보 {number}] 통과: {recipe['recipe_id']} {recipe['recipe_name']}")
                     recipes.append(recipe)
                     selected_numbers.append(number)
             print(f"[필터 결과] {len(candidates)}개 → {len(recipes)}개")
@@ -97,7 +97,7 @@ def main():
                 answer = chat_completion(messages)
             print("\n답변:", answer)
             # 실제 검색 결과를 Python이 표시합니다. 모델의 출처 생성에 의존하지 않습니다.
-            print(f"[사용한 근거] data/recipes.sqlite3 → {name}, 후보 {selected_numbers} (mock 데이터)")
+            print("[사용한 근거]", ", ".join(f"{r['recipe_id']} {r['source']['url']}" for r in recipes))
             current_recipe_name = name
             current_exclusions = exclusions
             history.extend([
@@ -105,12 +105,12 @@ def main():
                 {"role": "assistant", "content": answer},
             ])
             history = history[-4:]
-        except (ValueError, AnswerAPIError) as error:
+        except (ValueError, AnswerAPIError, RecipeStoreError) as error:
             print(error)
             continue
 
-        except (OSError, KeyError, sqlite3.Error) as error:
-            print("데이터 또는 모델 파일을 확인해 주세요:", error)
+        except (KeyError, TypeError) as error:
+            print("레시피 데이터 형식을 확인해 주세요:", error)
 
 
 if __name__ == "__main__":

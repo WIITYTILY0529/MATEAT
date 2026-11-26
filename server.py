@@ -1,7 +1,6 @@
 import argparse
 import json
 import secrets
-import sqlite3
 import threading
 import time
 from http import HTTPStatus
@@ -12,7 +11,7 @@ from urllib.parse import urlsplit
 
 from answer_api import AnswerAPIError
 from chat_service import ChatService, Conversation
-from recipe_store import recipe_count
+from recipe_store import RecipeStoreError, recipe_count
 
 FRONTEND = Path(__file__).resolve().parent / "frontend"
 service = ChatService()
@@ -36,11 +35,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlsplit(self.path).path
         if path == "/api/status":
+            status, error = service.status, service.error
             try:
                 count = recipe_count()
-            except (OSError, ValueError, sqlite3.Error):
+            except RecipeStoreError as store_error:
                 count = 0
-            self.send(200, {"status": service.status, "error": service.error, "recipe_count": count})
+                if status == "ready":
+                    status, error = "error", str(store_error)
+            self.send(200, {"status": status, "error": error, "recipe_count": count})
             return
         files = {"/": ("index.html", "text/html"), "/styles.css": ("styles.css", "text/css"),
                  "/app.js": ("app.js", "text/javascript")}
@@ -80,7 +82,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(400, {"error": str(error)})
             return
         if service.status != "ready" and path in {"/api/chat", "/api/select"}:
-            self.send(503, {"error": "서버를 준비 중입니다." if service.status == "loading" else "외부 API 설정이 없습니다. 환경 변수를 설정하고 서버를 다시 실행해 주세요."})
+            self.send(503, {"error": "서버를 준비 중입니다." if service.status == "loading" else "API 또는 Supabase 설정이 없습니다. 환경 변수를 설정하고 서버를 다시 실행해 주세요."})
             return
         if not service.lock.acquire(blocking=False):
             self.send(409, {"error": "다른 질문에 답변 중입니다. 잠시 후 다시 보내주세요."})
@@ -112,7 +114,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 response = service.reply(question.strip(), conversation)
             self.send(200, response, cookie=token)
-        except AnswerAPIError as error:
+        except (AnswerAPIError, RecipeStoreError) as error:
             self.send(502, {"error": str(error)})
         except ValueError as error:
             self.send(422, {"error": str(error)})
@@ -131,7 +133,7 @@ if __name__ == "__main__":
     service.initialize()
     print(f"Hi, Mate! http://127.0.0.1:{args.port}", flush=True)
     if service.error:
-        print("API 설정 오류:", service.error, flush=True)
+        print("설정 오류:", service.error, flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

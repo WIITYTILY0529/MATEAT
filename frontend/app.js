@@ -8,8 +8,19 @@ const scrollDown = () => $('chat-scroll').scrollTop = $('chat-scroll').scrollHei
 function element(tag, className, text) { const node = document.createElement(tag); node.className = className; if (text !== undefined) node.textContent = text; return node; }
 function notify(text) { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 2600); }
 function controls() { $('send').disabled = busy || !ready || !$('question').value.trim(); $('reset').disabled = busy; $('question').disabled = busy; document.querySelectorAll('.suggestion,.retry,.choose-recipe').forEach(b => b.disabled = busy || !ready || b.dataset.expired === 'true'); }
-async function status() { try { const response = await fetch('/api/status'); const data = await response.json(); ready = data.status === 'ready'; document.querySelector('.status-bar').className = 'status-bar ' + (ready ? 'ready' : data.status === 'error' ? 'error' : ''); $('status').textContent = ready ? `대화할 준비가 됐어요 · 레시피 ${data.recipe_count}개` : data.status === 'error' ? 'API 설정이 없어요 · 서버를 확인해 주세요' : '서버를 준비하고 있어요 · 잠시만 기다려 주세요'; controls(); if (!ready && data.status !== 'error') setTimeout(status, 3000); } catch { ready = false; $('status').textContent = '서버에 연결할 수 없어요 · 다시 연결 중'; controls(); setTimeout(status, 5000); } }
+async function status() { try { const response = await fetch('/api/status'); const data = await response.json(); ready = data.status === 'ready'; document.querySelector('.status-bar').className = 'status-bar ' + (ready ? 'ready' : data.status === 'error' ? 'error' : ''); $('status').textContent = ready ? `대화할 준비가 됐어요 · 레시피 ${data.recipe_count}개` : data.status === 'error' ? '서버 설정이 필요해요 · 터미널 안내를 확인해 주세요' : '서버를 준비하고 있어요 · 잠시만 기다려 주세요'; controls(); if (!ready && data.status !== 'error') setTimeout(status, 3000); } catch { ready = false; $('status').textContent = '서버에 연결할 수 없어요 · 다시 연결 중'; controls(); setTimeout(status, 5000); } }
 async function post(path, data) { const response = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)}); const result = await response.json(); if (!response.ok) throw new Error(result.error || '요청을 처리하지 못했어요.'); return result; }
+const ingredientText = r => r.ingredients.map(i => i.amount_raw ? `${i.name} ${i.amount_raw}` : i.name).join(', ');
+function recipeMeta(r) {
+  const t = r.time && r.time.total_minutes != null ? `${r.time.total_minutes}분` : '시간 정보 없음';
+  const s = r.servings || {}, serving = s.min == null ? '인분 정보 없음' : s.max != null && s.max !== s.min ? `${s.min}~${s.max}인분` : `${s.min}인분`;
+  return [t, serving, r.difficulty && r.difficulty.normalized].filter(Boolean).join(' · ');
+}
+function sourceNote(r) {
+  const note = element('div', 'source-note', `출처: ${r.source.post_author || r.source.platform}`);
+  if (/^https:\/\//.test(r.source.url || '')) { const link = element('a', '', ' 원문 보기'); link.href = r.source.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; note.append(link); }
+  return note;
+}
 function stepList(steps) {
   const list = element('ol', 'recipe-steps');
   steps.forEach(step => list.append(element('li', '', step)));
@@ -22,8 +33,8 @@ function renderAnswer(answer, result) {
     result.recipes.forEach(entry => {
       const r = entry.data, card = element('section', 'choice-card');
       card.append(element('strong', 'step-title', `${r.recipe_name} · 후보 ${entry.candidate}`));
-      card.append(element('p', 'step-ingredients', '재료: ' + r.ingredients.join(', ')));
-      card.append(element('p', 'choice-meta', `${r.cooking_time}분 · ${r.servings}인분`));
+      card.append(element('p', 'step-ingredients', '재료: ' + ingredientText(r)));
+      card.append(element('p', 'choice-meta', recipeMeta(r)));
       const button = element('button', 'choose-recipe', '이 레시피로 요리하기');
       button.addEventListener('click', () => selectRecipe(answer, result, entry));
       card.append(button); answer.append(card);
@@ -65,8 +76,8 @@ function showEvidence(turn, result) {
   body.append(element('div', '', `검색 ${result.candidate_count}개 → ${choosing ? '선택 가능한' : '답변에 사용한'} ${result.recipes.length}개`));
   body.append(element('div', '', `제외 재료: ${result.analysis.exclude_ingredients.join(', ') || '없음'}`));
   result.filter_log.forEach(log => body.append(element('div', '', `후보 ${log.candidate}: ${log.excluded.length ? log.excluded.join(', ') + ' 포함으로 제외' : result.recipes.some(r => r.candidate === log.candidate) ? choosing ? '선택 가능' : '선택' : '선택하지 않음'}`)));
-  result.recipes.forEach(entry => { const r = entry.data, card = element('div', 'recipe-card'); card.append(element('strong', '', `${r.recipe_name} · 후보 ${entry.candidate}`)); card.append(element('p', '', `${r.cooking_time}분 · ${r.servings}인분 · ${r.difficulty === 'easy' ? '쉬움' : r.difficulty === 'medium' ? '보통' : '어려움'}`)); card.append(element('p', '', '재료: ' + r.ingredients.join(', '))); card.append(element('p', '', r.text)); if (Array.isArray(r.steps)) card.append(stepList(r.steps)); card.append(element('div', 'source-note', '출처: recipes.json · 학습용 mock 데이터')); body.append(card); });
-  body.append(element('p', 'source-note', choosing ? 'JSON에서 조회한 후보입니다. 하나를 선택하면 해당 레시피만 사용합니다.' : '선택한 레시피의 근거입니다. 답변 내용과 함께 확인해 주세요.')); detail.append(body); turn.append(detail);
+  result.recipes.forEach(entry => { const r = entry.data, card = element('div', 'recipe-card'); card.append(element('strong', '', `${r.recipe_name} · 후보 ${entry.candidate}`)); card.append(element('p', '', recipeMeta(r))); card.append(element('p', '', '재료: ' + ingredientText(r))); if (r.recipe_summary) card.append(element('p', '', r.recipe_summary)); if (Array.isArray(r.steps)) card.append(stepList(r.steps.map(step => step.text))); card.append(sourceNote(r)); body.append(card); });
+  body.append(element('p', 'source-note', choosing ? 'Supabase에서 조회한 후보입니다. 하나를 선택하면 해당 레시피만 사용합니다.' : '선택한 레시피의 근거입니다. 답변 내용과 함께 확인해 주세요.')); detail.append(body); turn.append(detail);
 }
 async function sendQuestion(question) {
   if (busy || !ready || !question.trim()) return;

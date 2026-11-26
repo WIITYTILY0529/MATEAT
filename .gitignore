@@ -20,6 +20,8 @@
 !/frontend/styles.css
 !/frontend/app.js
 
-!/data/
-/data/*
-!/data/recipes.json
+!/supabase/
+/supabase/*
+!/supabase/mateat_mock_db.sql
+!/supabase/recipe_v3_example.json
+!/supabase/setup_read_access.sql

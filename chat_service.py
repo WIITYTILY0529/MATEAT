@@ -3,7 +3,7 @@ import secrets
 from dataclasses import dataclass, field
 
 from answer_api import AnswerAPIError, api_config, chat_completion
-from recipe_store import excluded_ingredients, find_recipes
+from recipe_store import RecipeStoreError, excluded_ingredients, find_recipes, store_config
 
 
 @dataclass
@@ -27,8 +27,9 @@ class ChatService:
         # 실제 연결은 첫 질문에서 확인합니다. 여기서는 환경 변수 설정 여부만 봅니다.
         try:
             api_config()
+            store_config()
             self.status = "ready"
-        except AnswerAPIError as error:
+        except (AnswerAPIError, RecipeStoreError) as error:
             self.error = str(error)
             self.status = "error"
 

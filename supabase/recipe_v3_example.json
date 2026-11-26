@@ -1,0 +1,263 @@
+{
+  "post_id": "P010",
+  "recipe_id": "R010",
+  "recipe_name": "명란 비빔밥",
+  "aliases": [
+    "오이 명란 비빔밥"
+  ],
+  "ingredients": [
+    {
+      "name": "밥",
+      "normalized_name": "밥",
+      "amount_raw": "1공기",
+      "amount_value": 1,
+      "amount_min": null,
+      "amount_max": null,
+      "unit": "공기",
+      "role": "main",
+      "component": null,
+      "optional": false,
+      "brand": null,
+      "product_name": null
+    },
+    {
+      "name": "계란프라이",
+      "normalized_name": "계란",
+      "amount_raw": "1개",
+      "amount_value": 1,
+      "amount_min": null,
+      "amount_max": null,
+      "unit": "개",
+      "role": "main",
+      "component": null,
+      "optional": false,
+      "brand": null,
+      "product_name": null
+    },
+    {
+      "name": "명란젓",
+      "normalized_name": "명란젓",
+      "amount_raw": "1개",
+      "amount_value": 1,
+      "amount_min": null,
+      "amount_max": null,
+      "unit": "개",
+      "role": "main",
+      "component": null,
+      "optional": false,
+      "brand": null,
+      "product_name": null
+    },
+    {
+      "name": "오이",
+      "normalized_name": "오이",
+      "amount_raw": "적당량",
+      "amount_value": null,
+      "amount_min": null,
+      "amount_max": null,
+      "unit": null,
+      "role": "main",
+      "component": null,
+      "optional": false,
+      "brand": null,
+      "product_name": null
+    },
+    {
+      "name": "쪽파",
+      "normalized_name": "쪽파",
+      "amount_raw": "3줄",
+      "amount_value": 3,
+      "amount_min": null,
+      "amount_max": null,
+      "unit": "줄",
+      "role": "main",
+      "component": null,
+      "optional": false,
+      "brand": null,
+      "product_name": null
+    },
+    {
+      "name": "김",
+      "normalized_name": "김",
+      "amount_raw": "1/2장",
+      "amount_value": 0.5,
+      "amount_min": null,
+      "amount_max": null,
+      "unit": "장",
+      "role": "main",
+      "component": null,
+      "optional": false,
+      "brand": null,
+      "product_name": null
+    },
+    {
+      "name": "간장",
+      "normalized_name": "간장",
+      "amount_raw": "약간",
+      "amount_value": null,
+      "amount_min": null,
+      "amount_max": null,
+      "unit": null,
+      "role": "seasoning",
+      "component": null,
+      "optional": false,
+      "brand": null,
+      "product_name": null
+    },
+    {
+      "name": "참기름",
+      "normalized_name": "참기름",
+      "amount_raw": "1큰술",
+      "amount_value": 1,
+      "amount_min": null,
+      "amount_max": null,
+      "unit": "T",
+      "role": "seasoning",
+      "component": null,
+      "optional": false,
+      "brand": null,
+      "product_name": null
+    }
+  ],
+  "servings": {
+    "raw": null,
+    "min": null,
+    "max": null,
+    "explicit": false
+  },
+  "time": {
+    "raw": "5분이면 충분히 만들 수 있다고 명시",
+    "total_minutes": 5,
+    "explicit": true,
+    "timed_steps": []
+  },
+  "difficulty": {
+    "raw": "초간단으로 서술",
+    "normalized": null,
+    "explicit": false
+  },
+  "cooking_tools": [
+    {
+      "name": "프라이팬",
+      "spec": "계란 프라이",
+      "required": true
+    },
+    {
+      "name": "그릇",
+      "spec": null,
+      "required": true
+    }
+  ],
+  "cuisine": "한식",
+  "category": "비빔밥/한그릇",
+  "steps": [
+    {
+      "order": 1,
+      "phase": "손질",
+      "text": "따뜻한 밥을 그릇에 담고 오이는 얇게 썰며 쪽파는 송송 썬다.",
+      "duration_minutes": null,
+      "temperature_c": null,
+      "heat": null
+    },
+    {
+      "order": 2,
+      "phase": "계란",
+      "text": "계란 프라이는 반숙으로 익힌다.",
+      "duration_minutes": null,
+      "temperature_c": null,
+      "heat": null
+    },
+    {
+      "order": 3,
+      "phase": "조립",
+      "text": "밥 위에 오이와 잘게 자른 명란젓을 올리고 반숙 계란을 얹는다.",
+      "duration_minutes": null,
+      "temperature_c": null,
+      "heat": null
+    },
+    {
+      "order": 4,
+      "phase": "마무리",
+      "text": "쪽파와 김을 올리고 간장을 약간 넣은 뒤 참기름을 둘러 마무리한다.",
+      "duration_minutes": null,
+      "temperature_c": null,
+      "heat": null
+    },
+    {
+      "order": 5,
+      "phase": "섭취",
+      "text": "먹기 직전에 전체 재료를 잘 비벼 먹는다.",
+      "duration_minutes": null,
+      "temperature_c": null,
+      "heat": null
+    }
+  ],
+  "tips": [
+    "반숙 계란 노른자가 밥과 자연스럽게 섞여 고소한 맛을 낸다고 설명한다.",
+    "쪽파를 넣으면 향의 조화가 좋다고 권장한다.",
+    "먹기 직전에 잘 비비는 것이 포인트라고 설명한다."
+  ],
+  "substitutions": [
+    {
+      "original_ingredient": "오이",
+      "substitutes": [
+        "아보카도",
+        "단무지",
+        "무순",
+        "깻잎",
+        "김치"
+      ],
+      "evidence_text": "오이 대신 해당 재료들을 활용해도 잘 어울린다고 명시함.",
+      "context": "토핑"
+    },
+    {
+      "original_ingredient": "김",
+      "substitutes": [
+        "조미 김",
+        "김밥 김"
+      ],
+      "evidence_text": "김은 조미 김이나 김밥 김을 사용하면 된다고 명시함.",
+      "context": "토핑"
+    }
+  ],
+  "variations": [],
+  "source": {
+    "platform": "Naver Blog",
+    "post_author": "마이라이프",
+    "author_handle": "wasg2329",
+    "url": "https://blog.naver.com/wasg2329/224433783352",
+    "published_date": null,
+    "published_at_raw": "3분 전 (PDF 인쇄 시각 2026-10-07 09:40)",
+    "is_naver_mate": true,
+    "recipe_origin": null
+  },
+  "commercial_context": {
+    "sponsorship_status": "unknown",
+    "contains_named_products": true,
+    "product_mentions": [
+      "정호영 명란젓"
+    ],
+    "notes": "작성자는 명란젓을 딸에게 선물받았다고 설명한다. PDF에 보이는 Adobe/파워링크 광고는 네이버 페이지 광고로 레시피 게시물의 협찬 여부와 분리했다."
+  },
+  "hashtags": [
+    "명란비빔밥",
+    "오이명란비빔밥",
+    "정호영명란젓",
+    "명란요리",
+    "혼밥메뉴추천",
+    "자취요리추천",
+    "명란비빔밥레시피"
+  ],
+  "engagement": {
+    "likes": 2,
+    "comments": 1
+  },
+  "quality_flags": [
+    "밥 1공기와 계란 1개 구성상 1인분으로 보이지만 본문에 인분 수가 명시되지 않아 servings는 null로 유지함."
+  ],
+  "completeness": {
+    "status": "complete",
+    "notes": "재료, 시간, 조리 순서, 대체 가능한 토핑이 명확함."
+  },
+  "recipe_summary": "밥 위에 명란젓, 오이, 반숙 계란, 쪽파, 김을 올리고 간장과 참기름으로 마무리하는 5분 한그릇 요리."
+}
