@@ -1,6 +1,6 @@
 """복사한 블로그 글에서 v3 레시피를 추출하고 Supabase seed SQL을 만듭니다.
 
-초안 만들기(팀원은 웹의 /submit 화면에서 같은 일을 합니다):
+초안 만들기(팀원은 share/의 레시피 제출 페이지에서 같은 형식의 JSON을 만듭니다):
     python extract_recipe.py raw/글.txt --url URL --author 작성자
     → 외부 API로 추출하고 raw/글.json 초안(레시피 배열, ID 없음)을 저장합니다.
 SQL 만들기(관리자):

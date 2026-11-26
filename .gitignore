@@ -13,6 +13,10 @@
 !/recipe_store.py
 !/server.py
 !/extract_recipe.py
+!/share/
+/share/*
+!/share/recipe_submit.template.html
+!/share/build_submit_page.py
 !/app.py
 !/Dockerfile
 !/.dockerignore
@@ -24,8 +28,6 @@
 !/frontend/index.html
 !/frontend/styles.css
 !/frontend/app.js
-!/frontend/submit.html
-!/frontend/submit.js
 
 !/supabase/
 /supabase/*
