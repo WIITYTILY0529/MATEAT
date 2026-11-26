@@ -53,45 +53,60 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 .card ol { margin: 4px 0 0; padding-left: 22px; font-size: 14px }
 .tag { display: inline-block; font-size: 12px; border-radius: 6px; padding: 1px 7px; background: var(--soft); margin-right: 4px }
 footer { color: var(--muted); font-size: 13px }
+textarea.paste { min-height: 220px }
+.hint { margin: 0; color: var(--muted); font-size: 14px }
+.label { font-weight: 600; font-size: 14px }
+.label small { color: var(--muted); font-weight: 400 }
+details.alt summary { cursor: pointer; color: var(--muted); font-size: 14px }
+details.alt input { margin-top: 8px }
+.imgs { margin: 0; padding-left: 22px; display: grid; gap: 4px; font-size: 13px; max-height: 220px; overflow-y: auto; min-width: 0 }
+.imgs a { color: var(--info); overflow-wrap: anywhere }
+.imgs:empty::before { content: "찾은 이미지가 없어요."; color: var(--muted); margin-left: -22px }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important } }
 </style>
 
 <div class="wrap">
   <header>
     <h1>MATEat 레시피 제출</h1>
-    <p>네이버 블로그 레시피 글을 올리면 Claude가 재료, 분량, 조리 단계를 정리합니다. 원문과 비교해 고친 뒤 JSON 파일을 DB 관리자에게 보내 주세요. 이 페이지는 DB에 직접 저장하지 않습니다.</p>
+    <p>네이버 블로그 글 화면에서 전체를 복사해 아래에 붙여 넣으면, 글 정보와 레시피(재료·분량·조리 단계)가 자동으로 정리됩니다. 원문과 비교해 고친 뒤 JSON 파일을 DB 관리자에게 보내 주세요. 이 페이지는 DB에 직접 저장하지 않습니다.</p>
     <ol class="flow">
-      <li>1 원문 올리기</li><li>2 Claude로 추출</li><li>3 원문과 비교·수정</li><li>4 JSON을 관리자에게 전달</li>
+      <li>1 글 화면에서 Ctrl+A, Ctrl+C</li><li>2 여기에 붙여넣기</li><li>3 자동 추출 확인·수정</li><li>4 JSON을 관리자에게 전달</li>
     </ol>
   </header>
 
   <section class="panel" aria-labelledby="h-source">
-    <h2 id="h-source">원문</h2>
+    <h2 id="h-source">원문 붙여넣기</h2>
     <div class="field">
-      <label for="file">txt 파일 <small>블로그 본문 전체를 복사해 저장한 파일</small></label>
-      <input type="file" id="file" accept=".txt,text/plain">
-    </div>
-    <div class="field">
-      <label for="text">본문 <small>파일을 고르면 채워집니다. 직접 붙여 넣어도 됩니다</small></label>
-      <textarea id="text" placeholder="재료, 조리 과정, 팁, 협찬·원고료 표기까지 본문 전체를 넣어 주세요."></textarea>
-      <span class="count" id="count">0 / 60,000자</span>
-    </div>
-    <div class="field">
-      <label for="url">원문 URL <small>필수</small></label>
+      <label for="url">원문 URL <small>주소창의 글 주소. 붙여 넣은 내용에 있으면 자동으로 채워집니다</small></label>
       <input type="url" id="url" placeholder="https://blog.naver.com/아이디/글번호" autocomplete="off">
     </div>
-    <div class="grid4">
-      <div class="field"><label for="author">작성자 닉네임</label><input type="text" id="author"></div>
-      <div class="field"><label for="published">작성일</label><input type="date" id="published"></div>
-      <div class="field"><label for="likes">공감 수</label><input type="number" id="likes" min="0" inputmode="numeric"></div>
-      <div class="field"><label for="comments">댓글 수</label><input type="number" id="comments" min="0" inputmode="numeric"></div>
+    <div class="field">
+      <label for="text">블로그 글 전체 <small>붙여 넣으면 바로 추출을 시작해요</small></label>
+      <textarea id="text" class="paste" placeholder="네이버 블로그 글 화면에서 Ctrl+A → Ctrl+C 한 뒤, 여기를 누르고 Ctrl+V"></textarea>
+      <span class="count" id="count">0 / 60,000자</span>
     </div>
-    <label class="check"><input type="checkbox" id="mate"> 네이버 메이트 글입니다</label>
+    <details class="alt"><summary>txt 파일로 올리기</summary><input type="file" id="file" accept=".txt,text/plain" aria-label="txt 파일"></details>
+    <div id="source-note" aria-live="polite"></div>
+  </section>
+
+  <section class="panel" id="meta" aria-labelledby="h-meta" hidden>
+    <h2 id="h-meta">글 정보</h2>
+    <p class="hint">붙여 넣은 내용에서 찾은 값이에요. 다르면 고쳐 주세요. 고치면 레시피 JSON에도 바로 반영돼요.</p>
+    <div class="grid4">
+      <div class="field"><label for="author">작성자 닉네임</label><input type="text" id="author" data-meta></div>
+      <div class="field"><label for="published">작성일</label><input type="date" id="published" data-meta><small class="count" id="published-raw"></small></div>
+      <div class="field"><label for="likes">공감 수</label><input type="number" id="likes" min="0" inputmode="numeric" data-meta></div>
+      <div class="field"><label for="comments">댓글 수</label><input type="number" id="comments" min="0" inputmode="numeric" data-meta></div>
+    </div>
+    <label class="check"><input type="checkbox" id="mate" data-meta> 네이버 메이트 글입니다</label>
+    <div class="field">
+      <span class="label">이미지 <small id="img-count"></small></span>
+      <ol class="imgs" id="images"></ol>
+    </div>
     <div class="actions">
-      <button id="extract">Claude로 추출하기</button>
+      <button id="extract">다시 추출하기</button>
       <button id="stop" class="ghost" hidden>중지</button>
     </div>
-    <div id="source-note" aria-live="polite"></div>
   </section>
 
   <section class="panel" id="review" aria-labelledby="h-review" hidden>
@@ -127,27 +142,96 @@ function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.
 function note(target, kind, text) { $(target).replaceChildren(el('div', `note ${kind}`, text)); }
 function normalizeUrl(u) { return u.trim().replace(/\/+$/, '').replace('://m.blog.naver.com/', '://blog.naver.com/'); }
 
+let images = [], publishedRaw = null, pending = false, lastKey = '';
 (async () => {
   try { sample = await window.claude?.use('sample'); } catch { sample = null; }
   try { downloads = await window.claude?.use('downloads'); } catch { downloads = null; }
-  if (!sample) { $('extract').disabled = true; note('source-note', 'warn', 'Claude 추출을 쓸 수 없는 화면입니다. claude.ai에 로그인한 상태로 이 페이지를 열어 주세요.'); }
+  if (!sample) { $('extract').disabled = true; note('source-note', 'warn', 'Claude 추출을 쓸 수 없는 화면입니다. claude.ai에 로그인한 상태로 이 페이지를 열어 주세요. 글 정보 찾기는 그대로 됩니다.'); }
+  else if (pending) runExtract();
 })();
 
+/* ---------- 붙여넣기에서 글 정보 찾기 (브라우저 안에서만 처리) ---------- */
+const NAVER_POST = /https?:\/\/(?:m\.)?blog\.naver\.com\/(?:PostView\.naver\?[^\s"'<>]*blogId=[A-Za-z0-9_-]+[^\s"'<>]*logNo=\d+|[A-Za-z0-9_-]+\/\d+)/;
+function postUrl(raw) {
+  const m = raw.match(NAVER_POST); if (!m) return '';
+  const q = m[0].match(/blogId=([A-Za-z0-9_-]+).*logNo=(\d+)/);
+  return normalizeUrl(q ? `https://blog.naver.com/${q[1]}/${q[2]}` : m[0]);
+}
+function findImages(html) {
+  if (!html) return [];
+  const doc = new DOMParser().parseFromString(html, 'text/html'), out = [];
+  doc.querySelectorAll('img').forEach(img => {
+    for (const a of ['data-lazy-src', 'data-src', 'src']) {
+      const v = (img.getAttribute(a) || '').trim();
+      if (/^https:\/\//.test(v) && !/\/static\/|blogimgs|emoticon|sticker|profile|\/icon|favicon|ssl\.pstatic\.net\/static/i.test(v)) { out.push(v); break; }
+    }
+  });
+  return [...new Set(out)].slice(0, 40);
+}
+function findMeta(text) {
+  const meta = {};
+  let m = text.match(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{1,2}:\d{2})?/);
+  if (m) { meta.raw = m[0].trim(); meta.date = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; }
+  else if ((m = text.match(/\d+\s*(?:분|시간|일)\s*전/))) meta.raw = m[0];
+  if ((m = text.match(/공감\s*([\d,]+)/))) meta.likes = Number(m[1].replace(/,/g, ''));
+  if ((m = text.match(/댓글\s*([\d,]+)/))) meta.comments = Number(m[1].replace(/,/g, ''));
+  meta.mate = /네이버\s*메이트|naver\s*mate/i.test(text);
+  return meta;
+}
+function setIf(id, v) { if (v !== undefined && v !== null && v !== '' && !$(id).value) $(id).value = v; }
+function showMeta() {
+  $('meta').hidden = false;
+  $('published-raw').textContent = publishedRaw ? `원문 표시: ${publishedRaw}` : '';
+  $('img-count').textContent = images.length ? `${images.length}개 · 새 창에서 열림` : '';
+  $('images').replaceChildren(...images.map((u, i) => { const li = el('li'), a = el('a', '', u); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = `이미지 ${i + 1}`; li.append(a); return li; }));
+}
+function readPaste(text, html) {
+  const meta = findMeta(text);
+  if (!$('url').value.trim()) $('url').value = postUrl(`${text} ${html || ''}`);
+  publishedRaw = meta.raw || null;
+  setIf('published', meta.date); setIf('likes', meta.likes); setIf('comments', meta.comments);
+  if (meta.mate || /네이버\s*메이트/.test(html || '')) $('mate').checked = true;
+  images = findImages(html);
+  showMeta();
+}
+$('text').addEventListener('paste', e => {
+  const html = e.clipboardData ? e.clipboardData.getData('text/html') : '';
+  setTimeout(() => { readPaste($('text').value, html); runExtract(); }, 0);
+});
 $('text').addEventListener('input', () => { $('count').textContent = `${$('text').value.length.toLocaleString()} / 60,000자`; });
+$('url').addEventListener('change', () => { $('url').value = normalizeUrl($('url').value); syncMeta(); if ($('text').value.trim()) runExtract(); });
 $('file').addEventListener('change', async () => {
   const file = $('file').files[0]; if (!file) return;
   const buf = await file.arrayBuffer();
   try { $('text').value = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
   catch { $('text').value = new TextDecoder('euc-kr').decode(buf); }
   $('text').dispatchEvent(new Event('input'));
+  readPaste($('text').value, ''); runExtract();
 });
 
 function intOrNull(id) { const v = $(id).value.trim(); return v === '' ? null : Math.max(0, Math.trunc(Number(v))); }
+function sourceFor(url, origin) {
+  const handle = (url.match(/^https?:\/\/blog\.naver\.com\/([^/?#]+)\//) || [])[1] || null;
+  return { platform: 'Naver Blog', post_author: $('author').value.trim() || null, author_handle: handle, url,
+    published_date: $('published').value || null, published_at_raw: publishedRaw, is_naver_mate: $('mate').checked ? true : null,
+    recipe_origin: origin ?? null, images };
+}
+/* 글 정보를 고치면 JSON의 source·engagement에 바로 반영합니다. */
+function syncMeta() {
+  let records; try { records = JSON.parse($('json').value); } catch { return; }
+  if (!Array.isArray(records)) return;
+  const url = normalizeUrl($('url').value);
+  records.forEach(r => { if (r && typeof r === 'object') { r.source = sourceFor(url, r.source && r.source.recipe_origin); r.engagement = { likes: intOrNull('likes'), comments: intOrNull('comments') }; } });
+  $('json').value = JSON.stringify(records, null, 2); runCheck();
+}
+document.querySelectorAll('[data-meta]').forEach(i => i.addEventListener('change', syncMeta));
 
 function buildPrompt(text) {
   const example = {}; for (const k of FIELDS) if (!['post_id', 'recipe_id', 'source', 'engagement'].includes(k)) example[k] = DATA.example[k];
   return [
-    '블로그 레시피 글에서 레시피를 추출해 JSON만 출력하세요. 형식: {"recipes": [레시피, ...]}.',
+    '네이버 블로그 글 화면 전체를 복사한 원문입니다. 메뉴, 이웃 블로그, 댓글, 추천 글 같은 잡음이 섞여 있으니 글 본문의 레시피만 추출하세요.',
+    'JSON만 출력하세요. 형식: {"post": {"post_author": 닉네임|null, "published_at_raw": 화면 표시 그대로|null, "published_date": "YYYY-MM-DD"|null, "likes": 정수|null, "comments": 정수|null, "is_naver_mate": true|null}, "recipes": [레시피, ...]}.',
+    'post는 원문 화면에 보이는 값만 쓰고, 보이지 않으면 null입니다. likes는 공감 수, comments는 댓글 수입니다.',
     '글에 서로 다른 요리가 여러 개 있으면 각각 하나의 레시피로 나누세요.',
     "각 레시피는 '예시'와 같은 키와 중첩 구조를 그대로 사용하세요(post_id, recipe_id, engagement는 쓰지 마세요).",
     '규칙: 원문에 없는 내용은 지어내지 말고 null, 빈 배열, explicit=false로 두세요.',
@@ -168,46 +252,52 @@ function buildPrompt(text) {
 const ERRORS = {
   not_granted: '이 페이지에서 Claude 사용을 허용하지 않았어요. 허용해야 추출할 수 있어요.',
   sampling_disabled: '이 계정에서는 Claude를 쓸 수 없어요.',
-  rate_limited: '요청이 많아요. 잠시 뒤 다시 눌러 주세요.',
+  rate_limited: '요청이 많아요. 잠시 뒤 다시 추출해 주세요.',
   session_expired: 'claude.ai에 다시 로그인해 주세요.',
-  prompt_too_large: '원문이 너무 길어요. 레시피 부분만 남겨 주세요.',
-  invalid_json: '추출 결과 형식이 깨졌어요. 다시 눌러 주세요.',
+  prompt_too_large: '붙여 넣은 내용이 너무 길어요. 글 본문 부분만 남겨 주세요.',
+  invalid_json: '추출 결과 형식이 깨졌어요. 다시 추출해 주세요.',
   refused: 'Claude가 이 원문을 처리하지 않았어요. 레시피 부분만 남겨 다시 시도해 주세요.',
 };
 
-$('extract').addEventListener('click', async () => {
+async function runExtract(force) {
   const text = $('text').value.trim(), url = normalizeUrl($('url').value);
-  if (!text || !url) return note('source-note', 'bad', '본문과 원문 URL을 모두 넣어 주세요.');
-  if (!/^https?:\/\//.test(url)) return note('source-note', 'bad', '원문 URL은 https://로 시작해야 해요.');
-  if (text.length > MAX_TEXT) return note('source-note', 'bad', '본문이 60,000자를 넘어요. 레시피와 관련 없는 부분을 지워 주세요.');
-  if (DATA.posts[url]) return note('source-note', 'bad', `이미 DB에 등록된 글이에요 (${DATA.posts[url]}). 다른 글을 골라 주세요.`);
-  controller = new AbortController();
+  if (!text) return note('source-note', 'bad', '블로그 글을 붙여 넣어 주세요.');
+  if (text.length > MAX_TEXT) return note('source-note', 'bad', '내용이 60,000자를 넘어요. 글 본문 부분만 남겨 주세요.');
+  if (url && !/^https?:\/\//.test(url)) return note('source-note', 'bad', '원문 URL은 https://로 시작해야 해요.');
+  if (url && DATA.posts[url]) return note('source-note', 'bad', `이미 DB에 등록된 글이에요 (${DATA.posts[url]}). 다른 글을 골라 주세요.`);
+  if (!sample) { pending = true; return; }
+  const key = `${url}\n${text}`;
+  if (!force && key === lastKey) return;
+  if (controller) controller.abort();
+  lastKey = key; pending = false; const mine = controller = new AbortController();
   $('extract').disabled = true; $('stop').hidden = false;
   note('source-note', 'info', 'Claude가 정리하고 있어요. 30초에서 2분 정도 걸릴 수 있어요.');
   try {
-    const result = await sample.json(buildPrompt(text), { signal: controller.signal, modelTier: 'default' });
+    const result = await sample.json(buildPrompt(text), { signal: mine.signal, modelTier: 'default' });
     const items = result && Array.isArray(result.recipes) ? result.recipes.filter(r => r && typeof r === 'object') : [];
     if (!items.length) throw { code: 'invalid_json' };
-    const handle = (url.match(/^https?:\/\/blog\.naver\.com\/([^/?#]+)\//) || [])[1] || null;
+    const post = result.post && typeof result.post === 'object' ? result.post : {};
+    setIf('author', post.post_author); setIf('published', /^\d{4}-\d{2}-\d{2}$/.test(post.published_date || '') ? post.published_date : null);
+    setIf('likes', Number.isInteger(post.likes) ? post.likes : null); setIf('comments', Number.isInteger(post.comments) ? post.comments : null);
+    if (!publishedRaw && typeof post.published_at_raw === 'string') publishedRaw = post.published_at_raw;
+    if (post.is_naver_mate === true) $('mate').checked = true;
+    showMeta();
     const records = items.map(item => {
-      const origin = item.source && typeof item.source === 'object' ? item.source.recipe_origin ?? null : null;
-      Object.assign(item, {
-        post_id: null, recipe_id: null,
-        source: { platform: 'Naver Blog', post_author: $('author').value.trim() || null, author_handle: handle, url,
-          published_date: $('published').value || null, published_at_raw: null, is_naver_mate: $('mate').checked ? true : null, recipe_origin: origin },
-        engagement: { likes: intOrNull('likes'), comments: intOrNull('comments') },
-      });
+      Object.assign(item, { post_id: null, recipe_id: null, source: sourceFor(url, item.source && typeof item.source === 'object' ? item.source.recipe_origin : null),
+        engagement: { likes: intOrNull('likes'), comments: intOrNull('comments') } });
       const out = {}; for (const k of FIELDS) out[k] = item[k] ?? null; return out;
     });
     $('json').value = JSON.stringify(records, null, 2);
-    $('review').hidden = false; $('source-note').replaceChildren();
+    $('review').hidden = false;
+    if (url) $('source-note').replaceChildren(); else note('source-note', 'warn', '원문 URL을 찾지 못했어요. 주소창의 글 주소를 위 칸에 붙여 넣어 주세요. 넣으면 JSON에 바로 반영돼요.');
     runCheck();
-    $('review').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('meta').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
-    if (e && e.code === 'cancelled') note('source-note', 'info', '추출을 중지했어요.');
-    else note('source-note', 'bad', ERRORS[e && e.code] || '추출하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
-  } finally { $('extract').disabled = !sample; $('stop').hidden = true; }
-});
+    if (e && e.code === 'cancelled') { if (controller === mine) note('source-note', 'info', '추출을 중지했어요.'); }
+    else { lastKey = ''; note('source-note', 'bad', ERRORS[e && e.code] || '추출하지 못했어요. 잠시 뒤 다시 추출해 주세요.'); }
+  } finally { if (controller === mine) { controller = null; $('extract').disabled = !sample; $('stop').hidden = true; } }
+}
+$('extract').addEventListener('click', () => runExtract(true));
 $('stop').addEventListener('click', () => controller?.abort());
 
 function isNum(v) { return v === null || v === undefined || (typeof v === 'number' && isFinite(v)); }
