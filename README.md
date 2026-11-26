@@ -120,6 +120,30 @@ $env:ANSWER_API_MODEL = "<제공업체의 모델 ID>"
 | 간장 소불고기 조리 시간 알려줘 | R004의 20분을 답변 |
 | 저당 레시피 알려줘 | R003A, R003B 두 후보를 보여 주고 선택을 요청 |
 
+## 6-1. VibeHub 배포
+
+앱은 VibeHub(https://ai.hy.miwork.ai)의 웹 앱 `mateat-chatbot`으로 배포합니다. 접속 주소는 https://mateat-chatbot.ai.hy.miwork.ai 이고, 비공개 앱입니다. 같은 저장소를 원격 두 곳에 푸시합니다.
+
+| 원격 | 주소 | 용도 |
+| --- | --- | --- |
+| `origin` | GitHub `WIITYTILY0529/recipe-rag-chatbot` | 코드 보관 |
+| `vibehub` | `git.vh.miwork.ai/ai-hy/mateat-chatbot` | `main`에 푸시하면 GitLab CI가 이미지를 빌드하고 배포 |
+
+- **배포 설정 파일:** `Dockerfile`, `.gitlab-ci.yml`, `app-manifest.yaml`은 VibeHub Python 템플릿에서 가져왔습니다. 매니페스트 기준으로 진입점은 `app.py`, 포트는 3000, 상태 확인 주소는 `/healthz`입니다.
+- **`app.py`:** `server.py`를 `0.0.0.0:$PORT`로 실행합니다. 로컬 실행은 지금처럼 `server.py`(127.0.0.1:8000)를 씁니다.
+- **환경 변수:** 키는 저장소에 넣지 않습니다. VibeHub 앱 관리 → **환경변수**에서 다섯 개를 등록합니다: `SUPABASE_URL`, `SUPABASE_KEY`, `ANSWER_API_BASE_URL`, `ANSWER_API_KEY`, `ANSWER_API_MODEL`.
+- **배포 명령:** 아래 두 명령을 차례로 실행합니다. VibeHub 인증에는 개인 Git PAT를 씁니다.
+
+```powershell
+git push origin main
+```
+
+```powershell
+git push vibehub main
+```
+
+- **로그인:** 로그인 검사는 없습니다. 주소를 아는 사람은 누구나 질문할 수 있고, 질문마다 팀 API 예산이 차감됩니다.
+
 ## 7. 레시피 추가 (네이버 메이트 글 등)
 
 챗봇과 추출 스크립트는 **읽기 전용 키**만 씁니다. 실제 추가는 생성된 SQL을 Supabase SQL Editor에서 실행하는 방식입니다. 5절의 환경 변수 다섯 개가 모두 필요합니다.

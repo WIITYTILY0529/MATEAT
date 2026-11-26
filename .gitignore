@@ -13,6 +13,11 @@
 !/recipe_store.py
 !/server.py
 !/extract_recipe.py
+!/app.py
+!/Dockerfile
+!/.dockerignore
+!/.gitlab-ci.yml
+!/app-manifest.yaml
 
 !/frontend/
 /frontend/*

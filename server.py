@@ -34,6 +34,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path in {"/health", "/healthz"}:
+            self.send(200, {"ok": True})
+            return
         if path == "/api/status":
             status, error = service.status, service.error
             try:
@@ -57,8 +60,10 @@ class Handler(BaseHTTPRequestHandler):
         if path not in {"/api/chat", "/api/reset", "/api/select"}:
             self.send(404, {"error": "요청 경로를 찾을 수 없습니다."})
             return
+        # 배포 환경은 HTTPS 프록시 뒤에 있으므로 스킴 대신 호스트가 같은지만 비교합니다.
         origin = self.headers.get("Origin")
-        if origin and origin != "http://" + self.headers.get("Host", ""):
+        hosts = {self.headers.get("Host", ""), self.headers.get("X-Forwarded-Host", "")} - {""}
+        if origin and urlsplit(origin).netloc not in hosts:
             self.send(403, {"error": "같은 화면에서 요청해 주세요."})
             return
         if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
@@ -125,13 +130,10 @@ class Handler(BaseHTTPRequestHandler):
             service.lock.release()
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--port", type=int, default=8000)
-    args = parser.parse_args()
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+def run(host: str, port: int) -> None:
+    server = ThreadingHTTPServer((host, port), Handler)
     service.initialize()
-    print(f"Hi, Mate! http://127.0.0.1:{args.port}", flush=True)
+    print(f"Hi, Mate! http://{host}:{port}", flush=True)
     if service.error:
         print("설정 오류:", service.error, flush=True)
     try:
@@ -140,3 +142,10 @@ if __name__ == "__main__":
         pass
     finally:
         server.server_close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, default=8000)
+    args = parser.parse_args()
+    run("127.0.0.1", args.port)
