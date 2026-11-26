@@ -36,7 +36,7 @@
 | `supabase/mateat_mock_db.sql` | 팀원이 만든 스키마(7개 테이블)와 실제 네이버 블로그 레시피 11건의 seed입니다. |
 | `supabase/setup_read_access.sql` | 챗봇용 읽기 전용 권한(GRANT SELECT + RLS 조회 정책)을 설정합니다. |
 | `supabase/recipe_v3_example.json` | v3 레코드 예시입니다. 추출 스크립트가 형식 기준으로 사용합니다. |
-| `frontend/` | 모바일 크기 채팅 화면(`index.html`, `styles.css`, `app.js`)입니다. |
+| `frontend/` | MATEat 프로토타입(19개 화면)을 구현한 모바일 앱입니다(`index.html`, `styles.css`, `app.js`, `logo.png`). 스플래시 → AEO 검색·추천(A1·A2) → 레시피 답변(A3) → 쇼케이스·단계별 조리·보이스 메이트·완료(A5~A8), 내 냉장고(B1~B6), 레시피북(B7), 프로필·기록(C1~C3). AEO는 서버 API를 쓰고, 냉장고·레시피북·프로필·기록은 브라우저 localStorage에 저장됩니다(기기마다 따로). |
 | `local_llm.py` | 예전 로컬 Qwen3-8B 코드입니다. 현재 실행 경로에서는 쓰지 않습니다. |
 
 `WEB_README.md`와 `docs/external-api/`는 예전 로컬 모델·SQLite 기준 문서입니다. 현재 구조는 이 README를 따르세요.

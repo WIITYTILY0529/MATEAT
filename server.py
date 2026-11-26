@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 from answer_api import AnswerAPIError
 from chat_service import ChatService, Conversation
-from recipe_store import RecipeStoreError, recipe_count
+from recipe_store import RecipeStoreError, list_recipes, recipe_count
 
 FRONTEND = Path(__file__).resolve().parent / "frontend"
 service = ChatService()
@@ -46,6 +46,15 @@ class Handler(BaseHTTPRequestHandler):
                 if status == "ready":
                     status, error = "error", str(store_error)
             self.send(200, {"status": status, "error": error, "recipe_count": count})
+            return
+        if path == "/api/recipes":
+            try:
+                self.send(200, {"recipes": list_recipes()})
+            except RecipeStoreError as error:
+                self.send(502, {"error": str(error)})
+            return
+        if path == "/logo.png":
+            self.send(200, (FRONTEND / "logo.png").read_bytes(), "image/png")
             return
         files = {"/": ("index.html", "text/html"), "/styles.css": ("styles.css", "text/css"),
                  "/app.js": ("app.js", "text/javascript")}

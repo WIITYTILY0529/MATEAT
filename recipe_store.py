@@ -79,6 +79,11 @@ def find_recipes(recipe_name: str) -> list[dict]:
     return [row["original_record"] for row in rows]
 
 
+def list_recipes() -> list[dict]:
+    """모든 레시피의 v3 원본(추천 목록 화면용)."""
+    return [row["original_record"] for row in query("recipes", "select=original_record&order=recipe_id")]
+
+
 def recipe_vocabulary() -> tuple[list[str], list[str]]:
     names = list(dict.fromkeys(name for row in recipe_index() for name in recipe_names(row)))
     ingredients = [row["canonical_name"] for row in query("ingredients", "select=canonical_name&order=canonical_name")]
