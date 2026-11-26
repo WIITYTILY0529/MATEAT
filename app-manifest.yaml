@@ -1,0 +1,32 @@
+schemaVersion: 1
+id: python-fastapi-miniapp
+name: Python FastAPI 미니앱
+runtime: python-fastapi
+entrypoint: app.py
+port: 3000
+health:
+  path: /healthz
+  intervalSeconds: 30
+env:
+  required:
+    - PORT
+  optional:
+    - MINIAPP_SESSION_SECRET
+    - MINIAPP_APP_ID
+    - MINIAPP_HUB_URL
+    - MINIAPP_OIDC_ISSUER
+    - MINIAPP_OIDC_CLIENT_ID
+    - MINIAPP_OIDC_CLIENT_SECRET
+    - MINIAPP_OIDC_REDIRECT_URI
+    - MINIAPP_AUTH_JWT_COOKIE_NAME
+    - MINIAPP_AUTH_JWT_ISSUER
+    - MINIAPP_AUTH_JWT_AUDIENCE
+    - MINIAPP_AUTH_JWT_PUBLIC_JWK
+build:
+  dockerfile: Dockerfile
+  platform: linux/amd64
+superapp:
+  mode: iframe
+  supportsPortalSession: true
+  auth:
+    type: oidc-authorization-code
