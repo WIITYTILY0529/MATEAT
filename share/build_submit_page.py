@@ -14,7 +14,11 @@ sys.path.insert(0, str(ROOT))
 
 from extract_recipe import EXAMPLE, FIELDS, known_ingredients, registered_posts  # noqa: E402
 
+seed = (ROOT / "supabase" / "mateat_mock_db.sql").read_text(encoding="utf-8")
+schema = seed[seed.index("CREATE SCHEMA"):seed.index("WITH seed")].strip()  # 7개 테이블 정의
+
 data = {
+    "schema": schema,
     "example": EXAMPLE,
     "fields": FIELDS,
     "ingredients": known_ingredients(),
