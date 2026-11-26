@@ -1,10 +1,12 @@
 """복사한 블로그 글에서 v3 레시피를 추출하고 Supabase seed SQL을 만듭니다.
 
-1단계: python extract_recipe.py raw/글.txt --url URL --author 작성자
-       → 외부 API로 추출하고 raw/글.json 초안(레시피 배열)을 저장합니다.
-2단계: 초안을 원문과 비교해 고친 뒤
-       python extract_recipe.py --sql raw/글.json
-       → 검증을 통과하면 raw/글.sql을 만듭니다. Supabase SQL Editor에서 실행하면 추가됩니다.
+초안 만들기(팀원은 웹의 /submit 화면에서 같은 일을 합니다):
+    python extract_recipe.py raw/글.txt --url URL --author 작성자
+    → 외부 API로 추출하고 raw/글.json 초안(레시피 배열, ID 없음)을 저장합니다.
+SQL 만들기(관리자):
+    python extract_recipe.py --sql 초안1.json 초안2.json ... [--out raw/batch.sql]
+    → 검증하고 Supabase의 다음 번호로 post_id/recipe_id를 붙여 SQL 하나로 묶습니다.
+      Supabase SQL Editor에서 실행하면 추가됩니다.
 챗봇은 읽기 전용 키만 쓰므로 이 스크립트는 Supabase에 직접 쓰지 않습니다.
 """
 import argparse
@@ -62,8 +64,8 @@ def extract(text: str, known_ingredients: list[str]) -> list[dict]:
     return recipes
 
 
-def problems(record: dict) -> list[str]:
-    """Supabase seed SQL이 기대하는 v3 형식인지 검사합니다."""
+def problems(record: dict, require_ids: bool = False) -> list[str]:
+    """Supabase seed SQL이 기대하는 v3 형식인지 검사합니다. 초안은 ID 없이 검사합니다."""
     found = []
     missing = [key for key in FIELDS if key not in record]
     if missing:
@@ -76,8 +78,10 @@ def problems(record: dict) -> list[str]:
     def optional_number(value):
         return value is None or (isinstance(value, NUMBER) and not isinstance(value, bool))
 
-    check(re.fullmatch(r"P\d{3,}", str(record["post_id"])), "post_id는 P001 형식이어야 합니다.")
-    check(re.fullmatch(r"R\d{3,}[A-Z]?", str(record["recipe_id"])), "recipe_id는 R001 또는 R001A 형식이어야 합니다.")
+    if require_ids:
+        check(re.fullmatch(r"P\d{3,}", str(record["post_id"])), "post_id는 P001 형식이어야 합니다.")
+        check(re.fullmatch(r"R\d{3,}[A-Z]?", str(record["recipe_id"])),
+              "recipe_id는 R001 또는 R001A 형식이어야 합니다.")
     check(isinstance(record["recipe_name"], str) and record["recipe_name"].strip(), "recipe_name이 비어 있습니다.")
     check(isinstance(record["aliases"], list) and all(isinstance(a, str) for a in record["aliases"]),
           "aliases는 문자열 배열이어야 합니다.")
@@ -121,61 +125,80 @@ def problems(record: dict) -> list[str]:
     return found
 
 
-def registered_posts(url: str) -> list[dict]:
-    """Supabase의 게시글 목록. 같은 글이 이미 있으면 중단합니다."""
-    posts = query("source_posts", "select=post_id,source_url")
-    for post in posts:
-        if normalize_url(post["source_url"] or "") == url:
-            raise ValueError(f"이미 Supabase에 등록된 글입니다: {post['post_id']}")
-    return posts
+def registered_posts() -> dict[str, str]:
+    """Supabase에 있는 게시글의 {정규화한 URL: post_id}."""
+    return {normalize_url(p["source_url"] or ""): p["post_id"]
+            for p in query("source_posts", "select=post_id,source_url")}
 
 
-def next_ids(posts: list[dict], count: int) -> tuple[str, list[str]]:
-    """Supabase의 현재 게시글 번호 다음 ID를 붙입니다."""
-    number = max([int(m.group(1)) for p in posts if (m := re.fullmatch(r"P(\d+)", p["post_id"]))], default=0) + 1
-    recipe = f"R{number:03d}"
-    recipe_ids = [recipe] if count == 1 else [recipe + chr(ord("A") + i) for i in range(count)]
-    return f"P{number:03d}", recipe_ids
+def known_ingredients() -> list[str]:
+    return [row["canonical_name"] for row in query("ingredients", "select=canonical_name&order=canonical_name")]
+
+
+def build_drafts(text: str, url: str, author: str | None = None, handle: str | None = None,
+                 platform: str = "Naver Blog", mate: bool = False, published_date: str | None = None,
+                 published_raw: str | None = None, likes: int | None = None,
+                 comments: int | None = None) -> tuple[list[dict], dict]:
+    """원문에서 ID 없는 v3 초안 목록과 확인 사항을 만듭니다. CLI와 웹 제출 화면이 함께 씁니다."""
+    text = text.strip()
+    if not text:
+        raise ValueError("원문이 비어 있습니다.")
+    url = normalize_url(url)
+    if not re.match(r"https?://", url):
+        raise ValueError("원문 URL은 http:// 또는 https://로 시작해야 합니다.")
+    posts = registered_posts()
+    if url in posts:
+        raise ValueError(f"이미 Supabase에 등록된 글입니다: {posts[url]}")
+    known = known_ingredients()
+    if handle is None and (m := re.match(r"https?://blog\.naver\.com/([^/?#]+)/", url)):
+        handle = m.group(1)
+    records = []
+    for item in extract(text, known):
+        model_source = item.get("source") if isinstance(item.get("source"), dict) else {}
+        item.update({
+            "post_id": None,
+            "recipe_id": None,
+            "source": {
+                "platform": platform, "post_author": author, "author_handle": handle, "url": url,
+                "published_date": published_date, "published_at_raw": published_raw,
+                "is_naver_mate": True if mate else None,
+                "recipe_origin": model_source.get("recipe_origin"),
+            },
+            "engagement": {"likes": likes, "comments": comments},
+        })
+        records.append({key: item.get(key) for key in FIELDS})
+    return records, check_drafts(records, known)
+
+
+def check_drafts(records: list[dict], known: list[str] | None = None) -> dict:
+    """레시피별 형식 문제와 Supabase에 없는 재료명. 키는 1부터 시작하는 순번입니다."""
+    known = set(known_ingredients() if known is None else known)
+    result = {"problems": {}, "new_ingredients": {}}
+    for n, record in enumerate(records, 1):
+        found = problems(record) if isinstance(record, dict) else ["레시피는 JSON 객체여야 합니다."]
+        if found:
+            result["problems"][n] = found
+        items = record.get("ingredients") if isinstance(record, dict) else None
+        names = [i.get("normalized_name") or i.get("name") for i in items or [] if isinstance(i, dict)]
+        new = [name for name in names if isinstance(name, str) and name not in known]
+        if new:
+            result["new_ingredients"][n] = list(dict.fromkeys(new))
+    return result
 
 
 def draft(args) -> int:
-    text = args.text_file.read_text(encoding="utf-8").strip()
-    if not text:
-        print("원문 파일이 비어 있습니다.")
-        return 1
-    url = normalize_url(args.url)
-    posts = registered_posts(url)
-    known = [row["canonical_name"] for row in query("ingredients", "select=canonical_name&order=canonical_name")]
-    extracted = extract(text, known)
-    post_id, recipe_ids = next_ids(posts, len(extracted))
-    handle = args.handle or (m.group(1) if (m := re.match(r"https?://blog\.naver\.com/([^/?#]+)/", url)) else None)
-    records = []
-    for recipe_id, item in zip(recipe_ids, extracted):
-        model_source = item.get("source") if isinstance(item.get("source"), dict) else {}
-        item.update({
-            "post_id": post_id,
-            "recipe_id": recipe_id,
-            "source": {
-                "platform": args.platform, "post_author": args.author, "author_handle": handle, "url": url,
-                "published_date": args.published_date, "published_at_raw": args.published_raw,
-                "is_naver_mate": True if args.mate else None,
-                "recipe_origin": model_source.get("recipe_origin"),
-            },
-            "engagement": {"likes": args.likes, "comments": args.comments},
-        })
-        records.append({key: item.get(key) for key in FIELDS})
+    records, notes = build_drafts(
+        args.text_file.read_text(encoding="utf-8"), args.url, args.author, args.handle, args.platform,
+        args.mate, args.published_date, args.published_raw, args.likes, args.comments,
+    )
     out = args.text_file.with_suffix(".json")
     out.write_text(json.dumps(records, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(records, ensure_ascii=False, indent=2))
-    print(f"\n초안을 저장했습니다: {out} (레시피 {len(records)}개, {post_id})")
-    for record in records:
-        names = [i.get("normalized_name") or i.get("name") for i in record["ingredients"] or [] if isinstance(i, dict)]
-        new = [n for n in names if isinstance(n, str) and n not in known]
-        if new:
-            print(f"[{record['recipe_id']}] Supabase에 없는 재료명(표기 통일 확인): " + ", ".join(new))
-        found = problems(record)
-        if found:
-            print(f"[{record['recipe_id']}] SQL 생성 전에 고칠 부분:\n- " + "\n- ".join(found))
+    print(f"\n초안을 저장했습니다: {out} (레시피 {len(records)}개)")
+    for n, names in notes["new_ingredients"].items():
+        print(f"[{n}번째 레시피] Supabase에 없는 재료명(표기 통일 확인): " + ", ".join(names))
+    for n, found in notes["problems"].items():
+        print(f"[{n}번째 레시피] SQL 생성 전에 고칠 부분:\n- " + "\n- ".join(found))
     print(f"원문과 비교해 확인한 뒤 실행하세요: python extract_recipe.py --sql {out}")
     return 0
 
@@ -284,35 +307,63 @@ SELECT recipe_id, recipe_name FROM mateat_mock.recipes WHERE recipe_id IN ({ids}
 """
 
 
-def make_sql(path: Path) -> int:
-    records = json.loads(path.read_text(encoding="utf-8"))
-    if isinstance(records, dict):
-        records = [records]
-    if not isinstance(records, list) or not records or any(not isinstance(r, dict) for r in records):
-        print("초안 파일은 레시피 객체 또는 레시피 배열이어야 합니다.")
-        return 1
-    failed = False
-    for n, record in enumerate(records, 1):
-        found = problems(record)
-        if found:
+def make_sql(paths: list[Path], out: Path | None) -> int:
+    """초안 파일 여러 개를 검증하고 다음 번호로 ID를 붙여 SQL 하나로 묶습니다."""
+    groups, failed = {}, False  # {정규화한 URL: (파일, 레시피 목록)}
+    for path in paths:
+        records = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(records, dict):
+            records = [records]
+        if not isinstance(records, list) or not records or any(not isinstance(r, dict) for r in records):
+            print(f"[{path.name}] 레시피 객체 또는 레시피 배열이어야 합니다.")
             failed = True
-            print(f"[{record.get('recipe_id', n)}] 고칠 부분:\n- " + "\n- ".join(found))
-    ids = [r["recipe_id"] for r in records if not failed]
-    if not failed and len(set(ids)) != len(ids):
-        failed = True
-        print("초안 안에 같은 recipe_id가 있습니다.")
+            continue
+        for n, record in enumerate(records, 1):
+            found = problems(record)
+            if found:
+                failed = True
+                print(f"[{path.name} {n}번째 레시피] 고칠 부분:\n- " + "\n- ".join(found))
+        if failed:
+            continue
+        urls = {normalize_url(r["source"]["url"]) for r in records}
+        if len(urls) != 1:
+            print(f"[{path.name}] 한 파일에는 한 글의 레시피만 넣어 주세요.")
+            failed = True
+        elif (url := urls.pop()) in groups:
+            print(f"[{path.name}] {groups[url][0].name}와 같은 글입니다. 하나만 남겨 주세요.")
+            failed = True
+        else:
+            groups[url] = (path, records)
     if failed:
         print("SQL을 만들지 않았습니다.")
         return 1
+    posts = registered_posts()
+    duplicated = [f"{path.name} → {posts[url]}" for url, (path, _) in groups.items() if url in posts]
+    if duplicated:
+        print("이미 Supabase에 등록된 글입니다: " + ", ".join(duplicated))
+        print("SQL을 만들지 않았습니다.")
+        return 1
+    number = max([int(m.group(1)) for p in posts.values() if (m := re.fullmatch(r"P(\d+)", p))], default=0)
+    all_records = []
+    for url, (path, records) in groups.items():
+        number += 1
+        for i, record in enumerate(records):
+            record["post_id"] = f"P{number:03d}"
+            record["recipe_id"] = f"R{number:03d}" + ("" if len(records) == 1 else chr(ord("A") + i))
+            record["source"]["url"] = url
+            all_records.append(record)
+        print(f"{path.name} → P{number:03d} ({', '.join(r['recipe_id'] for r in records)})")
+    ids = [r["recipe_id"] for r in all_records]
     existing = query("recipes", f"select=recipe_id&recipe_id={in_filter(ids)}")
     if existing:
         print("Supabase에 이미 있는 recipe_id입니다: " + ", ".join(r["recipe_id"] for r in existing))
-        print("초안의 post_id와 recipe_id를 비어 있는 번호로 바꾼 뒤 다시 실행해 주세요.")
+        print("SQL을 만들지 않았습니다.")
         return 1
-    out = path.with_suffix(".sql")
-    out.write_text(seed_sql(records), encoding="utf-8")
-    print(f"SQL을 저장했습니다: {out} (레시피 {len(records)}개)")
+    out = out or paths[0].with_suffix(".sql")
+    out.write_text(seed_sql(all_records), encoding="utf-8")
+    print(f"SQL을 저장했습니다: {out} (글 {len(groups)}개, 레시피 {len(all_records)}개)")
     print("Supabase Dashboard → SQL Editor에 파일 내용을 붙여 넣고 실행하면 챗봇에서 바로 조회됩니다.")
+    print("실행하기 전에 다른 SQL로 같은 번호를 쓰지 않았는지 확인하세요(실행 순서대로 번호가 정해집니다).")
     return 0
 
 
@@ -328,11 +379,12 @@ def main() -> int:
     parser.add_argument("--published-raw", help="원문에 표시된 작성 시각")
     parser.add_argument("--likes", type=int)
     parser.add_argument("--comments", type=int)
-    parser.add_argument("--sql", type=Path, metavar="JSON", help="확인한 초안으로 Supabase seed SQL 생성")
+    parser.add_argument("--sql", type=Path, nargs="+", metavar="JSON", help="확인한 초안들로 Supabase seed SQL 생성")
+    parser.add_argument("--out", type=Path, help="--sql 결과 파일 (기본: 첫 초안 이름.sql)")
     args = parser.parse_args()
     try:
         if args.sql:
-            return make_sql(args.sql)
+            return make_sql(args.sql, args.out)
         if not args.text_file or not args.url:
             parser.error("원문 텍스트 파일과 --url, 또는 --sql JSON 파일을 지정해 주세요.")
         return draft(args)

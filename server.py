@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from answer_api import AnswerAPIError
 from chat_service import ChatService, Conversation
+from extract_recipe import build_drafts, check_drafts
 from recipe_store import RecipeStoreError, recipe_count
 
 FRONTEND = Path(__file__).resolve().parent / "frontend"
@@ -48,16 +49,55 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, {"status": status, "error": error, "recipe_count": count})
             return
         files = {"/": ("index.html", "text/html"), "/styles.css": ("styles.css", "text/css"),
-                 "/app.js": ("app.js", "text/javascript")}
+                 "/app.js": ("app.js", "text/javascript"), "/submit": ("submit.html", "text/html"),
+                 "/submit.js": ("submit.js", "text/javascript")}
         if path not in files:
             self.send(404, {"error": "페이지를 찾을 수 없습니다."})
             return
         filename, mime = files[path]
         self.send(200, (FRONTEND / filename).read_bytes(), mime + "; charset=utf-8")
 
+    def handle_submission(self, path):
+        """팀원 레시피 제출 화면: 추출과 검사만 하고 DB에는 쓰지 않습니다."""
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 1_000_000:
+                raise ValueError("요청 크기가 올바르지 않습니다. 원문은 10만 자 이하로 올려 주세요.")
+            data = json.loads(self.rfile.read(size))
+            if not isinstance(data, dict):
+                raise ValueError("요청 형식이 올바르지 않습니다.")
+            if path == "/api/check":
+                records = data.get("records")
+                if not isinstance(records, list) or not records:
+                    raise ValueError("레시피 배열이 필요합니다.")
+                self.send(200, check_drafts(records))
+                return
+            text, url = data.get("text"), data.get("url")
+            if not isinstance(text, str) or not text.strip() or len(text) > 100_000:
+                raise ValueError("원문을 1~100,000자로 올려 주세요.")
+            if not isinstance(url, str) or not url.strip():
+                raise ValueError("원문 URL을 입력해 주세요.")
+            likes, comments = data.get("likes"), data.get("comments")
+            for value in (likes, comments):
+                if value is not None and (type(value) is not int or value < 0):
+                    raise ValueError("공감·댓글 수는 0 이상의 정수여야 합니다.")
+            optional = {k: (data.get(k) or "").strip() or None for k in ("author", "published_date")}
+            records, notes = build_drafts(
+                text, url, optional["author"], mate=data.get("mate") is True,
+                published_date=optional["published_date"], likes=likes, comments=comments,
+            )
+            self.send(200, {"records": records, **notes})
+        except (ValueError, UnicodeError, AttributeError) as error:
+            self.send(400, {"error": str(error)})
+        except (AnswerAPIError, RecipeStoreError) as error:
+            self.send(502, {"error": str(error)})
+        except Exception as error:
+            print("Submission error:", repr(error), flush=True)
+            self.send(500, {"error": "추출하지 못했어요. 잠시 후 다시 시도해 주세요."})
+
     def do_POST(self):
         path = urlsplit(self.path).path
-        if path not in {"/api/chat", "/api/reset", "/api/select"}:
+        if path not in {"/api/chat", "/api/reset", "/api/select", "/api/extract", "/api/check"}:
             self.send(404, {"error": "요청 경로를 찾을 수 없습니다."})
             return
         # 배포 환경은 HTTPS 프록시 뒤에 있으므로 스킴 대신 호스트가 같은지만 비교합니다.
@@ -68,6 +108,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
             self.send(415, {"error": "JSON 요청이 필요합니다."})
+            return
+        if path in {"/api/extract", "/api/check"}:
+            self.handle_submission(path)
             return
         try:
             size = int(self.headers.get("Content-Length", "0"))

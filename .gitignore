@@ -24,6 +24,8 @@
 !/frontend/index.html
 !/frontend/styles.css
 !/frontend/app.js
+!/frontend/submit.html
+!/frontend/submit.js
 
 !/supabase/
 /supabase/*

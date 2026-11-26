@@ -146,31 +146,52 @@ git push vibehub main
 
 ## 7. 레시피 추가 (네이버 메이트 글 등)
 
-챗봇과 추출 스크립트는 **읽기 전용 키**만 씁니다. 실제 추가는 생성된 SQL을 Supabase SQL Editor에서 실행하는 방식입니다. 5절의 환경 변수 다섯 개가 모두 필요합니다.
+DB(Supabase)는 **관리자 두 명만** 직접 다룹니다. 팀원은 레시피를 추출해 **JSON 파일**로 관리자에게 보내고, 관리자가 모아서 SQL로 반영합니다. 챗봇 앱과 추출 도구는 DB에 쓰지 않습니다.
 
-1. **원문 저장:** 글 본문을 복사해 `raw/` 폴더에 UTF-8 텍스트 파일로 저장합니다(예: `raw/myeongran.txt`). `raw/`는 GitHub에 올라가지 않습니다.
-2. **초안 추출:**
+```
+팀원: 블로그 글 txt → 앱의 /submit 화면에서 추출·검토 → JSON 내려받기 → 관리자에게 전달
+관리자: JSON 여러 개 → extract_recipe.py --sql (ID 자동 부여) → SQL Editor에서 실행 → 챗봇에 바로 반영
+```
+
+### 7-1. 팀원: 레시피 제출
+
+1. **원문 저장:** 블로그 본문 전체(재료, 조리 과정, 팁, 협찬 표기)를 복사해 메모장에 붙여 넣고 `.txt`로 저장합니다.
+2. **제출 화면 열기:** VibeHub에 로그인한 상태에서 https://mateat-chatbot.ai.hy.miwork.ai/submit 을 엽니다. 챗봇 첫 화면의 "팀원용: 레시피 글 제출하기"를 눌러도 됩니다.
+3. **입력:** txt 파일을 고르고, **원문 URL**(필수)과 작성자·작성일·공감·댓글 수, 네이버 메이트 여부를 입력한 뒤 **레시피 추출하기**를 누릅니다(30초 안팎).
+   - 이미 DB에 있는 글이면 바로 알려 줍니다.
+   - 한 글에 요리가 여러 개면 레시피가 나눠져 나옵니다.
+4. **검토:** 요약 카드와 원문을 비교합니다. 고칠 내용은 **레시피 JSON** 칸에서 직접 수정하고 **다시 검사**를 누릅니다.
+   - 요리명과 짧은 별칭(`aliases`, 예: "김치찌개")
+   - 재료와 분량(`amount_raw`), 표준 재료명(`normalized_name`, "DB에 없는 재료명" 안내 참고)
+   - 단계 순서와 내용, 원문에 없는 시간·인분은 `null`
+   - 대체 재료(`substitutions`), 협찬 여부(`commercial_context`)
+5. **전달:** 형식 검사를 통과하면 **JSON 내려받기**가 켜집니다. 파일(`recipe_아이디_글번호.json`)을 관리자에게 보냅니다. 내려받기가 안 되면 **JSON 복사**로 내용을 보냅니다.
+
+ID(`P###`/`R###`)는 비어 있는 것이 정상입니다. 관리자가 반영할 때 붙입니다.
+
+### 7-2. 관리자: DB 반영
+
+1. 받은 JSON 파일을 `raw/` 폴더에 모읍니다(`raw/`는 GitHub에 올라가지 않습니다).
+2. 5절의 Supabase 환경 변수를 설정한 창에서 한 번에 SQL을 만듭니다.
 
    ```powershell
-   .\.venv\Scripts\python.exe extract_recipe.py raw\myeongran.txt --url "https://blog.naver.com/아이디/글번호" --author "작성자" --mate
+   .\.venv\Scripts\python.exe extract_recipe.py --sql raw\recipe_a_111.json raw\recipe_b_222.json --out raw\batch_1126.sql
    ```
 
-   - 같은 URL의 글이 Supabase에 이미 있으면 API를 호출하지 않고 중단합니다. `m.blog.naver.com`과 끝의 `/`는 같은 주소로 봅니다.
-   - 한 글에 요리가 여러 개면 레시피를 나눠 추출합니다. ID는 Supabase의 마지막 게시글 번호 다음으로 붙습니다(예: `P011` → `R011`, 여러 개면 `R011A`, `R011B`).
-   - 블로그 아이디는 URL에서 자동으로 채웁니다. 선택 옵션은 `--mate`(네이버 메이트 글), `--likes N`, `--comments N`, `--published-date YYYY-MM-DD`, `--published-raw "원문 표시 시각"`, `--handle`입니다.
-   - 결과는 `raw\myeongran.json`(레시피 배열)에 저장됩니다. Supabase에 없는 재료명과 형식 문제가 있으면 함께 표시됩니다.
-3. **원문과 비교해 고치기:** 재료 표준명(`normalized_name`) 통일, 빠지거나 지어낸 단계, 분량·시간·인분(원문에 없으면 null), 대체 재료, 협찬 여부를 확인합니다.
-4. **SQL 생성:**
+   - 모든 파일의 v3 형식을 다시 검사합니다.
+   - 이미 DB에 있는 글, 같은 글을 두 사람이 보낸 경우를 거부합니다.
+   - Supabase의 마지막 게시글 번호 다음부터 파일 순서대로 ID를 붙입니다(예: `P011`→`R011`, 한 글에 여러 개면 `R011A`, `R011B`).
+3. Supabase Dashboard → SQL Editor에 SQL 파일 내용을 붙여 넣고 실행합니다. 마지막에 추가된 `recipe_id` 목록이 나오면 성공입니다. 챗봇에는 바로 반영됩니다.
 
-   ```powershell
-   .\.venv\Scripts\python.exe extract_recipe.py --sql raw\myeongran.json
-   ```
+SQL을 만든 뒤 실행하기 전에 다른 SQL을 먼저 실행하면 번호가 겹칠 수 있습니다. 관리자 두 명이 동시에 반영하지 않도록 순서를 정하세요. 겹친 SQL은 `ON CONFLICT DO NOTHING` 때문에 오류 없이 일부가 무시되므로, 실행 결과의 `recipe_id` 목록을 꼭 확인하세요.
 
-   - v3 형식 검증과 Supabase ID 중복 검사를 통과하면 `raw\myeongran.sql`을 만듭니다.
-   - 이 SQL은 `mateat_mock_db.sql`과 같은 방식으로 7개 테이블에 넣습니다. 트랜잭션으로 묶여 있고, 다시 실행해도 기존 행을 유지합니다.
-5. **Supabase에 반영:** SQL Editor에 파일 내용을 붙여 넣고 실행합니다. 챗봇은 매 질문마다 Supabase를 조회하므로, 서버를 재시작하지 않아도 바로 반영됩니다.
+### 7-3. 관리자가 직접 추출할 때 (CLI)
 
-여러 글을 연달아 추출할 때는 앞 글의 SQL을 먼저 실행한 뒤 다음 글을 추출하세요. 그래야 ID가 겹치지 않습니다. 겹치면 4단계에서 거부됩니다.
+```powershell
+.\.venv\Scripts\python.exe extract_recipe.py raw\글.txt --url "https://blog.naver.com/아이디/글번호" --author "작성자" --mate
+```
+
+웹 화면과 같은 초안을 `raw\글.json`으로 만듭니다. 선택 옵션은 `--likes N`, `--comments N`, `--published-date YYYY-MM-DD`, `--published-raw "원문 표시 시각"`, `--handle`입니다. 이후 7-2와 같이 `--sql`로 반영합니다.
 
 ## 8. 오류와 대처
 
