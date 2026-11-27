@@ -1,13 +1,12 @@
 """Reuse the cooking executor while adapting v3 queries and unknown metadata."""
-from copy import deepcopy
 from datetime import datetime, timezone
 import secrets
 
 from .commands import validate_interpreted_command
-from .models import DomainError, Execution, Intent, PendingChange, RecipeDetail, ToolTrace
-from .quality import SourceReview, expected_claims, fingerprint, normalize
+from .models import DomainError, Execution, PendingChange, RecipeDetail, ToolTrace
+from .quality import expected_claims, fingerprint, normalize
 from .tools import ToolExecutor
-from .v3 import LEVELS, capabilities
+from .v3 import capabilities
 from .workspace import canonical
 
 

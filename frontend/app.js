@@ -4,7 +4,6 @@
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = s => String(s ?? '').replace(/\s+/g, '').toLowerCase();
-const today = () => { const d = new Date(); return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
 const dateLabel = value => {
   if (!value) return '이전 자료 · 시각 미확인';
   const date = new Date(value); if (!Number.isFinite(date.getTime())) return '시각 미확인';
@@ -54,7 +53,6 @@ const patCss = (base, ink, p) => { const i = ink.replace('#', '%23');
   if (p === 'dots') return `radial-gradient(circle,${ink} 4.5px,transparent 5.5px) 0 0/26px 26px,${base}`;
   if (p === 'stars') return `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Cpolygon points='15,4 17.6,11 25,11.3 19.2,16 21.2,23.2 15,19 8.8,23.2 10.8,16 5,11.3 12.4,11' fill='${i}'/%3E%3C/svg%3E") 0 0/30px 30px,${base}`;
   return base; };
-const DEF_FRIDGE = [['쌈장','참기름','땅콩버터','버터'],['요거트','계란','스팸','식빵'],['김치','양배추','브로콜리'],['당근','밥']];
 
 /* ---------- state ---------- */
 const STORE = 'mateat.app.v1';
@@ -67,8 +65,6 @@ const S = {
   selected: null, from: 'A3', cook: null, rating: 0, cat: '채소', sel: null, banner: null, newItem: null,
   quick: [], popOpen: false, histTab: 'search', voice: { paused: false, speaking: false },
 };
-const PERSIST = ['fridgeOn','fridge','fridgeSample','ext','int','profile','searches','cooked','book'];
-function load() { try { const d = JSON.parse(localStorage.getItem(STORE) || '{}'); PERSIST.forEach(k => { if (d[k] !== undefined) S[k] = d[k]; }); } catch { /* 저장소를 못 쓰면 기본값 */ } }
 function save() { queueWorkspace(); }
 
 /* ---------- recipe helpers ---------- */
@@ -178,9 +174,9 @@ function recs() {
     const fridgeScore = S.fridgeOn || S.quick.includes('냉장고 재료') ? fm.have.length : 0;
     let why = [r.source && r.source.is_naver_mate ? '네이버 메이트 레시피' : (r.category || '네이버 블로그 레시피'), 'peach'];
     if (P_.saved && diets.length) why = ['식단에 맞아요', 'sage']; else if (fm.have.length >= 2 && fridgeScore) why = [`냉장고 재료 ${fm.have.length}/${fm.total}개`, 'olive']; else if (pm >= 1 && P_.saved) why = ['취향에 맞아요', 'pink'];
-    return { r, k, have: fm.have.length, score: 0 /* keep the server baseline order; deferred weights stay inactive */, why };
+    return { r, k, have: fm.have.length, why };
   });
-  return out.filter(o => !S.quick.includes('냉장고 재료') || o.have > 0).sort((a, b) => b.score - a.score || a.k - b.k);
+  return out.filter(o => !S.quick.includes('냉장고 재료') || o.have > 0);
 }
 function card({ r, why }, i, n) {
   const feat = i === 0, wide = !feat && i === n - 1 && (n - 1) % 2 === 1;
@@ -468,24 +464,11 @@ function localAct(a, t) {
     case 'quick': { const i = S.quick.indexOf(d.v); i < 0 ? S.quick.push(d.v) : S.quick.splice(i, 1); if (S.cur !== 'A2') go('A2'); else render(true); break; }
     case 'toggleFridge': S.fridgeOn = !S.fridgeOn; save(); render(true); break;
     case 'askq': ask(d.q); break;
-    case 'askRecipe': ask(`${d.name} 만드는 법 알려줘`); break;
     case 'reloadRecipes': S.recipesErr = null; S.recipes = null; render(); loadRecipes(true); break;
-    case 'retry': { const tq = S.chat[+d.i].q; S.chat.splice(+d.i, 1); ask(tq); break; }
     case 'choose': choose(+d.i, +d.c); break;
     case 'pick': pick(+d.i); break;
-    case 'newChat': api('/api/reset', {}).catch(() => {}); S.chat = []; render(); toast('새 대화를 시작했어요'); break;
-    case 'startCook': S.cook = { recipe: S.selected, step: 0, prep: [], used: [], saved: false, logged: false, note: '' }; S.rating = 0; go('A6'); break;
-    case 'prep': S.cook.prep[+d.i] = !S.cook.prep[+d.i]; t.classList.toggle('on', S.cook.prep[+d.i]); t.setAttribute('aria-pressed', S.cook.prep[+d.i]); break;
-    case 'prev': if (S.cook.step > 0) { S.cook.step--; render(true); } break;
-    case 'next': if (S.cook.step < cookSteps().length - 1) { S.cook.step++; render(true); } break;
-    case 'vprev': if (S.cook.step > 0) { S.cook.step--; speakStep(); } break;
-    case 'vnext': if (S.cook.step < cookSteps().length - 1) { S.cook.step++; speakStep(); } break;
     case 'vreplay': speakStep(); break;
     case 'vpause': if (!canSpeak()) break; if (S.voice.paused) { window.speechSynthesis.resume(); S.voice.paused = false; } else if (S.voice.speaking) { window.speechSynthesis.pause(); S.voice.paused = true; } else { speakStep(); break; } render(true); break;
-    case 'star': S.rating = +d.n; $$('#stars button', app).forEach((b, i) => b.classList.toggle('on', i < S.rating)); if (S.cooked[0]) { S.cooked[0].rating = S.rating; save(); } break;
-    case 'saveBook': { const note = ($('#fb') || {}).value || ''; S.cook.note = note; S.cook.saved = true;
-      S.book = [{ recipe: S.cook.recipe, date: today(), rating: S.rating, note: note.trim(), fresh: true }, ...S.book.map(b => ({ ...b, fresh: false })).filter(b => b.recipe.recipe_id !== S.cook.recipe.recipe_id)];
-      if (S.cooked[0]) { S.cooked[0].note = note.trim(); S.cooked[0].rating = S.rating; } save(); toast('레시피북에 저장했어요'); render(true); break; }
     case 'notnow': { const c = $('#cons'); toast('저장하지 않았어요. 냉장고는 업데이트할 수 있어요.'); c && c.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
     case 'usedtoggle': { const i = S.cook.used.indexOf(d.k); i < 0 ? S.cook.used.push(d.k) : S.cook.used.splice(i, 1); t.classList.toggle('on'); break; }
     case 'updateFridge': { const used = new Set(S.cook.used); if (!used.size) { toast('고른 재료가 없어요'); break; }
@@ -500,8 +483,6 @@ function localAct(a, t) {
     case 'color': S[S.target].c = +d.i; applyFridge(); render(true); break;
     case 'pat': S[S.target].p = d.p; applyFridge(); render(true); break;
     case 'saveDesign': save(); toast('냉장고 디자인을 저장했어요'); go('B2'); break;
-    case 'openBook': S.selected = S.book[+d.i].recipe; S.from = 'B7'; go('A5'); break;
-    case 'delBook': { const b = S.book.splice(+d.i, 1)[0]; save(); toast(`${b.recipe.recipe_name}을(를) 레시피북에서 지웠어요`); render(true); break; }
     case 'dt': { const arr = S.draft[d.k], i = arr.indexOf(d.v); i < 0 ? arr.push(d.v) : arr.splice(i, 1); render(true); break; }
     case 'dr': { const arr = S.draft[d.k], i = arr.indexOf(d.v); if (i >= 0) arr.splice(i, 1); render(true); break; }
     case 'dset': S.draft[d.k] = d.v; render(true); break;
@@ -513,8 +494,6 @@ function localAct(a, t) {
     case 'pcancel': go('C1'); break;
     case 'htab': S.histTab = d.v; render(); break;
     case 'hopen': S.histTab = d.v; go('C3'); break;
-    case 'hdel': S.searches.splice(+d.i, 1); save(); render(true); break;
-    case 'hclear': S.searches = []; save(); toast('검색 기록을 지웠어요'); render(); break;
     case 'hsearch': ask(S.searches[+d.i].q); break;
   }
 }

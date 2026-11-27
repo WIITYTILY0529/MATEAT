@@ -7,7 +7,7 @@
 질문 → 학교 MiWork 의도 해석 → 공통 ToolExecutor → 조건/상태 검사 → 근거 답변 검사 → 원자 저장 → 화면 갱신.
 버튼은 같은 실행기에 구조화 명령을 보내며 모델 없이 검색 목록·선택·단계 이동·완료·저장 기능을 사용한다.
 
-`integration_api.py`가 현재 화면의 `/api/...` 계약을 제공하고, `integration_service.py`가 재사용 모듈과 v3 어댑터를 조합한다. `mateat/v3.py`는 원본과 미상 값을 보존한다. 기존 `chat_service.py`·`rag_flow.py`는 초기 챗봇/추출 도구의 참고 구현이며 새 웹 서버의 상태 변경 경로로 사용하지 않는다.
+`integration_api.py`가 화면의 `/api/...` 계약을 제공하고, `integration_service.py`가 실행기와 v3 어댑터를 조합한다. `mateat/v3.py`는 원본과 미상 값을 보존한다. 실행기는 Supabase 자료·검토 기록·조리 상태를 확인하며 수치 가중치를 적용하지 않는다.
 
 ## 구현한 흐름
 
@@ -29,10 +29,10 @@ Python 3.11 이상에서 `pip install -r requirements-dev.txt` 후 `entrypoint.c
 
 학교 모델은 자동 주입되는 `MINIAPP_LLM_BASE_URL`·`MINIAPP_LLM_API_KEY`와 `MATEAT_MIWORK_MODEL`을 사용한다. 기존 `ANSWER_API_*`는 HTTPS 학교 도메인의 게이트웨이로 확인될 때만 호환된다. 개인 제공자로 자동 전환하지 않는다. SDK의 호환 전송 형식은 호출 제공자와 별개다.
 
-## 학교 배포 전 필수 확인
+## 학교 환경 확인
 
 1. 앱 `mateat-chatbot`의 학교 AI Agent 접근 승인/키 발급. 모델 연결이 없으면 질문은 준비 안내를 반환하고 버튼 흐름은 별도 동작한다.
-2. **앱 설정 > 저장공간 > 앱 데이터(`/app/data`)**를 추가/확인. 단순 Docker 디렉터리는 지속 저장이 아니며 마운트가 없으면 개인 데이터 API는 503으로 보호한다.
+2. **앱 설정 > 저장공간 > 앱 데이터(`/app/data`)**를 확인. 마운트가 없으면 개인 데이터 API는 503으로 보호한다. 실제 학교 계정의 설정 저장·재접속·컨테이너 재시작 보존을 확인했다.
 3. 주입된 공유 JWT 쿠키/JWK/issuer/audience와 앱 원본 주소 확인. JWT의 역할 주장은 검토 권한으로 사용하지 않는다. 검토자는 운영자가 `MATEAT_REVIEWER_IDS`로 지정한다.
 4. 실제 학교 계정·Supabase·모델·재배포 보존·백업/복구를 확인한다. 로컬 합성 검사의 통과를 운영 확인으로 바꾸어 기록하지 않는다.
 
@@ -46,3 +46,5 @@ Windows 제한 환경에서 TestClient의 로컬 소켓이 차단되면 루프�
 로컬 UI 검사 서버는 `tests/ui_server.py`이며 **외부 DB/실모델을 호출하지 않는 검사용 자료와 모델**을 사용한다. 이 서버는 학교 배포 진입점이 아니다. 현재 학교 배포와 통합 브랜치 검증의 적용 대상을 분리해 기록한다.
 
 상세 변경/검증 기록은 `docs/INTEGRATION_STATUS.md`, 재사용 원본 지문은 `docs/REUSE_MANIFEST.json`을 따른다. 원래 앱의 자료 제출 페이지와 Supabase SQL 파일은 유지했다.
+
+자료 등록 도구는 `extract_recipe.py`와 `share/build_submit_page.py`다. `answer_api.py`는 이 추출 도구에서 사용하므로 필요하며, `recipe_store.py`는 앱과 등록 도구의 Supabase 읽기를 제공한다. `tests/ui_server.py`는 격리된 UI 검증용 진입점이다.

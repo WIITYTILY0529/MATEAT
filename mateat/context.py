@@ -21,13 +21,6 @@ def bounded_catalog(rows, message, *, limit, preferred=(), keys):
 
 
 def repository_catalog(repository, kind, message, *, limit, preferred, keys):
-    """Adapters may query bounded context in their DB without returning all rows."""
-    query = getattr(repository, "get_context_catalog", None)
-    if callable(query):
-        rows, scope = query(kind, message=message, limit=limit, preferred=preferred)
-        if len(rows) > limit or scope["included"] != len(rows) or scope["total"] < len(rows):
-            raise ValueError("Invalid bounded catalog response")
-        clean, _ = bounded_catalog(rows, message, limit=limit, preferred=preferred, keys=keys)
-        return clean, scope
+    """Bound the current Supabase catalog before including it in model context."""
     getter = repository.get_recipe_catalog if kind == "recipes" else repository.get_ingredient_catalog
     return bounded_catalog(getter(), message, limit=limit, preferred=preferred, keys=keys)

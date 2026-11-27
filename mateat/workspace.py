@@ -1,5 +1,4 @@
 """Account-owned app settings, using the same SQLite transaction as agent turns."""
-from copy import deepcopy
 from datetime import datetime, timezone
 from decimal import Decimal
 import hashlib
@@ -9,7 +8,7 @@ import unicodedata
 
 from pydantic import Field, StrictBool, StrictInt, field_validator, model_validator
 
-from .models import Contract, DomainError, Session, SessionNotFound, VersionConflict
+from .models import Contract, DomainError, Session, VersionConflict
 from .quantities import convert
 
 

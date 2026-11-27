@@ -1,21 +1,11 @@
 """Conservative arithmetic preview. Never infers density, cup size or cooking time."""
 from decimal import Decimal, localcontext
-from .models import DomainError, RecipeDetail
-from .boundaries import PantryItem, UserContext
+from .models import RecipeDetail
+from .boundaries import PantryItem
 
 UNITS={"kg":("mass",Decimal(1000)),"g":("mass",Decimal(1)),"mg":("mass",Decimal("0.001")),
        "l":("volume",Decimal(1000)),"ml":("volume",Decimal(1)),"리터":("volume",Decimal(1000)),"밀리리터":("volume",Decimal(1))}
 COUNTS={"개","장","대","알","마리"}
-
-
-def load_pantry(repository, user_id):
-    try:
-        context = UserContext.model_validate(repository.get_user_context(user_id))
-    except ValueError:
-        raise DomainError("재고 데이터 형식을 확인해 주세요.") from None
-    if context.id != user_id:
-        raise DomainError("재고 조회 결과의 소유자가 일치하지 않습니다.")
-    return context.pantry
 
 
 def convert(value,source,target):

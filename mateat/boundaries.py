@@ -30,29 +30,6 @@ class PantryItem(OpenData):
         return value
 
 
-class UserContext(UserProfile):
-    pantry: list[PantryItem]
-
-
-class CandidateReference(OpenData):
-    recipe_id: str = Field(min_length=1, max_length=200)
-
-
-class SearchCandidate(OpenData):
-    recipe_id: str
-    title: str
-    estimated_minutes: int = Field(gt=0)
-    difficulty: Literal["beginner", "intermediate", "advanced"]
-    missing_ingredient_ids: list[str] | None
-    unknown_ingredient_ids: list[str] | None = None
-    preference_matches: list[str]
-    reasons: list[str]
-    quantity_checked: bool = False
-    required_servings: int | None = Field(default=None, ge=1, le=100)
-    use_fridge: bool
-    data_type: str
-
-
 class ConfirmedChange(OpenData):
     kind: Literal["skip", "substitute"]
     ingredient_id: str

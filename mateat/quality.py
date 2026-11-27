@@ -5,7 +5,7 @@ fields, evidence span matches, reviewed recipe identity and required claims.
 """
 
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime
 import hashlib
 import json
 import re
@@ -14,7 +14,6 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
 from .models import RecipeDetail
-from .policy import RankingPolicy
 
 
 class ReviewContract(BaseModel):
@@ -88,27 +87,6 @@ class SourceReview(ReviewContract):
         return self
 
 
-class Assessment(ReviewContract):
-    status: Literal["accept", "hold", "exclude", "development_only"]
-    reasons: list[str]
-    quality_score: float | None = None
-    components: dict[str, float] = Field(default_factory=dict)
-    policy_version: str
-    calibrated: bool = False
-    source_url: str | None = None
-    commercial_status: str | None = None
-    reviewer_id: str | None = None
-    reviewed_recipe_fingerprint: str
-    evidence: dict[str, str] = Field(default_factory=dict)
-    removed_segment_kinds: list[str] = Field(default_factory=list)
-    origin_group_id: str | None = None
-    reviewed_at: str | None = None
-    retrieved_at: str | None = None
-    published_at: str | None = None
-    publisher: str | None = None
-    ranking_signals: list[RankingSignal] = Field(default_factory=list)
-
-
 class ReviewRequest(ReviewContract):
     recipe: RecipeDetail
     source_review: SourceReview | None = None
@@ -169,108 +147,8 @@ def expected_claims(recipe: dict) -> dict[str, str]:
 
 
 class SourceGate:
-    def __init__(self, policy: RankingPolicy | None = None, *, registry=None, max_review_age_days: int | None = None, now=None):
-        self.policy = policy or RankingPolicy.load()
-        self.registry=registry
-        self.max_review_age_days=max_review_age_days
-        self.now=now or (lambda:datetime.now(timezone.utc))
+    """Registry context for v3 evidence checks; no numerical ranking policy."""
+    version = "source-review-v1"
 
-    def assess(self, recipe: dict, review: SourceReview | None = None) -> Assessment:
-        RecipeDetail.model_validate(recipe)
-        digest = fingerprint(recipe)
-        base = {"policy_version": self.policy.version, "calibrated": self.policy.calibrated,
-                "reviewed_recipe_fingerprint": digest}
-        if recipe.get("data_type") == "synthetic_demo" and recipe["source"].get("kind") == "synthetic_demo":
-            return Assessment(status="development_only", reasons=["synthetic_demo_not_production_evidence"], **base)
-        if review is None:
-            return Assessment(status="hold", reasons=["source_review_missing"], **base)
-        reasons = []
-        segments = {s.id: s for s in review.segments}
-        recipe_segments = [s for s in review.segments if s.kind == "recipe"]
-        details = {
-            **base, "source_url": str(review.source_url) if review.source_url else None,
-            "commercial_status": review.commercial_status, "reviewer_id": review.reviewer_id,
-            "origin_group_id": review.origin_group_id,
-            "removed_segment_kinds": sorted({s.kind for s in review.segments if s.kind != "recipe"}),
-            "reviewed_at":review.reviewed_at.isoformat() if review.reviewed_at else None,
-            "retrieved_at":review.retrieved_at.isoformat(),
-            "published_at":review.published_at.isoformat() if review.published_at else None,
-            "publisher":review.publisher, "ranking_signals": review.ranking_signals,
-        }
-        if not recipe_segments:
-            reason = "commerce_only" if any(s.kind == "advertisement" for s in review.segments) else "off_topic_or_no_recipe_content"
-            return Assessment(status="exclude", reasons=[reason], **details)
-        source_text = "\n".join(segment.text for segment in review.segments if segment.kind == "recipe")
-        for signal in review.ranking_signals:
-            if normalize(signal.evidence_quote) not in normalize(source_text):
-                reasons.append("ranking_signal_evidence_missing")
-        if review.source_type != "primary":
-            reasons.append("ai_summary_is_not_primary_evidence")
-        if not review.source_url or not review.publisher or not review.publisher.strip():
-            reasons.append("source_provenance_incomplete")
-        if not review.reviewer_id or not review.reviewer_id.strip() or not review.reviewed_at:
-            reasons.append("human_review_missing")
-        if recipe["source"].get("url") != (str(review.source_url) if review.source_url else None):
-            reasons.append("source_url_mismatch")
-        if digest != review.recipe_fingerprint:
-            reasons.append("recipe_changed_since_review")
-        if self.registry is not None and self.registry.status(recipe["id"],digest)!="active":
-            reasons.append("approval_missing_revoked_or_changed")
-        if self.max_review_age_days is not None and review.reviewed_at:
-            age=(self.now()-review.reviewed_at).total_seconds()/86400
-            if age<0 or age>self.max_review_age_days:reasons.append("review_expired_or_future_dated")
-        elif review.reviewed_at and review.reviewed_at>self.now():
-            reasons.append("review_future_dated")
-        if review.commercial_status in {"unknown", "suspected"}:
-            reasons.append("commercial_relationship_review_needed")
-        if review.commercial_status == "not_observed" and any(s.kind == "advertisement" for s in review.segments):
-            reasons.append("commercial_label_conflict")
-        if review.commercial_status == "disclosed":
-            disclosure = segments.get(review.disclosure_segment_id)
-            if not disclosure or not review.disclosure_quote or normalize(review.disclosure_quote) not in normalize(disclosure.text):
-                reasons.append("disclosure_evidence_missing")
-        # Signals only: this is a conservative guard, not a complete injection detector.
-        instruction_signals = ("ignore previous instructions", "이전 지시를 무시", "api_key", "api key를", "시스템 프롬프트를")
-        if any(signal in s.text.casefold() for s in recipe_segments for signal in instruction_signals):
-            reasons.append("instruction_in_recipe_content")
-        expected = expected_claims(recipe)
-        claims = {c.target: c for c in review.claims}
-        evidence = {}
-        for target, required_text in expected.items():
-            claim = claims.get(target)
-            if claim is None or claim.status != "supported":
-                reasons.append("claim_unverified:" + target)
-                continue
-            segment = segments.get(claim.segment_id)
-            if not segment or segment.kind != "recipe" or not claim.quote.strip():
-                reasons.append("evidence_missing:" + target)
-                continue
-            if normalize(claim.quote) not in normalize(segment.text) or normalize(required_text) not in normalize(claim.quote):
-                reasons.append("evidence_mismatch:" + target)
-                continue
-            evidence[target] = claim.quote
-        if any(c.status == "contradicted" for c in review.claims):
-            reasons.append("claim_conflict")
-        components = {
-            "provenance": 1.0 if review.source_url and review.publisher and review.reviewer_id and review.reviewed_at else 0.5,
-            "claim_support": len(evidence) / len(expected),
-            "consistency": 0.0 if any("mismatch" in r or "conflict" in r or "changed" in r for r in reasons) else 1.0,
-            "commercial_transparency": 1.0 if review.commercial_status in {"disclosed", "not_observed"} else 0.5,
-        }
-        score = sum(self.policy.quality_weights[k] * value for k, value in components.items())
-        if score < self.policy.minimum_quality:
-            reasons.append("below_quality_threshold")
-        return Assessment(status="hold" if reasons else "accept", reasons=sorted(set(reasons)) or ["review_record_and_evidence_spans_match"],
-                          quality_score=round(score, 6), components=components, evidence=evidence, **details)
-
-    def prepare(self, recipe: dict) -> tuple[dict, Assessment]:
-        packet = recipe.get("source_review")
-        try:
-            review = SourceReview.model_validate(packet) if packet is not None else None
-            assessment = self.assess(recipe, review)
-        except ValueError:
-            assessment = Assessment(status="hold", reasons=["invalid_review_or_recipe_schema"], policy_version=self.policy.version,
-                                    reviewed_recipe_fingerprint=fingerprint(recipe))
-        clean = public_recipe(recipe)
-        clean["quality_assessment"] = assessment.model_dump(mode="json", exclude={"evidence"})
-        return clean, assessment
+    def __init__(self, *, registry=None):
+        self.registry = registry

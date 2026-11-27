@@ -10,23 +10,18 @@ from uuid import uuid4
 
 from langgraph.graph import END, START, StateGraph
 
-from .config import Settings
-from .llm import LanguageModel, MiWorkModel
+from .llm import LanguageModel
 from .models import (
     ChatRequest, ChatResponse, ConfigurationError, DomainError, Execution,
     Intent, Session, VersionConflict,
 )
-from .repository import DummyRepository, RecipeRepository
-from .store import ConversationStore, StateStore
+from .repository import RecipeRepository
+from .store import ConversationStore
 from .tools import ToolExecutor
-from .catalog import ReviewedCatalogRepository
 from .answer_guard import GroundedExplanation, validate_answer
 from .commands import ActionRequest
 from .boundaries import validated_effects
 from .telemetry import TraceSink, PROMPT_VERSION
-from .lifecycle import ReviewRegistry
-from .quality import SourceGate
-from .rules import profile_data
 
 
 class TurnState(TypedDict, total=False):
@@ -39,13 +34,13 @@ class TurnState(TypedDict, total=False):
 
 
 class MateatAgent:
-    def __init__(self, repository: RecipeRepository, store: ConversationStore, model: LanguageModel | None, *, ranking_mode: str = "baseline", allow_development_recipes: bool = True, trace_sink: TraceSink | None = None, model_name: str = "adapter_defined", source_gate: SourceGate | None = None):
+    def __init__(self, repository: RecipeRepository, store: ConversationStore, model: LanguageModel | None, *, tools: ToolExecutor, trace_sink: TraceSink | None = None, model_name: str = "adapter_defined"):
         self.repository = repository
         self.store = store
         self.model = model
         self.trace_sink = trace_sink or TraceSink()
         self.model_name = model_name
-        self.tools = ToolExecutor(repository, ranking_mode=ranking_mode, allow_development_recipes=allow_development_recipes,source_gate=source_gate)
+        self.tools = tools
         graph = StateGraph(TurnState)
         graph.add_node("interpret", self._monitored("interpret", self._interpret))
         graph.add_node("execute_tools", self._monitored("execute_tools", self._execute))
@@ -67,9 +62,6 @@ class MateatAgent:
                 raise
         return run
 
-    def create_session(self, user_id: str) -> Session:
-        profile_data(self.repository,user_id)
-        return self.store.create_session(user_id)
 
     def _interpret(self, state: TurnState) -> dict:
         if state.get("intent") is not None:
@@ -129,15 +121,9 @@ class MateatAgent:
         started=perf_counter()
         record={"trace_id":str(uuid4()),"request_hash":hashlib.sha256(request_id.encode()).hexdigest()[:16],
                 "input_mode":input_mode,"prompt_version":PROMPT_VERSION,"model":self.model_name if input_mode=="chat" else None,
-                "policy_version":self.tools.source_gate.policy.version,"status":"error","stage":"load"}
+                "policy_version":self.tools.source_gate.version,"status":"error","stage":"load"}
         try:
-            try:replay=self.store.replay(session_id,user_id,request_id,identity)
-            except VersionConflict:
-                # Pre-upgrade records used raw chat text. Only legacy chat responses
-                # may satisfy this compatibility branch; never alias an action.
-                if input_mode!="chat":raise
-                replay=self.store.replay(session_id,user_id,request_id,message)
-                if replay is not None and replay.input_mode!="chat":raise VersionConflict("같은 요청 ID를 다른 입력 경로에 사용할 수 없습니다.")
+            replay=self.store.replay(session_id,user_id,request_id,identity)
             if replay:
                 record.update(status="replayed",stage="replay")
                 return replay
@@ -169,26 +155,3 @@ class MateatAgent:
             record["elapsed_ms"]=round((perf_counter()-started)*1000,3)
             try:self.trace_sink.write(record)
             except Exception:pass  # Observability must not turn a successful commit into a failed response.
-
-
-def build_agent(
-    settings: Settings, *, repository: RecipeRepository | None = None,
-    store: ConversationStore | None = None, model: LanguageModel | None = None,
-) -> MateatAgent:
-    if model is None:
-        model = MiWorkModel(settings) if settings.llm_ready else None
-    registry=ReviewRegistry(settings.review_registry_path, lazy=settings.persistent_storage_path is not None) if settings.review_registry_path else None
-    gate=SourceGate(registry=registry,max_review_age_days=settings.max_review_age_days)
-    if repository is None:
-        try:
-            context_document = None
-            if settings.catalog_context_path is not None:
-                if settings.catalog_context_path.stat().st_size>8_000_000:raise ValueError("Context too large")
-                context_document=json.loads(settings.catalog_context_path.read_text(encoding="utf-8"))
-            repository = ReviewedCatalogRepository(settings.catalog_path, mode=settings.catalog_mode,context_document=context_document,gate=gate)
-        except (ValueError, OSError):
-            raise ConfigurationError("레시피 카탈로그를 읽지 못했습니다. MATEAT_CATALOG_PATH와 JSON 검토 기록을 확인해 주세요.") from None
-    if store is None:
-        store = StateStore(settings.state_db, lazy=settings.persistent_storage_path is not None)
-    return MateatAgent(repository, store, model, ranking_mode=settings.ranking_mode,
-                       allow_development_recipes=settings.catalog_mode == "demo",trace_sink=TraceSink(settings.trace_path),model_name=settings.model,source_gate=gate)

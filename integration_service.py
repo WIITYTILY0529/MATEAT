@@ -48,9 +48,8 @@ class IntegrationService:
         self.repository.registry=self.registry
         gate=SourceGate(registry=self.registry)
         selected_model=model if model is not None else MiWorkModel(settings) if settings.llm_ready else None
-        self.agent=MateatAgent(self.repository,self.store,selected_model,trace_sink=TraceSink(settings.trace_path),
-                              ranking_mode='baseline',allow_development_recipes=False,model_name=settings.model,source_gate=gate)
-        self.agent.tools=V3Executor(self.repository,source_gate=gate,allow_development_recipes=False)
+        self.agent=MateatAgent(self.repository,self.store,selected_model,tools=V3Executor(self.repository,source_gate=gate),
+                              trace_sink=TraceSink(settings.trace_path),model_name=settings.model)
 
     def active(self,user_id):
         key=self.workspace.active(user_id)

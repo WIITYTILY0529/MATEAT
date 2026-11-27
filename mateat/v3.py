@@ -178,8 +178,6 @@ class SupabaseRepository:
             i['actions']=['shop'] if i['inventory_status']=='missing' else []
         return recipe
 
-    def search_recipes(self,user_id,**conditions):
-        return [{'recipe_id':r['id']} for r in self.all()]
 
     def find_substitutions(self,recipe_id,ingredient_id,*,user_id,**options):
         recipe=self.get_recipe(recipe_id)
