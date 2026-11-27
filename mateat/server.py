@@ -1,7 +1,7 @@
 """로컬 데모 HTTP 서버."""
 import json
 import logging
-from http.cookies import SimpleCookie
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -13,6 +13,8 @@ from .catalog import ASSETS_DIR, get_recipe, has_recipe, recipe_catalog
 from .errors import AgentError, ConfigError, InputError
 from .fridge import compare_recipe_to_fridge, completion_ingredients, edit_stock, list_fridge_items
 from .session import sessions
+from . import user_store
+from .user_store import UserStoreError
 
 log = logging.getLogger("mateat")
 
@@ -22,13 +24,46 @@ HTML_PATH = ASSETS_DIR / "mateat_demo.html"
 
 class DemoHandler(BaseHTTPRequestHandler):
     COOKIE = "mateat_sid"
+    REFRESH = "mateat_login"  # 서버가 재시작돼도 로그인을 이어 가는 refresh 토큰
 
     def session(self):
-        jar = SimpleCookie(self.headers.get("Cookie", ""))
+        if getattr(self, "_session", None):
+            return self._session
+        jar = SimpleCookie()
+        try:
+            jar.load(self.headers.get("Cookie", ""))
+        except CookieError:
+            pass
         sid = jar[self.COOKIE].value if self.COOKIE in jar else None
         sid, session, created = sessions.get(sid)
         self._new_sid = sid if created else None
+        self._session = session
+        if session.auth is None and self.REFRESH in jar and jar[self.REFRESH].value:
+            try:
+                session.switch_user(user_store.refresh(jar[self.REFRESH].value))
+            except UserStoreError:
+                session.switch_user(None)  # 만료된 쿠키는 지웁니다.
+        else:
+            session.load()
         return session
+
+    def cookie_headers(self):
+        # VibeHub 포털은 앱을 iframe으로 띄웁니다. HTTPS에서는 iframe 안에서도 쿠키가 남도록 SameSite=None을 씁니다.
+        proto = self.headers.get("X-Forwarded-Proto", "")
+        host = self.headers.get("Host", "").rsplit(":", 1)[0]
+        secure = proto == "https" or (not proto and host not in ("127.0.0.1", "localhost", "[::1]"))
+        attrs = "; Path=/; HttpOnly; " + ("Secure; SameSite=None; Partitioned" if secure else "SameSite=Lax")
+        headers = []
+        if getattr(self, "_new_sid", None):
+            headers.append(f"{self.COOKIE}={self._new_sid}{attrs}")
+        session = getattr(self, "_session", None)
+        if session and session.auth_changed:
+            session.auth_changed = False
+            if session.auth:
+                headers.append(f"{self.REFRESH}={session.auth['refresh']}{attrs}; Max-Age=2592000")
+            else:
+                headers.append(f"{self.REFRESH}={attrs}; Max-Age=0")
+        return headers
 
     def respond(self, status, body, content_type="application/json; charset=utf-8"):
         if isinstance(body, bytes):
@@ -39,12 +74,16 @@ class DemoHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
-        if getattr(self, "_new_sid", None):
-            self.send_header("Set-Cookie", f"{self.COOKIE}={self._new_sid}; Path=/; HttpOnly; SameSite=Lax")
+        for header in self.cookie_headers():
+            self.send_header("Set-Cookie", header)
         self.end_headers()
         self.wfile.write(payload)
 
+    def account(self, session):
+        return {"user": session.profile or None, "items": list_fridge_items(fridge=session.fridge)}
+
     def do_GET(self):
+        self._session = None
         url = urlsplit(self.path)
         if url.path in ("/health", "/healthz"):
             return self.respond(200, {"ok": True})
@@ -53,10 +92,12 @@ class DemoHandler(BaseHTTPRequestHandler):
                 # /?new=1: 기존 세션(대화 기록·제외 재료·냉장고)을 버리고 새 세션으로 시작합니다.
                 self._new_sid = sessions.get(None)[0]
             return self.respond(200, HTML_PATH.read_bytes(), "text/html; charset=utf-8")
-        if url.path == "/api/fridge":
-            return self.respond(200, list_fridge_items(fridge=self.session().fridge))
-        if url.path in ("/api/recipe", "/api/fridge/complete"):
-            try:
+        try:
+            if url.path == "/api/me":
+                return self.respond(200, self.account(self.session()))
+            if url.path == "/api/fridge":
+                return self.respond(200, list_fridge_items(fridge=self.session().fridge))
+            if url.path in ("/api/recipe", "/api/fridge/complete"):
                 with recipe_catalog():
                     recipe_id = parse_qs(url.query).get("id", [""])[0]
                     if has_recipe(recipe_id):
@@ -72,12 +113,16 @@ class DemoHandler(BaseHTTPRequestHandler):
                                 result = {"recipe": recipe, "comparison": compare_recipe_to_fridge(
                                     recipe_id, fridge=session.fridge)}
                         return self.respond(200, result)
-            except RecipeStoreError as error:
-                return self.respond(502, {"error": str(error)})
+        except RecipeStoreError as error:
+            return self.respond(502, {"error": str(error)})
+        except UserStoreError as error:
+            return self.respond(error.status, {"error": str(error)})
         self.respond(404, {"error": "요청한 자료를 찾을 수 없습니다."})
 
     def do_POST(self):
-        if self.path not in ("/api/chat", "/api/fridge/complete", "/api/fridge"):
+        self._session = None
+        if self.path not in ("/api/chat", "/api/fridge/complete", "/api/fridge",
+                             "/api/login", "/api/signup", "/api/logout", "/api/preferences"):
             return self.respond(404, {"error": "없는 경로입니다."})
         origin = self.headers.get("Origin")
         hosts = {self.headers.get("Host", ""), self.headers.get("X-Forwarded-Host", "")} - {""}
@@ -93,6 +138,8 @@ class DemoHandler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeDecodeError):
             return self.respond(400, {"error": "요청 JSON을 읽을 수 없습니다."})
         try:
+            if self.path in ("/api/login", "/api/signup", "/api/logout", "/api/preferences"):
+                return self.respond(200, self.account_change(data))
             if self.path == "/api/fridge/complete":
                 with recipe_catalog():
                     return self.complete_cooking(data)
@@ -101,12 +148,13 @@ class DemoHandler(BaseHTTPRequestHandler):
                 with session.fridge_lock:
                     updated = edit_stock(session.fridge, data)
                     if updated != session.fridge:
-                        session.fridge = updated
-                        session.fridge_revision += 1
+                        session.commit_fridge(updated)
                     items = list_fridge_items(fridge=session.fridge)
                 return self.respond(200, {"items": items})
             with recipe_catalog():
                 self.respond(200, chat_result(data, self.session()))
+        except UserStoreError as error:
+            self.respond(error.status, {"error": str(error)})
         except InputError as error:
             self.respond(400, {"error": str(error)})
         except ConfigError as error:
@@ -119,6 +167,28 @@ class DemoHandler(BaseHTTPRequestHandler):
             log.exception("요청 처리 중 예기치 않은 오류")
             self.respond(500, {"error": "서버 내부 오류가 발생했습니다."})
 
+
+    def account_change(self, data):
+        if not isinstance(data, dict):
+            raise InputError("요청 형식을 확인해 주세요.")
+        session = self.session()
+        if self.path == "/api/login":
+            session.switch_user(user_store.sign_in(data.get("username"), data.get("password")))
+        elif self.path == "/api/signup":
+            session.switch_user(user_store.sign_up(data.get("username"), data.get("password")))
+        elif self.path == "/api/logout":
+            if session.auth:
+                user_store.sign_out(session.auth)
+            session.switch_user(None)
+        else:
+            if not session.auth:
+                raise UserStoreError("로그인한 뒤 저장할 수 있어요.", 401)
+            user_store.rpc(session.token(), "set_preferences", {
+                "p_preferred_foods": user_store.preference_list(data.get("preferred_foods"), "좋아하는 음식"),
+                "p_disliked_ingredients": user_store.preference_list(data.get("disliked_ingredients"), "싫어하는 재료"),
+            })
+            session.load()
+        return self.account(session)
 
     def complete_cooking(self, data):
         if not isinstance(data, dict):
@@ -146,8 +216,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                     remaining = session.fridge.copy()
                     for name in set(names):
                         del remaining[name]
-                    session.fridge = remaining
-                    session.fridge_revision += 1
+                    session.commit_fridge(remaining)
                 status = 200
                 result = {"items": list_fridge_items(fridge=session.fridge)}
         self.respond(status, result)

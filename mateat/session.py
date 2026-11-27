@@ -3,7 +3,9 @@ import secrets
 import threading
 import time
 
+from . import user_store
 from .fridge import DEFAULT_FRIDGE
+from .user_store import UserStoreError
 
 
 class Session:
@@ -19,6 +21,56 @@ class Session:
         self.exclusions = {}     # context → set(재료)
         self.candidates = {}     # context → [{recipe_id, recipe_name}, ...]
         self.touched = time.monotonic()
+        self.auth = None         # 로그인하면 Supabase 토큰 {access, refresh, expires_at}
+        self.auth_lock = threading.Lock()
+        self.auth_changed = False  # 로그인 유지 쿠키(refresh 토큰)를 다시 보내야 하는지
+        self.profile = {}        # username, preferred_foods, disliked_ingredients
+
+    def switch_user(self, auth):
+        """로그인·로그아웃. 이전 사용자의 냉장고와 대화가 남지 않게 비운 뒤 계정을 바꿉니다."""
+        self.fridge = dict(DEFAULT_FRIDGE)
+        self.fridge_revision = 0
+        self.turns, self.exclusions, self.candidates, self.profile = {}, {}, {}, {}
+        self.auth = auth
+        self.auth_changed = True
+        if auth:
+            self.load()
+
+    def token(self):
+        """만료가 가까우면 refresh 토큰으로 새 토큰을 받습니다. 로그인이 끊겼으면 로그아웃 상태로 바꿉니다."""
+        with self.auth_lock:
+            if self.auth and self.auth["expires_at"] - 60 < time.time():
+                try:
+                    self.auth = user_store.refresh(self.auth["refresh"])
+                except UserStoreError as error:
+                    if error.status == 401:
+                        self.switch_user(None)
+                    raise
+                self.auth_changed = True
+            return self.auth
+
+    def load(self):
+        """로그인한 사용자의 냉장고·선호를 DB에서 읽습니다. 다른 기기에서 바꾼 내용도 반영됩니다."""
+        if not self.auth:
+            return
+        state = user_store.rpc(self.token(), "my_state", {})
+        self.fridge = {item["name"]: (item["amount"], item["unit"]) for item in state["fridge"]}
+        self.fridge_revision = state["revision"]
+        self.profile = {key: state[key] for key in ("username", "preferred_foods", "disliked_ingredients")}
+
+    def commit_fridge(self, updated):
+        """냉장고 변경을 저장합니다. 로그인했으면 DB에 바뀐 항목만 보내고, 아니면 이 세션에만 둡니다."""
+        if self.auth:
+            old = self.fridge
+            self.fridge_revision = user_store.rpc(self.token(), "fridge_apply", {
+                "p_revision": self.fridge_revision,
+                "p_upserts": [{"name": name, "amount": amount, "unit": unit}
+                              for name, (amount, unit) in updated.items() if old.get(name) != (amount, unit)],
+                "p_deletes": [name for name in old if name not in updated],
+            })
+        else:
+            self.fridge_revision += 1
+        self.fridge = updated
 
     def history(self, context):
         return [message for turn in self.turns.get(context, []) for message in turn]

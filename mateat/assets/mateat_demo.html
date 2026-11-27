@@ -89,12 +89,31 @@ aside li{padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
 #completionItems input[type=checkbox]{width:18px;height:18px;accent-color:var(--green);flex:none}
 #completionItems label:has(input[data-unavailable]){color:var(--muted)}
 #completionError{color:var(--warn)}
+#account{width:min(420px,calc(100% - 32px));border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--paper);color:var(--ink)}
+#account::backdrop{background:#0005}
+#account h2{margin:0 0 10px;font-size:20px}
+#account form{display:grid;gap:10px;padding:0;border:0;background:none}
+#account label{display:grid;gap:3px;font-size:14px}
+#account input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+#account .note{font-size:14px;color:var(--muted);margin:0}
+#accountError{color:var(--warn);font-size:14px;margin:8px 0 0}
+#fridgeNote{font-size:13px;color:var(--muted);margin:0 0 6px}
+.head-tools button{white-space:nowrap}
+#accountBtn{max-width:160px;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:760px){
+  header{padding:8px 10px}
+  .head-tools{gap:6px}
+  .switch{font-size:14px;gap:5px}
+  .head-tools button{padding:5px 8px;font-size:14px}
+  #accountBtn{max-width:80px}
+}
 </style>
 <header>
   <span class="brand">MATEat</span>
   <div class="head-tools">
     <label class="switch"><input type="checkbox" id="toggle"> 냉장고 사용</label>
     <button id="fridgeBtn" type="button">내 냉장고</button>
+    <button id="accountBtn" type="button">로그인</button>
   </div>
 </header>
 <div class="layout">
@@ -117,6 +136,7 @@ aside li{padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
   </section>
   <aside id="fridge">
     <h2>내 냉장고 <button id="closeFridge" type="button" aria-label="닫기">✕</button></h2>
+    <p id="fridgeNote"></p>
     <ul id="inventory"></ul>
     <button id="addIngredient" type="button" aria-expanded="false" aria-controls="fridgeForm">재료 추가</button>
     <form id="fridgeForm" hidden>
@@ -136,6 +156,23 @@ aside li{padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
   <ul id="completionItems"></ul>
   <p id="completionError" role="alert"></p>
   <div class="actions"><button id="cancelCompletion" type="button">돌아가기</button><button id="saveCompletion" type="button" class="primary">저장 후 완료</button></div>
+</dialog>
+<dialog id="account" aria-labelledby="accountTitle">
+  <h2 id="accountTitle">계정</h2>
+  <form id="loginForm">
+    <p class="note">로그인하면 냉장고와 선호 음식이 계정에 저장돼요.</p>
+    <label>아이디<input id="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" autocomplete="username" placeholder="영문 소문자·숫자·_ 3~20자"></label>
+    <label>비밀번호<input id="password" type="password" required minlength="8" maxlength="72" autocomplete="current-password" placeholder="8자 이상"></label>
+    <div class="actions"><button type="submit" class="primary">로그인</button><button id="signupBtn" type="button">회원가입</button></div>
+  </form>
+  <form id="prefsForm" hidden>
+    <p class="note" id="whoami"></p>
+    <label>좋아하는 음식 (쉼표로 구분)<input id="liked" maxlength="400" placeholder="예: 김치찌개, 파스타"></label>
+    <label>싫어하는 재료 (쉼표로 구분)<input id="disliked" maxlength="400" placeholder="예: 오이, 고수"></label>
+    <div class="actions"><button type="submit" class="primary">선호 저장</button><button id="logoutBtn" type="button">로그아웃</button></div>
+  </form>
+  <p id="accountError" role="alert"></p>
+  <div class="actions"><button id="closeAccount" type="button">닫기</button></div>
 </dialog>
 <script>
 const $ = id => document.getElementById(id);
@@ -159,9 +196,63 @@ async function api(path, options) {
   }
   let data = {};
   try { data = await res.json(); } catch {}
+  if (res.status === 401 && user && path !== '/api/me') api('/api/me').then(showAccount, () => {});  // 로그인이 끊긴 경우
   if (!res.ok) throw Error(data.error || '요청에 실패했습니다.');
   return data;
 }
+
+/* ---------- 계정 ---------- */
+let user = null;
+function showAccount(data) {
+  user = data.user;
+  $('accountBtn').textContent = user ? user.username + ' 님' : '로그인';
+  $('loginForm').hidden = !!user; $('prefsForm').hidden = !user;
+  if (user) {
+    $('whoami').textContent = user.username + ' 님으로 로그인했어요.';
+    $('liked').value = user.preferred_foods.join(', ');
+    $('disliked').value = user.disliked_ingredients.join(', ');
+  }
+  $('fridgeNote').textContent = user ? '계정에 저장된 냉장고예요.' : '로그인하지 않으면 이 화면에서만 쓰는 예시 냉장고예요.';
+  renderInventory(data.items);
+}
+const splitList = text => text.split(',').map(item => item.trim()).filter(Boolean);
+function accountAction(label, path, body, message) {
+  $('accountError').textContent = '';
+  task(label, async () => {
+    let data;
+    try {
+      data = await api(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    } catch (error) {
+      $('accountError').textContent = error.message;
+      return;
+    }
+    // 계정이 바뀌면 서버가 대화 기록을 비우므로 조리 화면도 닫습니다.
+    if (path !== '/api/preferences' && recipe) leaveCooking();
+    showAccount(data);
+    $('password').value = '';
+    $('account').close();
+    bubble('bot', message());
+  });
+}
+const credentials = () => ({username: $('username').value.trim().toLowerCase(), password: $('password').value});
+$('accountBtn').onclick = () => { $('accountError').textContent = ''; $('account').showModal(); };
+$('closeAccount').onclick = () => $('account').close();
+$('account').addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+$('loginForm').onsubmit = event => {
+  event.preventDefault();
+  accountAction('로그인하는 중…', '/api/login', credentials(), () => user.username + ' 님, 반가워요! 냉장고와 선호 음식이 계정에 저장돼요.');
+};
+$('signupBtn').onclick = () => {
+  if (!$('loginForm').reportValidity()) return;
+  accountAction('가입하는 중…', '/api/signup', credentials(), () => user.username + ' 님, 가입을 환영해요! 냉장고에 재료를 추가해 보세요.');
+};
+$('logoutBtn').onclick = () => accountAction('로그아웃하는 중…', '/api/logout', {}, () => '로그아웃했어요. 지금은 예시 냉장고를 보여 드려요.');
+$('prefsForm').onsubmit = event => {
+  event.preventDefault();
+  accountAction('선호를 저장하는 중…', '/api/preferences',
+    {preferred_foods: splitList($('liked').value), disliked_ingredients: splitList($('disliked').value)},
+    () => '선호를 저장했어요. 메뉴를 추천할 때 참고할게요.');
+};
 
 /* ---------- 채팅 말풍선 ---------- */
 const clock = () => new Date().toLocaleTimeString('ko-KR', {hour: 'numeric', minute: '2-digit'});
@@ -433,7 +524,7 @@ if (location.protocol === 'file:') {
 } else {
   bubble('bot', '안녕하세요! MATEat이에요. 만들고 싶은 요리를 말하거나, 상단의 \'냉장고 사용\'을 켜고 냉장고 재료로 메뉴를 찾아보세요.');
   task('냉장고를 불러오는 중…', async () => {
-    renderInventory(await api('/api/fridge'));
+    showAccount(await api('/api/me'));
   });
 }
 </script>

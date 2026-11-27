@@ -25,6 +25,7 @@
 !/supabase/mateat_mock_db.sql
 !/supabase/recipe_v3_example.json
 !/supabase/setup_read_access.sql
+!/supabase/user_fridge.sql
 
 # MATEat 에이전트 화면과 모듈
 !/start_mateat.command

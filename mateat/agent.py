@@ -86,6 +86,13 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
     remembered = sorted(session.exclusions.get(context, ()))
     if remembered:
         prompt += f"\n이 대화에서 사용자가 이전에 제외한 재료: {', '.join(remembered)}. 사용자가 다시 허용하지 않았다면 검색에도 제외하세요.\n"
+    liked = session.profile.get("preferred_foods") or []
+    disliked = session.profile.get("disliked_ingredients") or []
+    if liked or disliked:
+        prompt += (f"\n사용자 선호(계정에 저장됨): 좋아하는 음식 {', '.join(liked) or '없음'}, "
+                   f"싫어하는 재료 {', '.join(disliked) or '없음'}. 특정 메뉴를 지정하지 않은 추천이면 좋아하는 음식에 "
+                   "가까운 메뉴를 먼저 소개하고, 싫어하는 재료가 든 메뉴는 그 재료가 들어 있다고 알려 주세요. "
+                   "이번 요청에서 사용자가 직접 말한 조건이 선호보다 우선합니다.\n")
     if session.candidates.get(context):
         listed = "; ".join(f"{i}. {row['recipe_name']} ({row['recipe_id']})"
                            for i, row in enumerate(session.candidates[context], 1))
