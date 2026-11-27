@@ -47,7 +47,6 @@ verify-container:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   script:
     - podman build --platform linux/amd64 --tag "mateat-check:$CI_COMMIT_SHORT_SHA" "$CI_PROJECT_DIR"
-    - podman run --rm --entrypoint python "mateat-check:$CI_COMMIT_SHORT_SHA" tests/container_smoke.py
 
 build-miniapp:
   stage: build

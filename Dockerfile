@@ -9,4 +9,7 @@ RUN chmod +x /app/entrypoint.sh
 
 ENV PORT=3000
 EXPOSE 3000
+# Run the entrypoint inside the build environment: the school runner does not
+# permit nested OCI runtime /proc mounts. No credentials or model calls needed.
+RUN python tests/container_smoke.py
 CMD ["./entrypoint.sh"]
