@@ -1,5 +1,6 @@
 """Supabase Auth 계정과 사용자별 냉장고·선호(mateat_mock.user_*, supabase/user_fridge.sql)."""
 import json
+import logging
 import re
 import time
 from urllib.error import HTTPError, URLError
@@ -10,6 +11,7 @@ from .recipe_store import SCHEMA, store_config
 # 아이디는 Supabase Auth에 '아이디@users.mateat.app' 이메일로 등록합니다(메일은 보내지 않습니다).
 EMAIL_DOMAIN = "users.mateat.app"
 USERNAME = re.compile(r"[a-z0-9_]{3,20}")
+log = logging.getLogger("mateat")
 
 
 class UserStoreError(Exception):
@@ -78,7 +80,9 @@ def _error(status, detail):
         return UserStoreError(*AUTH_MESSAGES["over_request_rate_limit"])
     if status == 401:
         return UserStoreError("로그인이 만료됐어요. 다시 로그인해 주세요.", 401)
-    return UserStoreError(f"Supabase 요청이 실패했습니다 (HTTP {status}).")
+    # 원인을 찾을 수 있게 Supabase 오류 코드(예: email_address_invalid, 23514)를 함께 보여 줍니다.
+    log.warning("Supabase 오류 HTTP %s: %s", status, detail)
+    return UserStoreError(f"Supabase 요청이 실패했습니다 (HTTP {status}{', ' + str(code) if code else ''}).")
 
 
 def _session(payload):
