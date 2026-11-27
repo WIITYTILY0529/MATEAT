@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from answer_api import AnswerAPIError
-from chat_service import ChatService, Conversation
+from .chat_service import ChatService, Conversation
 from recipe_store import RecipeStoreError, list_recipes, recipe_count
 
 FRONTEND = Path(__file__).resolve().parent / "frontend"

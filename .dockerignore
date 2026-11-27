@@ -17,3 +17,6 @@ __pycache__/
 node_modules/
 dist/
 .git/
+
+# 이전 챗봇 보관 파일
+others/

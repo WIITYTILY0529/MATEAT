@@ -3,7 +3,7 @@
 VS Code에서 프로젝트 터미널을 열고 실행합니다.
 
 ```powershell
-.\.venv\Scripts\python.exe server.py
+.\.venv\Scripts\python.exe -m others.server
 ```
 
 브라우저에서 http://127.0.0.1:8000 을 엽니다. 저장된 Qwen 모델을 GPU에 불러오는 동안 화면에 준비 상태가 표시됩니다. 준비가 끝나면 질문을 보낼 수 있습니다.
@@ -11,7 +11,7 @@ VS Code에서 프로젝트 터미널을 열고 실행합니다.
 다른 프로그램이 8000 포트를 사용하면 아래처럼 실행하고 http://127.0.0.1:8001 을 엽니다.
 
 ```powershell
-.\.venv\Scripts\python.exe server.py --port 8001
+.\.venv\Scripts\python.exe -m others.server --port 8001
 ```
 
 서버 종료는 터미널에서 Ctrl+C입니다. CLI 챗봇과 서버를 동시에 실행하면 모델이 중복 로딩되므로 CLI 챗봇을 종료한 뒤 실행하세요.

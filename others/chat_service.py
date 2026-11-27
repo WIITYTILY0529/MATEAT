@@ -34,7 +34,7 @@ class ChatService:
             self.status = "error"
 
     def reply(self, question, conversation):
-        from rag_flow import understand_question
+        from .rag_flow import understand_question
 
         analysis = understand_question(
             question, conversation.recipe_name,
@@ -96,7 +96,7 @@ class ChatService:
         return result
 
     def finish_answer(self, question, result, conversation):
-        from rag_flow import build_rag_messages, format_step_answer
+        from .rag_flow import build_rag_messages, format_step_answer
 
         analysis = result["analysis"]
         if analysis["response_type"] == "steps":

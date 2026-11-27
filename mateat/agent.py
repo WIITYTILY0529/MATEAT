@@ -1,0 +1,286 @@
+"""LLM 에이전트 루프와 /api/chat 응답 조립."""
+import json
+import re
+import time
+from functools import partial
+
+from .answer_api import api_config, completion_message
+
+from .catalog import (exclusion_key, exclusion_names, get_recipe, has_recipe,
+                      recipe_details, split_dish_name, menu_names, normalize, resolve_substitution, search_recipes,
+                      strip_suffixes, substitution_answer)
+from .errors import InputError, ToolError
+from .fridge import compare_recipe_to_fridge, find_recipes_by_fridge, list_fridge_items, ranked_fridge_matches
+from .session import Session, compact_turn
+from .tools import DETAIL_TOOL, FRIDGE_TOOLS, RECIPE_TOOLS, SEARCH_TOOL, TEXT, read_tool_args, tool_error, tool_schema
+
+import logging
+
+log = logging.getLogger("mateat")
+
+CALL_TIMEOUT = 20.0
+REQUEST_BUDGET = 45.0
+
+MAX_STEPS = 4
+TIME_PATTERN = re.compile(r"\d+\s*(분|시간)|[한두세]\s*시간|반\s*시간")
+
+
+
+def is_self_search(selected_recipe, dish_name):
+    """dish_name이 조리 중인 레시피의 이름·별칭·메뉴 그룹과 같은지. '찌개'처럼 더 넓은 검색은 허용합니다."""
+    if not dish_name:
+        return False
+    dish = strip_suffixes(normalize(dish_name))
+    return bool(dish) and dish in menu_names(selected_recipe)
+
+
+def run_agent(request, use_fridge=False, selected_recipe=None, step=None, session=None):
+    session = session or Session()
+    api_config()
+    selected_id = selected_recipe["recipe_id"] if selected_recipe else None
+    tools = [SEARCH_TOOL, *FRIDGE_TOOLS, DETAIL_TOOL]
+    for name, (description, fields) in RECIPE_TOOLS.items():
+        properties = fields if selected_id else {"recipe_id": TEXT, **fields}
+        tools.append(tool_schema(name, description, properties))
+    schemas = {tool["function"]["name"]: tool["function"]["parameters"]["properties"]
+               for tool in tools}
+    prompt = f"""MATEat의 한국어 레시피 도우미입니다. 사용자의 요청에 맞는 도구를 골라 호출하고, 도구 결과에 근거해 짧게 답하세요.
+
+도구 선택
+- 메뉴 검색·추천: search_recipes (My Fridge가 OFF이고 사용자가 냉장고를 말하지 않으면 이 도구를 쓰세요)
+- 냉장고 재고 질문: list_fridge_items
+- 냉장고 재료로 만들 메뉴: find_recipes_by_fridge (My Fridge 설정과 관계없이 사용자가 요청하면 사용)
+- 특정 레시피에 무엇이 부족한지: compare_recipe_to_fridge
+- 재료를 무엇으로 대신할 수 있는지: lookup_substitution
+- 레시피의 재료·도구·단계·시간 확인, 레시피끼리 비교: get_recipe_details (추측하지 말고 조회하세요)
+한 질문에 여러 의도가 있으면 필요한 도구를 모두 호출하세요.
+
+인자 규칙
+- dish_name에는 메뉴 이름만 넣고, 메뉴 이름에서 재료 조건을 추론하지 마세요.
+- include_ingredients에는 사용자가 꼭 쓰라고 한 재료만, exclude_ingredients에는 빼 달라고 한 재료만 넣으세요.
+- 조리 시간 상한은 max_minutes, 쓸 수 있는 가열 도구 제한은 cooking_tools에 넣으세요.
+- recipe_id는 검색 결과에 나온 값만 사용하세요.
+
+답변 규칙
+- 냉장고 후보는 fridge.covered == fridge.total이면 지금 만들 수 있는 메뉴, 작으면 부분 충족 후보로 소개하고 fridge.details의 부족 재료를 알려 주세요.
+- 검색 결과의 time_known이 false인 레시피는 '조리 시간 미확인'이라고 밝히세요.
+- 대체재는 lookup_substitution 결과(grounded_summary, substitutions, alternatives)에 있는 것만 말하세요.
+- 자료에 없는 양, 시간, 대체재는 추측하지 말고, 결과가 없으면 어떤 조건을 완화할지 물어보세요.
+
+현재 My Fridge 설정: {'ON' if use_fridge else 'OFF'} (ON이면 앱이 검색 결과를 냉장고 기준으로도 보여 줍니다)
+"""
+    if selected_id:
+        prompt += "조리 중에는 compare_recipe_to_fridge와 lookup_substitution에 recipe_id를 넣지 마세요. 앱이 선택한 레시피를 연결합니다.\n"
+        evidence = {key: selected_recipe.get(key) for key in (
+            "recipe_name", "ingredients", "steps", "cooking_tools", "tips", "time",
+            "servings", "quality_flags", "source",
+        )}
+        prompt += (
+            "조리 중입니다. '이거', '지금'은 아래 선택 레시피와 현재 단계로 해석하세요. "
+            "단계 설명은 제공 자료로 답하고, 보유·부족과 대체 질문은 도구를 호출하세요. "
+            "도구에서 찾은 다른 메뉴는 별도 대안으로 소개하세요.\n"
+            + json.dumps({"recipe": evidence, "current_step": step}, ensure_ascii=False)
+        )
+
+    context = selected_id or "main"
+    remembered = sorted(session.exclusions.get(context, ()))
+    if remembered:
+        prompt += f"\n이 대화에서 사용자가 이전에 제외한 재료: {', '.join(remembered)}. 사용자가 다시 허용하지 않았다면 검색에도 제외하세요.\n"
+    if session.candidates.get(context):
+        listed = "; ".join(f"{i}. {row['recipe_name']} ({row['recipe_id']})"
+                           for i, row in enumerate(session.candidates[context], 1))
+        prompt += f"직전에 보여 준 후보: {listed}. '두 번째 거' 같은 표현은 이 순서로 해석하세요.\n"
+
+    messages = [
+        {"role": "system", "content": prompt},
+        *session.history(context),
+        {"role": "user", "content": request},
+    ]
+    turn_start = 1 + len(session.history(context))
+    results = []
+    exclusions = set()
+    seen_calls = set()
+    fridge = session.fridge
+    handlers = {
+        "search_recipes": search_recipes,
+        "list_fridge_items": partial(list_fridge_items, fridge=fridge),
+        "compare_recipe_to_fridge": partial(compare_recipe_to_fridge, fridge=fridge),
+        "find_recipes_by_fridge": partial(find_recipes_by_fridge, fridge=fridge),
+        "get_recipe_details": recipe_details,
+    }
+
+    def finish(answer, status):
+        return answer, results, status, messages[turn_start:]
+
+    deadline = time.monotonic() + REQUEST_BUDGET
+
+    def call_llm(**options):
+        remaining = deadline - time.monotonic()
+        if remaining < 3:
+            return None
+        started = time.monotonic()
+        message = completion_message(messages, tools=tools, timeout=min(CALL_TIMEOUT, remaining), **options)
+        log.info("LLM 호출 %.1fs", time.monotonic() - started)
+        return message
+
+    for _ in range(MAX_STEPS):
+        message = call_llm()
+        if message is None:
+            return finish("", "timeout")
+        calls = message.get("tool_calls") or []
+        if not calls:
+            answer = (message.get("content") or "").strip()
+            substitutions = [d for n, _, d in results if n == "lookup_substitution" and "error" not in d]
+            if not answer and substitutions:
+                answer = substitutions[-1]["grounded_summary"]
+            if answer:
+                messages.append({"role": "assistant", "content": answer})
+            return finish(answer, "answered" if answer else "empty")
+        messages.append({
+            "role": "assistant", "content": message.get("content"),
+            "tool_calls": calls,
+        })
+        pending = []
+        for call in calls:
+            try:
+                pending.append((call, call["function"]["name"], read_tool_args(call, schemas, selected_id)))
+            except (ValueError, TypeError) as error:
+                # 잘못된 호출은 요청 전체를 실패시키지 않고 모델에 돌려 다시 시도하게 합니다.
+                tool_error(messages, results, call, error)
+        for _, name, args in pending:
+            if name in ("search_recipes", "find_recipes_by_fridge"):
+                exclusions.update(args["exclude_ingredients"])
+        # 조회부터 실행하여 같은 응답에 포함된 대안 검색에도 대체 불가 재료를 반영합니다.
+        pending.sort(key=lambda row: row[1] in ("search_recipes", "find_recipes_by_fridge"))
+        for call, name, args in pending:
+            try:
+                if name in RECIPE_TOOLS:
+                    if selected_id:
+                        args["recipe_id"] = selected_id
+                    if not has_recipe(args["recipe_id"]):
+                        raise ToolError(f"등록되지 않은 recipe_id입니다 ({args['recipe_id']}). 검색 결과의 ID를 사용하세요.")
+                if name in ("search_recipes", "find_recipes_by_fridge"):
+                    args["exclude_ingredients"] = sorted(exclusions)
+                    if args["max_minutes"] is not None and not TIME_PATTERN.search(request):
+                        # 사용자가 시간을 말하지 않았는데 모델이 붙인 시간 상한은 결과를 줄이기만 하므로 뺍니다.
+                        log.warning("인자 보정 %s: 요청에 없는 max_minutes=%s 제거", name, args["max_minutes"])
+                        args["max_minutes"] = None
+                    moved, rest = split_dish_name(args["dish_name"])
+                    if moved:
+                        # '김치', '두부 국'처럼 재료가 메뉴 이름에 섞여 들어온 경우: 재료는 포함 조건으로 옮기고
+                        # 남은 부분만 메뉴 이름으로 씁니다. 재료로만 쓰는 레시피도 찾을 수 있습니다.
+                        log.warning("인자 보정 %s: dish_name=%r → include %s, dish_name=%r", name, args["dish_name"], moved, rest)
+                        have = {exclusion_key(i) for i in args["include_ingredients"]}
+                        args["include_ingredients"] = [*args["include_ingredients"],
+                                                       *(m for m in moved if exclusion_key(m) not in have)]
+                        args["dish_name"] = rest
+                if name == "lookup_substitution":
+                    args["exclude_ingredients"] = sorted(set(args["exclude_ingredients"]) | exclusions)
+                if selected_id and name in ("search_recipes", "find_recipes_by_fridge") and is_self_search(
+                        selected_recipe, args.get("dish_name")):
+                    # 조리 중인 레시피를 다시 검색하면 결과에서 빠지므로 얻는 것이 없습니다. 원문 자료로 답하게 합니다.
+                    log.info("조리 중 자기 레시피 재검색 차단: %s", args.get("dish_name"))
+                    messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps({
+                        "note": "지금 조리 중인 레시피입니다. 검색하지 말고 시스템 메시지의 레시피 자료(재료, 단계, 시간)로 답하세요. "
+                                "자료에 없는 값은 원문에 없다고 답하세요."}, ensure_ascii=False)})
+                    continue
+                key = (name, json.dumps(args, ensure_ascii=False, sort_keys=True))
+                if key in seen_calls:
+                    # 같은 조건의 재호출은 결과가 바뀌지 않으므로 실행하지 않고 다음 행동을 안내합니다.
+                    log.info("중복 도구 호출 생략: %s %s", name, key[1])
+                    messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps({
+                        "note": "이미 같은 인자로 호출했습니다. 앞의 결과를 사용하세요. "
+                                "결과가 없었다면 다시 검색하지 말고 사용자에게 어떤 조건을 완화할지 물어보세요."},
+                        ensure_ascii=False)})
+                    continue
+                seen_calls.add(key)
+                if name == "lookup_substitution":
+                    data = resolve_substitution(**args)
+                    # 도구가 고른 근거 문장을 함께 넘겨 모델이 원문 밖 대체재를 만들지 않게 합니다.
+                    data["grounded_summary"] = substitution_answer(data)
+                else:
+                    data = handlers[name](**args)
+            except (ToolError, ValueError, KeyError, TypeError) as error:
+                tool_error(messages, results, call, error, args)
+                continue
+            if selected_id and name in ("search_recipes", "find_recipes_by_fridge"):
+                data = [item for item in data if item["recipe_id"] != selected_id]
+            results.append((name, args, data))
+            payload = data
+            if name == "list_fridge_items" and selected_id:
+                # 조리 중 냉장고를 보는 이유는 대개 '이 레시피에 뭐가 부족한지'이므로 비교 결과를 함께 넘깁니다.
+                # 모델이 compare_recipe_to_fridge 대신 이 도구를 골라도 부족 재료를 정확히 답할 수 있습니다.
+                payload = {"items": data,
+                           "selected_recipe_comparison": compare_recipe_to_fridge(selected_id, fridge=fridge)}
+            if name in ("search_recipes", "find_recipes_by_fridge") and not data:
+                # 빈 목록만 돌려주면 모델이 조건을 바꿔 가며 재검색을 반복하므로 다음 행동을 함께 알려 줍니다.
+                conditions = {k: v for k, v in args.items() if v}
+                payload = {"results": [], "conditions": conditions,
+                           "note": "조건에 맞는 레시피가 없습니다. 조건을 임의로 바꿔 다시 검색하지 말고, "
+                                   "결과가 없다는 사실과 함께 어떤 조건(포함·제외 재료, 메뉴 이름)을 완화할지 사용자에게 물어보세요."}
+            messages.append({
+                "role": "tool", "tool_call_id": call["id"],
+                "content": json.dumps(payload, ensure_ascii=False),
+            })
+
+        # 일반 검색은 이미 표시할 결과가 있으므로 별도 생성 호출이 필요 없습니다.
+        if (not selected_id and len(results) == 1 and results[0][0] == "search_recipes"
+                and isinstance(results[0][2], list) and results[0][2]):
+            first = results[0]
+            if not use_fridge or not first[1]["include_ingredients"] or any(
+                row["covered"] == row["total"] for row in ranked_fridge_matches(first[2], fridge=fridge)
+            ):
+                return finish("", "results_only")
+
+    # 단계 한도를 다 쓰면 도구 없이 한 번 더 호출해 지금까지의 결과를 요약합니다.
+    messages.append({"role": "user", "content": "도구를 더 호출하지 말고 지금까지의 도구 결과만으로 짧게 답하세요."})
+    message = call_llm(tool_choice="none")
+    answer = ((message or {}).get("content") or "").strip()
+    messages.pop(-1)
+    if answer:
+        messages.append({"role": "assistant", "content": answer})
+    return finish(answer, "max_steps")
+
+
+
+def chat_result(data, session=None):
+    session = session or Session()
+    if not isinstance(data, dict):
+        raise InputError("JSON 객체가 필요합니다.")
+    request = data.get("request")
+    if not isinstance(request, str) or not request.strip():
+        raise InputError("질문을 입력해 주세요.")
+    selected = data.get("recipe_id")
+    if selected is not None and not has_recipe(selected):
+        raise InputError("선택한 레시피를 찾을 수 없습니다.")
+    recipe = get_recipe(selected) if selected is not None else None
+    step = None
+    if recipe:
+        steps = sorted(recipe["steps"], key=lambda row: row["order"])
+        index = data.get("step_index", 0)
+        if type(index) is not int or not 0 <= index < len(steps):
+            raise InputError("조리 단계를 확인해 주세요.")
+        step = steps[index]
+    if data.get("history"):
+        # 대화 기록은 서버 세션에서 관리합니다. 클라이언트가 보낸 history는 쓰지 않습니다.
+        log.debug("클라이언트 history 무시 (%d개)", len(data["history"]) if isinstance(data["history"], list) else -1)
+    use_fridge = data.get("use_fridge") is True
+    answer, results, status, turn = run_agent(request, use_fridge, recipe, step, session)
+    excluded = {exclusion_key(item) for name, args, _ in results
+                if name in ("search_recipes", "find_recipes_by_fridge") for item in args.get("exclude_ingredients", [])}
+    candidates = {}
+    general = {}
+    for name, _, rows in results:
+        if name in ("search_recipes", "find_recipes_by_fridge") and isinstance(rows, list):
+            for row in rows:
+                rid = row["recipe_id"]
+                if rid != selected and not excluded & exclusion_names(get_recipe(rid)):
+                    candidates.setdefault(rid, row)
+                    if name == "search_recipes":
+                        general[rid] = row
+    ranked = ranked_fridge_matches(general.values(), fridge=session.fridge) if use_fridge else []
+    shown = ranked or list(candidates.values())
+    session.record(selected or "main", compact_turn(turn, answer, shown),
+                   excluded, shown)
+    return {"status": status, "answer": answer, "results": results, "candidates": list(candidates.values()),
+            "ranked": ranked}

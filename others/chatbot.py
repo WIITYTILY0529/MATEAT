@@ -1,7 +1,7 @@
 import json
 
 from answer_api import AnswerAPIError, api_config, chat_completion
-from rag_flow import build_rag_messages, format_step_answer, understand_question
+from .rag_flow import build_rag_messages, format_step_answer, understand_question
 from recipe_store import RecipeStoreError, excluded_ingredients, find_recipes, store_config
 
 

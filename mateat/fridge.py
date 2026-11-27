@@ -1,0 +1,127 @@
+"""냉장고 재고와 레시피 필요량 비교."""
+import math
+
+from .errors import InputError
+from .catalog import _OMITTED, exclusion_key, get_recipe, search_recipes
+
+# 데모용 기본 냉장고. 실제 사용자별 냉장고는 Session.fridge에 복사되어 따로 관리됩니다.
+DEFAULT_FRIDGE = {
+    "돼지고기": (200, "g"),
+    "김치": (600, "g"),
+    "양파": (1, "개"),
+    "대파": (1, "대"),
+}
+
+
+def compare_fridge(recipe, fridge):
+    fridge = {exclusion_key(name): stock for name, stock in fridge.items()}
+    # 같은 재료가 여러 구성에 쓰이면 필요량을 합산합니다.
+    required = {}
+    for item in recipe["ingredients"]:
+        if not item.get("optional"):
+            name = item.get("normalized_name") or item["name"]
+            required.setdefault(exclusion_key(name), (name, []))[1].append(item)
+    covered = 0
+    present = 0
+    details = []
+    for key, (name, items) in required.items():
+        if key not in fridge or fridge[key][0] <= 0:
+            details.append(f"{name} 없음")
+            continue
+        present += 1
+        stock, unit = fridge[key]
+        if any(item.get("amount_value") is None or item.get("unit") != unit for item in items):
+            details.append(f"{name} 보유 · 필요량 확인")
+            continue
+        needed = sum(item["amount_value"] for item in items)
+        if stock >= needed:
+            covered += 1
+        else:
+            details.append(f"{name} {needed - stock:g}{unit} 부족")
+    total = len(required)
+    return covered, present, total, details
+
+
+def list_fridge_items(*, fridge=None):
+    fridge = DEFAULT_FRIDGE if fridge is None else fridge
+    return [
+        {"name": name, "amount": amount, "unit": unit}
+        for name, (amount, unit) in fridge.items() if amount > 0
+    ]
+
+
+def compare_recipe_to_fridge(recipe_id, *, fridge=None):
+    recipe = get_recipe(recipe_id)
+    fridge = DEFAULT_FRIDGE if fridge is None else fridge
+    covered, present, total, details = compare_fridge(recipe, fridge)
+    return {
+        "recipe_id": recipe_id,
+        "recipe_name": recipe["recipe_name"],
+        "covered": covered,
+        "present": present,
+        "total": total,
+        "details": details,
+        "source": recipe.get("source") or {},
+    }
+
+
+def ranked_fridge_matches(matches, *, fridge=None):
+    ranked = [compare_recipe_to_fridge(item["recipe_id"], fridge=fridge) for item in matches]
+    ranked = [row for row in ranked if row["present"]]
+    ranked.sort(key=lambda row: (row["covered"] / row["total"],
+                                 row["present"] / row["total"]), reverse=True)
+    return ranked
+
+
+def find_recipes_by_fridge(include_ingredients=_OMITTED, exclude_ingredients=_OMITTED, dish_name=None,
+                           max_minutes=None, cooking_tools=_OMITTED, *, fridge=None):
+    matches = search_recipes(include_ingredients, exclude_ingredients, dish_name, max_minutes, cooking_tools)
+    by_id = {item["recipe_id"]: item for item in matches}
+    return [
+        {**by_id[row["recipe_id"]], "fridge": row}
+        for row in ranked_fridge_matches(matches, fridge=fridge)
+    ]
+
+
+def completion_ingredients(recipe, fridge):
+    """레시피의 재료와 수정할 수 있는 실제 재고 항목을 돌려줍니다."""
+    stock_by_key = {}
+    for item in list_fridge_items(fridge=fridge):
+        stock_by_key.setdefault(exclusion_key(item["name"]), []).append(item)
+    rows = {}
+    for ingredient in recipe["ingredients"]:
+        key = exclusion_key(ingredient.get("normalized_name") or ingredient["name"])
+        row = rows.setdefault(key, {
+            "name": ingredient["name"], "amounts": [], "stock": stock_by_key.get(key, []),
+        })
+        if ingredient.get("amount_raw"):
+            row["amounts"].append(ingredient["amount_raw"])
+    return list(rows.values())
+
+def edit_stock(fridge, data):
+    """검증한 재고 변경을 새 사본에 적용합니다."""
+    if not isinstance(data, dict):
+        raise InputError("재고 변경 요청 형식을 확인해 주세요.")
+    action, name = data.get("action"), data.get("name")
+    if not isinstance(name, str) or not name.strip() or len(name.strip()) > 100:
+        raise InputError("재료 이름을 입력해 주세요. 최대 100자입니다.")
+    name = name.strip()
+    if action == "delete":
+        return {key: stock for key, stock in fridge.items() if key != name}
+    if action != "save":
+        raise InputError("지원하지 않는 재고 변경입니다.")
+
+    amount, unit = data.get("amount"), data.get("unit")
+    try:
+        valid_amount = type(amount) in (int, float) and amount > 0 and math.isfinite(amount)
+    except OverflowError:
+        valid_amount = False
+    if not valid_amount:
+        raise InputError("수량은 0보다 큰 숫자로 입력해 주세요.")
+    if not isinstance(unit, str) or not unit.strip() or len(unit.strip()) > 20:
+        raise InputError("단위를 입력해 주세요. 최대 20자입니다.")
+    key = exclusion_key(name)
+    matching_name = next((item for item in fridge if exclusion_key(item) == key), name)
+    updated = fridge.copy()
+    updated[matching_name] = (amount, unit.strip())
+    return updated
