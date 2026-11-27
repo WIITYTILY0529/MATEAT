@@ -7,6 +7,7 @@ Usage:   python naver_blog.py "https://blog.naver.com/blogid/123"
 
 import argparse
 import json
+import os
 import re
 import sys
 from time import monotonic, sleep
@@ -221,7 +222,8 @@ def rendered_counts(url, data, content_type, fields):
 
     selectors = {"likes": LIKES, "comments": COMMENTS}
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
+        # PLAYWRIGHT_CHANNEL=chrome이면 설치된 Chrome을 씁니다(GitHub Actions 실행 서버에는 Chrome이 이미 있음).
+        browser = playwright.chromium.launch(channel=os.environ.get("PLAYWRIGHT_CHANNEL") or None)
         try:
             context = browser.new_context(service_workers="block", accept_downloads=False)
             page = context.new_page()
