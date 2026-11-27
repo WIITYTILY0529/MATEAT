@@ -1,6 +1,7 @@
 # Ignore everything; allow only project source and essential resources.
 /*
 !/.gitignore
+!/.gitattributes
 !/AGENTS.md
 !/WEB_README.md
 !/README.md
