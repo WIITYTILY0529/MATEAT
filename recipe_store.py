@@ -81,7 +81,12 @@ def find_recipes(recipe_name: str) -> list[dict]:
 
 def list_recipes() -> list[dict]:
     """모든 레시피의 v3 원본(추천 목록 화면용)."""
-    return [row["original_record"] for row in query("recipes", "select=original_record&order=recipe_id")]
+    recipes = []
+    while True:
+        rows = query("recipes", f"select=original_record&order=recipe_id&limit=200&offset={len(recipes)}")
+        if not rows:
+            return recipes
+        recipes.extend(row.get("original_record") for row in rows)
 
 
 def recipe_vocabulary() -> tuple[list[str], list[str]]:

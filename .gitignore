@@ -35,3 +35,10 @@
 !/supabase/mateat_mock_db.sql
 !/supabase/recipe_v3_example.json
 !/supabase/setup_read_access.sql
+
+# MATEat 에이전트 화면과 모듈
+!/mateat_demo.html
+!/catalog_rules.json
+!/mateat/
+/mateat/*
+!/mateat/*.py

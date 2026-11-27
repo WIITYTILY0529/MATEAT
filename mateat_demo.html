@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MATEat · 나의 주방</title>
+<style>
+:root{--paper:#faf9f4;--ink:#20362a;--green:#315c42;--line:#d9dfd3;--panel:#edf1e7;--muted:#5d6c60;--bot:#ffffff;--warn:#81532b}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 "DM Sans","Apple SD Gothic Neo","Malgun Gothic",sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+header{flex:none;display:flex;align-items:center;gap:12px;justify-content:space-between;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--paper)}
+.brand{font:bold 28px Georgia,serif;letter-spacing:-2px}
+.head-tools{display:flex;align-items:center;gap:10px}
+.switch{display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer;white-space:nowrap}
+.switch input{width:19px;height:19px;accent-color:var(--green)}
+button{font:inherit;color:var(--ink);background:#fff;border:1px solid #b7c4b5;border-radius:8px;padding:7px 13px;cursor:pointer}
+button.primary{background:var(--green);color:#fff;border-color:var(--green)}
+button:disabled{opacity:.5;cursor:default}
+#fridgeBtn{display:none}
+.layout{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 280px;max-width:1120px;width:100%;margin:0 auto}
+.chat{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+#log{flex:1;overflow-y:auto;padding:20px 20px 8px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}
+.msg{display:flex;flex-direction:column;max-width:82%}
+.msg.user{align-self:flex-end;align-items:flex-end}
+.msg.bot{align-self:flex-start}
+.bubble{padding:10px 14px;border-radius:16px;overflow-wrap:anywhere}
+.user .bubble{background:var(--green);color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap}
+.bot .bubble{background:var(--bot);border:1px solid var(--line);border-bottom-left-radius:4px}
+.bot.error .bubble{border-color:#e2c7a8;background:#fdf6ee;color:var(--warn)}
+.time{font-size:11px;color:var(--muted);margin:3px 6px 0}
+.bubble p{margin:4px 0;white-space:pre-wrap}
+.bubble h4{margin:12px 0 4px;font-size:14px;color:var(--muted)}
+.card{border-top:1px solid var(--line);padding:8px 0}
+.card button{font-weight:700;text-align:left}
+.card p,.meta,summary{font-size:14px;color:var(--muted)}
+a{color:var(--green)}
+details{margin:8px 0 2px}summary{cursor:pointer}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var(--panel);padding:8px;border-radius:6px;margin:6px 0}
+.typing .bubble{display:flex;gap:5px;align-items:center;padding:14px 16px}
+.typing span{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite}
+.typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}
+.typing em{font-style:normal;font-size:13px;color:var(--muted);margin-left:6px}
+@keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+#cook{flex:none;margin:0 16px;background:var(--panel);border-radius:14px;padding:12px 16px}
+.cook-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cook-head b{font-size:17px}
+#instruction{font-size:17px;margin:6px 0;white-space:pre-wrap}
+progress{width:100%;accent-color:var(--green);height:8px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+#source a{font-size:14px}
+form{flex:none;display:flex;gap:8px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--paper)}
+#ask{flex:1;min-width:0;border:1px solid #aebdac;border-radius:22px;padding:11px 16px;font:inherit;font-size:16px}
+form button{border-radius:22px;padding:0 18px}
+aside{padding:20px;overflow-y:auto;background:var(--paper)}
+aside h2{font-size:19px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+aside ul{padding:0;list-style:none;margin:0 0 14px}
+aside li{padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+#closeFridge{display:none;padding:2px 10px}
+#inventory li{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#inventory li button{padding:3px 9px}
+#fridgeForm{display:grid;grid-template-columns:1fr 1fr;padding:0;margin:10px 0;border:0}
+#fridgeForm label{display:grid;gap:3px;font-size:14px;min-width:0}
+#fridgeForm label:first-child,#fridgeForm button{grid-column:1/-1}
+#fridgeForm input{width:100%;min-width:0;padding:7px 9px;border:1px solid var(--line);border-radius:8px;font:inherit}
+#fridgeForm button{padding:6px 12px}
+#fridgeStatus{color:var(--muted);font-size:14px;margin:6px 0}
+.backdrop{display:none}
+[hidden]{display:none!important}
+@media(max-width:760px){
+  header{padding:8px 14px}.brand{font-size:24px}
+  .layout{grid-template-columns:1fr}
+  .chat{border-right:0}
+  #log{padding:14px 12px 6px}
+  .msg{max-width:90%}
+  #cook{margin:0 10px;padding:10px 12px}
+  #instruction{font-size:16px;max-height:30vh;overflow-y:auto}
+  form{padding-left:10px;padding-right:10px}
+  #fridgeBtn,#closeFridge{display:inline-block}
+  aside{position:fixed;top:0;right:0;bottom:0;width:min(86vw,320px);z-index:20;box-shadow:-6px 0 20px #0002;transform:translateX(105%);transition:transform .2s}
+  aside.open{transform:none}
+  .backdrop.open{display:block;position:fixed;inset:0;background:#0003;z-index:10}
+}
+
+#completion{width:min(520px,calc(100% - 32px));max-height:85dvh;border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--paper);color:var(--ink)}
+#completion::backdrop{background:#0005}
+#completionItems{padding-left:20px}
+#completionItems li{margin-bottom:8px}
+#completionItems label{display:flex;align-items:center;gap:8px;margin-top:4px;min-height:28px}
+#completionItems input[type=checkbox]{width:18px;height:18px;accent-color:var(--green);flex:none}
+#completionItems label:has(input[data-unavailable]){color:var(--muted)}
+#completionError{color:var(--warn)}
+</style>
+<header>
+  <span class="brand">MATEat</span>
+  <div class="head-tools">
+    <label class="switch"><input type="checkbox" id="toggle"> 냉장고 사용</label>
+    <button id="fridgeBtn" type="button">내 냉장고</button>
+  </div>
+</header>
+<div class="layout">
+  <section class="chat">
+    <div id="log" role="log" aria-live="polite"></div>
+    <section id="cook" hidden>
+      <div class="cook-head"><b id="name"></b><button id="back" type="button">조리 나가기</button></div>
+      <div id="source"></div>
+      <details><summary>필요한 재료와 냉장고 비교</summary><div id="ingredients"></div></details>
+      <span class="meta" id="count"></span>
+      <progress id="progress"></progress>
+      <p id="instruction"></p>
+      <span class="meta" id="conditions"></span>
+      <div class="actions"><button id="prev" type="button">이전 단계</button><button id="next" type="button">다음 단계</button></div>
+    </section>
+    <form id="form">
+      <input id="ask" type="text" aria-label="메시지 입력" placeholder="예: 김치찌개 레시피 찾아줘" autocomplete="off" enterkeyhint="send">
+      <button class="primary" id="send">전송</button>
+    </form>
+  </section>
+  <aside id="fridge">
+    <h2>내 냉장고 <button id="closeFridge" type="button" aria-label="닫기">✕</button></h2>
+    <ul id="inventory"></ul>
+    <button id="addIngredient" type="button" aria-expanded="false" aria-controls="fridgeForm">재료 추가</button>
+    <form id="fridgeForm" hidden>
+      <label>재료명<input id="stockName" required maxlength="100" placeholder="예: 달걀"></label>
+      <label>수량<input id="stockAmount" type="number" step="any" required placeholder="3"></label>
+      <label>단위<input id="stockUnit" required maxlength="20" placeholder="개"></label>
+      <button type="submit" class="primary">저장</button>
+    </form>
+    <p id="fridgeStatus" role="status"></p>
+    <button id="suggest" type="button">이 재료로 메뉴 찾기</button>
+  </aside>
+</div>
+<div class="backdrop" id="backdrop"></div>
+<dialog id="completion" aria-labelledby="completionTitle">
+  <h2 id="completionTitle">요리 완료</h2>
+  <p id="completionHelp"></p>
+  <ul id="completionItems"></ul>
+  <p id="completionError" role="alert"></p>
+  <div class="actions"><button id="cancelCompletion" type="button">돌아가기</button><button id="saveCompletion" type="button" class="primary">저장 후 완료</button></div>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+function node(tag, text) {
+  const el = document.createElement(tag);
+  if (text != null) el.textContent = text;
+  return el;
+}
+function source(parent, data) {
+  if (!data || !/^https?:\/\//i.test(data.url || '')) return;
+  const a = node('a', (data.post_author || '레시피') + ' · 원문 보기');
+  a.href = data.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  const p = node('p'); p.append(a); parent.append(p);
+}
+async function api(path, options) {
+  let res;
+  try {
+    res = await fetch(path, options);
+  } catch {
+    throw Error('MATEat 서버에 연결할 수 없습니다. 프로젝트 폴더에서 venv1/bin/python mateat_demo.py를 실행한 뒤 다시 시도해 주세요.');
+  }
+  let data = {};
+  try { data = await res.json(); } catch {}
+  if (!res.ok) throw Error(data.error || '요청에 실패했습니다.');
+  return data;
+}
+
+/* ---------- 채팅 말풍선 ---------- */
+const clock = () => new Date().toLocaleTimeString('ko-KR', {hour: 'numeric', minute: '2-digit'});
+function scrollDown() { const log = $('log'); requestAnimationFrame(() => log.scrollTop = log.scrollHeight); }
+function bubble(role, content, extraClass) {
+  const msg = node('div'); msg.className = 'msg ' + role + (extraClass ? ' ' + extraClass : '');
+  const b = node('div'); b.className = 'bubble';
+  if (typeof content === 'string') b.append(node('p', content)); else b.append(...[].concat(content));
+  msg.append(b);
+  const t = node('span', clock()); t.className = 'time'; msg.append(t);
+  $('log').append(msg); scrollDown();
+  return msg;
+}
+function typing(label) {
+  const msg = node('div'); msg.className = 'msg bot typing';
+  const b = node('div'); b.className = 'bubble';
+  b.append(node('span'), node('span'), node('span'), node('em', label));
+  msg.append(b); $('log').append(msg); scrollDown();
+  return msg;
+}
+
+/* ---------- 상태 ---------- */
+let recipe = null, index = 0, busy = false;  // 대화 기록은 서버 세션(쿠키)에서 관리합니다.
+let completionRevision = null;
+function atLastStep() {
+  return !!recipe && recipe.steps.length > 0 && index === recipe.steps.length - 1;
+}
+function controls() {
+  document.querySelectorAll('button,input').forEach(el => el.disabled = busy);
+  $('completionItems').querySelectorAll('input[data-unavailable]').forEach(el => el.disabled = true);
+  $('fridgeBtn').disabled = $('closeFridge').disabled = false;
+  $('suggest').disabled = busy || !!recipe;
+  $('prev').disabled = busy || index === 0;
+  $('next').disabled = busy || !recipe || !recipe.steps.length;
+  $('next').textContent = atLastStep() ? '요리 완료' : '다음 단계';
+}
+async function task(label, action) {
+  if (busy) return;
+  busy = true; controls();
+  const wait = typing(label);
+  try { await action(); }
+  catch (err) { bubble('bot', err.message, 'error'); }
+  finally { wait.remove(); busy = false; controls(); if (!$('completion').open && matchMedia('(min-width:761px)').matches) $('ask').focus(); }
+}
+
+/* ---------- 조리 단계 ---------- */
+function drawStep() {
+  const step = recipe.steps[index];
+  $('count').textContent = step ? (index+1)+' / '+recipe.steps.length+' · '+(step.phase || '조리') : '단계 정보 없음';
+  $('instruction').textContent = step?.text || '';
+  $('progress').max = recipe.steps.length || 1; $('progress').value = step ? index+1 : 0;
+  $('conditions').textContent = [step?.duration_minutes != null && step.duration_minutes+'분', step?.temperature_c != null && step.temperature_c+'°C', step?.heat].filter(Boolean).join(' · ');
+  controls();
+}
+function pick(id, name) {
+  closeFridge();
+  bubble('user', (name || '이 레시피') + ' 선택');
+  task('레시피를 불러오는 중…', async () => {
+    const data = await api('/api/recipe?id='+encodeURIComponent(id));
+    recipe = data.recipe; index = 0;
+    recipe.steps.sort((a,b) => a.order-b.order);
+    $('name').textContent = recipe.recipe_name; $('source').replaceChildren(); source($('source'), recipe.source);
+    const cmp = data.comparison.details.join(', ') || '필수 재료가 모두 충분합니다.';
+    $('ingredients').replaceChildren(node('p', recipe.ingredients.map(i=>[i.name,i.amount_raw].filter(Boolean).join(' ')).join(', ')), node('p', cmp));
+    $('cook').hidden = false;
+    $('ask').placeholder = '예: 돼지고기는 얼마나 부족해?';
+    const parts = [node('p', '「'+recipe.recipe_name+'」 조리를 시작할게요. 총 '+recipe.steps.length+'단계입니다. 아래 카드에서 단계를 넘기며 궁금한 점을 물어보세요.')];
+    parts.push(node('h4','냉장고 비교'), node('p', cmp));
+    const holder = node('div'); source(holder, recipe.source); parts.push(...holder.childNodes);
+    bubble('bot', parts);
+    drawStep();
+  });
+}
+
+/* ---------- 에이전트 응답 렌더링 ---------- */
+function list(parts, title, rows) {
+  if (!rows || !rows.length) return;
+  parts.push(node('h4', title));
+  for (const item of rows) {
+    const card = node('div'); card.className = 'card';
+    const select = node('button', item.recipe_name); select.type = 'button';
+    select.onclick = () => { if (!busy) pick(item.recipe_id, item.recipe_name); };
+    card.append(select);
+    for (const s of item.substitutions || []) card.append(node('p', s.original_ingredient+' → '+s.substitutes.join(', ')+' · '+s.evidence_text));
+    if (item.recipe_summary) card.append(node('p', item.recipe_summary));
+    const score = item.fridge || item;
+    if (score.total != null) card.append(node('p', '필요량 충족 '+score.covered+'/'+score.total+' · '+score.details.join(', ')));
+    source(card, item.source); parts.push(card);
+  }
+}
+function richText(text) {
+  // 모델 답변의 **굵게**만 굵은 글씨로 바꿉니다. 나머지는 textContent로 넣어 HTML로 해석되지 않게 합니다.
+  const p = node('p');
+  text.split(/\*\*(.+?)\*\*/gs).forEach((part, i) => p.append(i % 2 ? node('strong', part) : document.createTextNode(part)));
+  return p;
+}
+function render(data) {
+  const parts = [];
+  if (data.answer) parts.push(richText(data.answer));
+  const results = data.results || [];
+  let emptySearch = false;
+  const trace = node('details'); trace.append(node('summary', '도구 호출 기록 ('+results.length+')'));
+  const notice = {max_steps: '도구 호출 한도에 도달해 지금까지 찾은 결과로 답했어요.',
+                  timeout: '응답 시간이 길어져 중간 결과만 보여 드려요. 다시 물어봐 주세요.'}[data.status];
+  if (notice) parts.push(node('p', notice));
+  for (const [name, args, result] of results) {
+    trace.append(node('pre', name+' '+JSON.stringify(args, null, 2)));
+    if (result && result.error) { trace.append(node('pre', '⚠ 오류(모델에 전달 후 재시도): '+result.error)); continue; }
+    if (name === 'list_fridge_items') parts.push(node('p', result.map(i=>i.name+' '+i.amount+i.unit).join(', ') || '냉장고가 비어 있습니다.'));
+    if (name === 'compare_recipe_to_fridge') parts.push(node('p', result.details.join(', ') || '필수 재료가 모두 충분합니다.'));
+    if (name === 'lookup_substitution') {
+      for (const s of result.substitutions) parts.push(node('p', s.original_ingredient+' → '+s.substitutes.join(', ')+' · '+s.evidence_text));
+      list(parts, result.kind === 'same_menu' ? '같은 메뉴의 대체재 출처' : '해당 재료 없이 만드는 레시피', result.alternatives);
+      const holder = node('div'); source(holder, result.source); parts.push(...holder.childNodes);
+    }
+    if (name === 'get_recipe_details') { const holder = node('div'); source(holder, result.source); if (holder.childNodes.length) { parts.push(node('p', result.recipe_name + ' 원문')); parts.push(...holder.childNodes); } }
+    if (['find_recipes_by_fridge','search_recipes'].includes(name) && !result.length) emptySearch = true;
+  }
+  list(parts, '냉장고 재료에 맞는 후보', data.ranked);
+  list(parts, '추천 레시피', data.candidates);
+  if (emptySearch && !(data.ranked || []).length && !(data.candidates || []).length) parts.push(node('p', '조건에 맞는 후보가 없습니다.'));
+  if (!parts.length) parts.push(node('p', '결과를 찾지 못했어요. 다르게 물어봐 주세요.'));
+  if (results.length) parts.push(trace);
+  bubble('bot', parts);
+}
+function ask(q) {
+  q = q.trim();
+  if (!q || busy) return;
+  closeFridge();
+  bubble('user', q);
+  $('ask').value = '';
+  task('답변을 준비하는 중…', async () => {
+    const data = await api('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({request:q, use_fridge:$('toggle').checked, recipe_id:recipe?.recipe_id || null, step_index:index})});
+    render(data);
+  });
+}
+
+/* ---------- 이벤트 ---------- */
+function openFridge() { $('fridge').classList.add('open'); $('backdrop').classList.add('open'); }
+function closeFridge() { $('fridge').classList.remove('open'); $('backdrop').classList.remove('open'); }
+$('fridgeBtn').onclick = openFridge; $('closeFridge').onclick = closeFridge; $('backdrop').onclick = closeFridge;
+$('form').onsubmit = e => { e.preventDefault(); ask($('ask').value); };
+$('suggest').onclick = () => ask('냉장고에 있는 재료로 만들 요리 찾아줘');
+$('prev').onclick = () => { index--; drawStep(); };
+$('next').onclick = () => {
+  if (atLastStep()) {
+    task('완료 목록을 불러오는 중…', async () => {
+      const data = await api('/api/fridge/complete?id='+encodeURIComponent(recipe.recipe_id));
+      completionRevision = data.revision;
+      $('completionError').textContent = '';
+      const hasStock = data.ingredients.some(ingredient => ingredient.stock.length);
+      $('completionHelp').textContent = hasStock
+        ? '냉장고에서 다 쓴 재료를 선택해 주세요.'
+        : '이 레시피에 사용한 재료 중 냉장고에 등록된 항목이 없어요.';
+      $('saveCompletion').textContent = hasStock ? '저장 후 완료' : '완료';
+      $('completionItems').replaceChildren(...data.ingredients.map(ingredient => {
+        const item = node('li', [ingredient.name, ...ingredient.amounts].join(' · '));
+        const entries = ingredient.stock.length ? ingredient.stock : [null];
+        for (const stock of entries) {
+          const checkbox = node('input');
+          checkbox.type = 'checkbox';
+          const label = node('label');
+          if (stock) {
+            checkbox.value = stock.name;
+            label.append(checkbox, stock.name+' '+stock.amount+stock.unit+' 다 썼어요');
+          } else {
+            checkbox.disabled = true;
+            checkbox.dataset.unavailable = '';
+            label.append(checkbox, '냉장고에 등록되지 않음');
+          }
+          item.append(label);
+        }
+        return item;
+      }));
+      $('completion').showModal();
+    });
+  } else {
+    index++; drawStep();
+  }
+};
+$('cancelCompletion').onclick = () => $('completion').close();
+$('completion').addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+$('saveCompletion').onclick = () => {
+  const usedUp = Array.from($('completionItems').querySelectorAll('input:checked'), box => box.value);
+  task('냉장고를 저장하는 중…', async () => {
+    $('completionError').textContent = '';
+    try {
+      const data = await api('/api/fridge/complete', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({recipe_id: recipe.recipe_id, revision: completionRevision, used_up: usedUp}),
+      });
+      renderInventory(data.items);
+    } catch (error) {
+      $('completionError').textContent = error.message;
+      return;
+    }
+    const name = recipe.recipe_name;
+    $('completion').close();
+    leaveCooking();
+    bubble('bot', '「'+name+'」 요리를 마쳤어요.'+(usedUp.length ? ' 냉장고에서 '+usedUp.join(', ')+'을(를) 정리했어요.' : ''));
+  });
+};
+$('toggle').onchange = () => bubble('bot', $('toggle').checked ? '냉장고 재료를 고려해서 답변할게요.' : '냉장고 재료 없이 답변할게요.');
+function leaveCooking() {
+  recipe = null; index = 0;
+  $('cook').hidden = true; $('ask').placeholder = '예: 김치찌개 레시피 찾아줘';
+  controls();
+}
+$('back').onclick = () => {
+  leaveCooking();
+  bubble('bot', '조리 안내를 종료했어요.');
+};
+async function changeInventory(change) {
+  try {
+    const data = await api('/api/fridge', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(change),
+    });
+    renderInventory(data.items);
+    $('fridgeStatus').textContent = change.name + (change.action === 'save' ? ' 저장 완료' : ' 삭제 완료');
+    return true;
+  } catch (error) {
+    $('fridgeStatus').textContent = error.message;
+    return false;
+  }
+}
+
+$('addIngredient').onclick = () => {
+  const form = $('fridgeForm');
+  form.hidden = !form.hidden;
+  $('addIngredient').setAttribute('aria-expanded', String(!form.hidden));
+  if (!form.hidden) $('stockName').focus();
+};
+
+$('fridgeForm').onsubmit = event => {
+  event.preventDefault();
+  const change = {
+    action: 'save',
+    name: $('stockName').value.trim(),
+    amount: $('stockAmount').valueAsNumber,
+    unit: $('stockUnit').value.trim(),
+  };
+  task('냉장고를 저장하는 중…', async () => {
+    if (await changeInventory(change)) $('fridgeForm').reset();
+  });
+};
+
+function renderInventory(items) {
+  if (!items.length) {
+    $('inventory').replaceChildren(node('li', '냉장고가 비어 있습니다.'));
+    return;
+  }
+  $('inventory').replaceChildren(...items.map(item => {
+    const row = node('li');
+    const remove = node('button', '삭제');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', item.name + ' 삭제');
+    remove.onclick = () => task('냉장고를 저장하는 중…', () => changeInventory({action: 'delete', name: item.name}));
+    row.append(node('span', item.name+' · '+item.amount+item.unit), remove);
+    return row;
+  }));
+}
+
+if (location.protocol === 'file:') {
+  location.replace('http://127.0.0.1:8765/');
+} else {
+  bubble('bot', '안녕하세요! MATEat이에요. 만들고 싶은 요리를 말하거나, 상단의 \'냉장고 사용\'을 켜고 냉장고 재료로 메뉴를 찾아보세요.');
+  task('냉장고를 불러오는 중…', async () => {
+    renderInventory(await api('/api/fridge'));
+  });
+}
+</script>
+</html>

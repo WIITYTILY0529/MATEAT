@@ -1,0 +1,173 @@
+"""로컬 데모 HTTP 서버."""
+import json
+import logging
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+from answer_api import AnswerAPIError
+from recipe_store import RecipeStoreError
+
+from .agent import chat_result
+from .catalog import DATA_DIR, get_recipe, has_recipe, recipe_catalog
+from .errors import AgentError, ConfigError, InputError
+from .fridge import compare_recipe_to_fridge, completion_ingredients, edit_stock, list_fridge_items
+from .session import sessions
+
+log = logging.getLogger("mateat")
+
+HTML_PATH = DATA_DIR / "mateat_demo.html"
+
+
+
+class DemoHandler(BaseHTTPRequestHandler):
+    COOKIE = "mateat_sid"
+
+    def session(self):
+        jar = SimpleCookie(self.headers.get("Cookie", ""))
+        sid = jar[self.COOKIE].value if self.COOKIE in jar else None
+        sid, session, created = sessions.get(sid)
+        self._new_sid = sid if created else None
+        return session
+
+    def respond(self, status, body, content_type="application/json; charset=utf-8"):
+        if isinstance(body, bytes):
+            payload = body
+        else:
+            payload = json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Cache-Control", "no-store")
+        if getattr(self, "_new_sid", None):
+            self.send_header("Set-Cookie", f"{self.COOKIE}={self._new_sid}; Path=/; HttpOnly; SameSite=Lax")
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def do_GET(self):
+        url = urlsplit(self.path)
+        if url.path in ("/health", "/healthz"):
+            return self.respond(200, {"ok": True})
+        if url.path == "/":
+            if "new" in parse_qs(url.query):
+                # /?new=1: 기존 세션(대화 기록·제외 재료·냉장고)을 버리고 새 세션으로 시작합니다.
+                self._new_sid = sessions.get(None)[0]
+            return self.respond(200, HTML_PATH.read_bytes(), "text/html; charset=utf-8")
+        if url.path == "/api/fridge":
+            return self.respond(200, list_fridge_items(fridge=self.session().fridge))
+        if url.path in ("/api/recipe", "/api/fridge/complete"):
+            try:
+                with recipe_catalog():
+                    recipe_id = parse_qs(url.query).get("id", [""])[0]
+                    if has_recipe(recipe_id):
+                        session = self.session()
+                        recipe = get_recipe(recipe_id)
+                        with session.fridge_lock:
+                            if url.path == "/api/fridge/complete":
+                                result = {
+                                    "revision": session.fridge_revision,
+                                    "ingredients": completion_ingredients(recipe, session.fridge),
+                                }
+                            else:
+                                result = {"recipe": recipe, "comparison": compare_recipe_to_fridge(
+                                    recipe_id, fridge=session.fridge)}
+                        return self.respond(200, result)
+            except RecipeStoreError as error:
+                return self.respond(502, {"error": str(error)})
+        self.respond(404, {"error": "요청한 자료를 찾을 수 없습니다."})
+
+    def do_POST(self):
+        if self.path not in ("/api/chat", "/api/fridge/complete", "/api/fridge"):
+            return self.respond(404, {"error": "없는 경로입니다."})
+        origin = self.headers.get("Origin")
+        hosts = {self.headers.get("Host", ""), self.headers.get("X-Forwarded-Host", "")} - {""}
+        if origin and urlsplit(origin).netloc not in hosts:
+            return self.respond(403, {"error": "같은 화면에서 요청해 주세요."})
+        if self.headers.get_content_type() != "application/json":
+            return self.respond(415, {"error": "JSON 요청이 필요합니다."})
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 65536:
+                return self.respond(413 if size > 65536 else 400, {"error": "요청 크기를 확인해 주세요."})
+            data = json.loads(self.rfile.read(size))
+        except (ValueError, UnicodeDecodeError):
+            return self.respond(400, {"error": "요청 JSON을 읽을 수 없습니다."})
+        try:
+            if self.path == "/api/fridge/complete":
+                with recipe_catalog():
+                    return self.complete_cooking(data)
+            if self.path == "/api/fridge":
+                session = self.session()
+                with session.fridge_lock:
+                    updated = edit_stock(session.fridge, data)
+                    if updated != session.fridge:
+                        session.fridge = updated
+                        session.fridge_revision += 1
+                    items = list_fridge_items(fridge=session.fridge)
+                return self.respond(200, {"items": items})
+            with recipe_catalog():
+                self.respond(200, chat_result(data, self.session()))
+        except InputError as error:
+            self.respond(400, {"error": str(error)})
+        except ConfigError as error:
+            self.respond(503, {"error": str(error)})
+        except AgentError as error:
+            self.respond(502, {"error": str(error)})
+        except (AnswerAPIError, RecipeStoreError) as error:
+            self.respond(502, {"error": str(error)})
+        except Exception:
+            log.exception("요청 처리 중 예기치 않은 오류")
+            self.respond(500, {"error": "서버 내부 오류가 발생했습니다."})
+
+
+    def complete_cooking(self, data):
+        if not isinstance(data, dict):
+            raise InputError("변경 요청 형식을 확인해 주세요.")
+        recipe_id = data.get("recipe_id")
+        names = data.get("used_up")
+        revision = data.get("revision")
+        if not has_recipe(recipe_id):
+            raise InputError("레시피를 찾을 수 없습니다.")
+        if type(revision) is not int or not isinstance(names, list) or not all(
+            isinstance(name, str) and name for name in names
+        ):
+            raise InputError("재고 버전과 선택한 재료를 확인해 주세요.")
+        session = self.session()
+        with session.fridge_lock:
+            if revision != session.fridge_revision:
+                status = 409
+                result = {"error": "냉장고가 변경됐어요. 목록을 다시 불러와 확인해 주세요."}
+            else:
+                rows = completion_ingredients(get_recipe(recipe_id), session.fridge)
+                allowed = {item["name"] for row in rows for item in row["stock"]}
+                if not set(names) <= allowed:
+                    raise InputError("이 레시피와 연결된 냉장고 재료만 삭제할 수 있습니다.")
+                if names:
+                    remaining = session.fridge.copy()
+                    for name in set(names):
+                        del remaining[name]
+                    session.fridge = remaining
+                    session.fridge_revision += 1
+                status = 200
+                result = {"items": list_fridge_items(fridge=session.fridge)}
+        self.respond(status, result)
+
+
+def main(argv=None):
+    import argparse
+
+    parser = argparse.ArgumentParser(description="MATEat 로컬 데모")
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--log-level", default="INFO")
+    options = parser.parse_args(argv)
+    logging.basicConfig(level=options.log_level.upper(), format="%(asctime)s %(levelname)s %(message)s")
+    run("127.0.0.1", options.port)
+
+
+def run(host, port):
+    with ThreadingHTTPServer((host, port), DemoHandler) as server:
+        print(f"MATEat · http://127.0.0.1:{server.server_port}", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass

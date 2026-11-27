@@ -6,6 +6,17 @@
 - **Python:** Supabase에서 레시피를 검색하고 제외 재료를 걸러 냅니다.
 - **실행 방식:** 웹 화면과 터미널(CLI) 두 가지입니다.
 
+## MATEat 에이전트 화면
+
+이 브랜치의 웹 진입점은 `python app.py`입니다. 기본 포트는 `3000`이며
+`PORT`로 변경할 수 있습니다. 팀 환경의 `SUPABASE_URL`, `SUPABASE_KEY`,
+`ANSWER_API_BASE_URL`, `ANSWER_API_KEY`, `ANSWER_API_MODEL`을 설정하세요.
+모델은 OpenAI 호환 도구 호출을 지원해야 합니다. Python 표준 라이브러리로 실행합니다.
+
+웹 화면은 Supabase의 `mateat_mock.recipes.original_record`에서 레시피를 읽고,
+선택한 레시피와 냉장고 재고를 에이전트 도구에 전달합니다. 재고는 브라우저 세션별
+서버 메모리에 저장됩니다. 아래 설명은 기존 `server.py`와 CLI 경로에 해당합니다.
+
 ## 1. 처리 흐름
 
 ```
