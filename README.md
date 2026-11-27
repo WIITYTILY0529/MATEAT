@@ -206,6 +206,15 @@ SQL을 만든 뒤 실행하기 전에 다른 SQL을 먼저 실행하면 번호�
 
 웹 화면과 같은 초안을 `raw\글.json`으로 만듭니다. 선택 옵션은 `--likes N`, `--comments N`, `--published-date YYYY-MM-DD`, `--published-raw "원문 표시 시각"`, `--handle`입니다. 이후 7-2와 같이 `--sql`로 반영합니다.
 
+네이버 블로그 글은 텍스트 파일 없이 URL만으로도 됩니다. `naver_blog.py`가 본문, 작성자, 작성 시각, 공감·댓글 수를 가져와 `raw\아이디_글번호.txt`로 저장한 뒤 같은 방식으로 추출합니다. 직접 준 옵션이 가져온 값보다 우선합니다.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install requests beautifulsoup4 protego
+.\.venv\Scripts\python.exe extract_recipe.py --url "https://blog.naver.com/아이디/글번호" --mate
+```
+
+`naver_blog.py`는 robots.txt를 확인하고 요청 사이에 0.7초 이상 쉽니다. 공감·댓글 수가 정적 HTML에 없으면 Playwright(`pip install playwright`, `python -m playwright install chromium`)로 페이지를 렌더링해 읽고, Playwright가 없으면 비워 둡니다. 이 패키지들은 관리자 PC에서만 필요하고 챗봇 서버(`requirements.txt`)에는 넣지 않았습니다.
+
 ## 8. 오류와 대처
 
 | 증상 | 원인과 대처 |

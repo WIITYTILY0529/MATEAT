@@ -3,6 +3,8 @@
 초안 만들기(팀원은 share/의 레시피 제출 페이지에서 같은 형식의 JSON을 만듭니다):
     python extract_recipe.py raw/글.txt --url URL --author 작성자
     → 외부 API로 추출하고 raw/글.json 초안(레시피 배열, ID 없음)을 저장합니다.
+    python extract_recipe.py --url https://blog.naver.com/아이디/글번호 --mate
+    → 텍스트 파일 없이 naver_blog.py로 본문·작성자·작성일·공감·댓글을 가져와 raw/아이디_글번호.txt로 저장한 뒤 같은 방식으로 추출합니다.
 SQL 만들기(관리자):
     python extract_recipe.py --sql 초안1.json 초안2.json ... [--out raw/batch.sql]
     → 검증하고 Supabase의 다음 번호로 post_id/recipe_id를 붙여 SQL 하나로 묶습니다.
@@ -186,9 +188,30 @@ def check_drafts(records: list[dict], known: list[str] | None = None) -> dict:
     return result
 
 
+def fetch_post(args) -> str:
+    """텍스트 파일 없이 --url만 주면 naver_blog.py로 글을 가져와 raw/에 저장하고, 비어 있는 옵션을 채웁니다."""
+    from naver_blog import extract_post, post_key
+
+    post = extract_post(args.url)
+    handle, number = post_key(args.url)
+    args.text_file = Path(__file__).resolve().parent / "raw" / f"{handle}_{number}.txt"
+    args.text_file.parent.mkdir(exist_ok=True)
+    args.text_file.write_text(post["text"], encoding="utf-8")
+    print(f"원문을 저장했습니다: {args.text_file}")
+    published = post["published_date"] or ""
+    args.author = args.author or post["author"]
+    args.likes = post["likes"] if args.likes is None else args.likes
+    args.comments = post["comments"] if args.comments is None else args.comments
+    args.published_raw = args.published_raw or published or None
+    if not args.published_date and (m := re.match(r"(\d{4})[.-]\s*(\d{1,2})[.-]\s*(\d{1,2})", published)):
+        args.published_date = "{}-{:02d}-{:02d}".format(*map(int, m.groups()))
+    return post["text"]
+
+
 def draft(args) -> int:
+    text = args.text_file.read_text(encoding="utf-8") if args.text_file else fetch_post(args)
     records, notes = build_drafts(
-        args.text_file.read_text(encoding="utf-8"), args.url, args.author, args.handle, args.platform,
+        text, args.url, args.author, args.handle, args.platform,
         args.mate, args.published_date, args.published_raw, args.likes, args.comments,
     )
     out = args.text_file.with_suffix(".json")
@@ -369,7 +392,7 @@ def make_sql(paths: list[Path], out: Path | None) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="블로그 글에서 v3 레시피를 추출합니다.")
-    parser.add_argument("text_file", nargs="?", type=Path, help="복사한 글을 저장한 UTF-8 텍스트 파일")
+    parser.add_argument("text_file", nargs="?", type=Path, help="복사한 글을 저장한 UTF-8 텍스트 파일 (생략하면 --url에서 가져옴)")
     parser.add_argument("--url", help="원문 URL (필수)")
     parser.add_argument("--author", help="작성자 닉네임")
     parser.add_argument("--handle", help="블로그 아이디 (생략하면 URL에서 추출)")
@@ -385,10 +408,10 @@ def main() -> int:
     try:
         if args.sql:
             return make_sql(args.sql, args.out)
-        if not args.text_file or not args.url:
-            parser.error("원문 텍스트 파일과 --url, 또는 --sql JSON 파일을 지정해 주세요.")
+        if not args.url:
+            parser.error("--url(텍스트 파일 생략 시 네이버 블로그에서 직접 가져옴), 또는 --sql JSON 파일을 지정해 주세요.")
         return draft(args)
-    except (AnswerAPIError, RecipeStoreError, ValueError, OSError) as error:
+    except (AnswerAPIError, RecipeStoreError, ValueError, OSError, ImportError) as error:
         print(error)
         return 1
 
