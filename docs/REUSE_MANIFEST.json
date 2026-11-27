@@ -104,8 +104,8 @@
       "path": "mateat/policy.py",
       "source": "mateat-agent/mateat/policy.py",
       "source_sha256": "4802bc82ae5a0324f368d2da20d492f3ed73902be15052605f17f498f25ee8dc",
-      "integrated_sha256": "4802bc82ae5a0324f368d2da20d492f3ed73902be15052605f17f498f25ee8dc",
-      "adapted": false
+      "integrated_sha256": "2c3bf98025dd6369cb7acbbb87f5a55562b943bc33eab594ce0564e17e5ef78e",
+      "adapted": true
     },
     {
       "path": "mateat/ranking.py",

@@ -1,8 +1,23 @@
 """Linux container CMD/health check, using no credentials or external services."""
 import json
 import subprocess
+import sys
+import tempfile
 import time
+from pathlib import Path
 from urllib.request import urlopen
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+
+# Exercise lazy initialization too: /healthz alone cannot catch missing packaged
+# resources. This uses only a temporary DB and never calls a model or Supabase.
+from integration_service import IntegrationService
+from mateat.config import Settings
+
+with tempfile.TemporaryDirectory() as temporary:
+    root=Path(temporary)
+    service=IntegrationService(Settings(state_db=root/'state.db',review_registry_path=root/'reviews.db'),loader=lambda: [])
+    assert service.snapshot('container-fixture')['workspace']['version']==0
 
 process=subprocess.Popen(['./entrypoint.sh'],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
 try:

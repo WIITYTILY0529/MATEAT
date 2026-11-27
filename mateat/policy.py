@@ -32,5 +32,6 @@ class RankingPolicy(BaseModel):
 
     @classmethod
     def load(cls, path: str | Path | None = None):
-        path = Path(path) if path else Path(__file__).resolve().parents[1] / "data" / "quality_policy.json"
+        # App resources must remain visible when /app/data is a mounted volume.
+        path = Path(path) if path else Path(__file__).with_name("quality_policy.json")
         return cls.model_validate_json(path.read_text(encoding="utf-8"))

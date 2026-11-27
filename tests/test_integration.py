@@ -51,6 +51,24 @@ def setup(tmp_path):
     return client,svc,config
 
 
+def test_empty_data_volume_does_not_hide_packaged_policy(tmp_path,monkeypatch):
+    import shutil
+    import mateat.policy as policy
+    package=tmp_path/'release'/'mateat'
+    package.mkdir(parents=True)
+    for name in ('policy.py','quality_policy.json'):
+        shutil.copyfile(Path(policy.__file__).with_name(name),package/name)
+    volume=package.parent/'data'
+    volume.mkdir()  # A newly mounted data directory has no packaged policy file.
+    monkeypatch.setattr(policy,'__file__',str(package/'policy.py'))
+    config=Settings(state_db=volume/'state.db',review_registry_path=volume/'reviews.db')
+    svc=IntegrationService(config,loader=recipes,model=Model())
+    client=TestClient(create_app(config,service=svc,authenticator=Auth()))
+    client.headers['Authorization']='Bearer alice'
+    assert client.get('/api/session').status_code==200
+    assert not (volume/'quality_policy.json').exists()
+
+
 def state(client):
     r=client.get('/api/session')
     assert r.status_code==200,r.text
