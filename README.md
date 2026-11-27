@@ -174,11 +174,11 @@ DB(Supabase)는 **관리자 두 명만** 직접 다룹니다. 팀원은 레시�
 ID(`P###`/`R###`)는 비어 있는 것이 정상입니다. 관리자가 반영할 때 붙입니다.
 
 **SQL로 바로 내보내기:** 검사를 통과하면 **SQL 파일 저장**과 **SQL 복사**도 켜집니다.
-- 내보낸 SQL에는 `mateat_mock` 스키마와 7개 테이블 정의(`IF NOT EXISTS`), INSERT 문이 들어 있습니다. Supabase SQL Editor에서 그대로 실행하면 됩니다.
+- 내보낸 SQL에는 `mateat_mock` 스키마와 7개 테이블 정의(`IF NOT EXISTS`), RLS와 읽기 전용 정책(`setup_read_access.sql`과 같은 내용), INSERT 문이 들어 있습니다. Supabase SQL Editor에서 그대로 실행하면 됩니다.
 - `post_id`/`recipe_id`는 **실행하는 순간** DB의 다음 번호로 붙습니다. 그래서 여러 사람이 따로 내보내도 번호가 겹치지 않습니다.
 - 같은 URL의 글이 이미 있으면 "이미 등록된 글입니다" 오류를 내고 아무것도 넣지 않습니다. 전체가 트랜잭션 하나로 묶여 있습니다.
-- Claude 페이지는 `.sql` 확장자로 저장할 수 없어서 파일은 `.sql.txt`로 저장됩니다. 내용은 SQL이니, 끝의 `.txt`를 지우거나 내용을 SQL Editor에 붙여 넣으세요.
-- 읽기 권한(GRANT·RLS 정책)은 들어 있지 않습니다. 새 프로젝트라면 `supabase/setup_read_access.sql`도 한 번 실행하세요.
+- Claude 페이지는 `.sql` 확장자로 직접 저장할 수 없어서 `recipe_아이디_글번호.sql.zip`으로 저장됩니다. 압축을 풀면 `.sql` 파일이 나옵니다.
+- 임시 테이블이나 UPDATE 없이 블록 하나(`DO`) 안에서 번호를 붙이고 넣기 때문에, Supabase SQL Editor의 "WHERE 없는 UPDATE"·"RLS 없는 테이블" 경고가 뜨지 않습니다.
 
 **제출 페이지 관리(관리자):** 페이지 원본은 `share/recipe_submit.template.html`입니다. DB에 레시피를 반영한 뒤 `share/build_submit_page.py`를 실행하면 최신 재료명·등록된 글 목록이 들어간 `share/recipe_submit.html`이 만들어집니다. 이 파일을 같은 Artifact 주소로 다시 게시합니다. 팀원이 페이지를 열려면 Artifact의 Share 메뉴에서 공유해야 합니다.
 
