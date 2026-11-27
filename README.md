@@ -15,7 +15,7 @@
 
 웹 화면은 Supabase의 `mateat_mock.recipes.original_record`에서 레시피를 읽고,
 선택한 레시피와 냉장고 재고를 에이전트 도구에 전달합니다. 재고는 브라우저 세션별
-서버 메모리에 저장됩니다. 아래 설명은 기존 `server.py`와 CLI 경로에 해당합니다.
+서버 메모리에 저장됩니다. 아래 설명은 기존 `others/server.py`와 CLI 경로에 해당합니다.
 
 ## 1. 처리 흐름
 
@@ -37,20 +37,20 @@
 
 | 파일 | 역할 |
 | --- | --- |
-| `server.py` | 웹 화면과 HTTP API(`/api/status`, `/api/chat`, `/api/select`, `/api/reset`)를 제공합니다. 127.0.0.1에서만 열립니다. |
-| `chat_service.py` | 웹 세션별 대화 상태, 후보 선택, 분석 → 검색 → 답변 순서를 관리합니다. 시작할 때 환경 변수 설정 여부를 확인합니다. |
-| `chatbot.py` | 같은 흐름을 터미널에서 단계별로 출력하며 실행합니다. |
+| `others/server.py` | 웹 화면과 HTTP API(`/api/status`, `/api/chat`, `/api/select`, `/api/reset`)를 제공합니다. 127.0.0.1에서만 열립니다. |
+| `others/chat_service.py` | 웹 세션별 대화 상태, 후보 선택, 분석 → 검색 → 답변 순서를 관리합니다. 시작할 때 환경 변수 설정 여부를 확인합니다. |
+| `others/chatbot.py` | 같은 흐름을 터미널에서 단계별로 출력하며 실행합니다. |
 | `recipe_store.py` | Supabase REST API(`/rest/v1`, `Accept-Profile: mateat_mock`)로 레시피를 읽습니다. 요리명·별칭 검색과 제외 재료 검사를 담당합니다. |
 | `answer_api.py` | OpenAI 호환 `POST {BASE_URL}/chat/completions`를 호출합니다(`chat_completion`). |
-| `rag_flow.py` | 질문 분석 프롬프트와 JSON 검증, 제외 조건 계산, 답변 프롬프트, 조리 단계 출력을 담당합니다. |
+| `others/rag_flow.py` | 질문 분석 프롬프트와 JSON 검증, 제외 조건 계산, 답변 프롬프트, 조리 단계 출력을 담당합니다. |
 | `extract_recipe.py` | 복사한 블로그 글에서 v3 레시피 초안을 추출하고, 확인한 초안으로 Supabase seed SQL을 만듭니다(7절). |
 | `supabase/mateat_mock_db.sql` | 팀원이 만든 스키마(7개 테이블)와 실제 네이버 블로그 레시피 11건의 seed입니다. |
 | `supabase/setup_read_access.sql` | 챗봇용 읽기 전용 권한(GRANT SELECT + RLS 조회 정책)을 설정합니다. |
 | `supabase/recipe_v3_example.json` | v3 레코드 예시입니다. 추출 스크립트가 형식 기준으로 사용합니다. |
-| `frontend/` | MATEat 프로토타입(19개 화면)을 구현한 모바일 앱입니다(`index.html`, `styles.css`, `app.js`, `logo.png`). 스플래시 → AEO 검색·추천(A1·A2) → 레시피 답변(A3) → 쇼케이스·단계별 조리·보이스 메이트·완료(A5~A8), 내 냉장고(B1~B6), 레시피북(B7), 프로필·기록(C1~C3). AEO는 서버 API를 쓰고, 냉장고·레시피북·프로필·기록은 브라우저 localStorage에 저장됩니다(기기마다 따로). |
-| `local_llm.py` | 예전 로컬 Qwen3-8B 코드입니다. 현재 실행 경로에서는 쓰지 않습니다. |
+| `others/frontend/` | MATEat 프로토타입(19개 화면)을 구현한 모바일 앱입니다(`index.html`, `styles.css`, `app.js`, `logo.png`). 스플래시 → AEO 검색·추천(A1·A2) → 레시피 답변(A3) → 쇼케이스·단계별 조리·보이스 메이트·완료(A5~A8), 내 냉장고(B1~B6), 레시피북(B7), 프로필·기록(C1~C3). AEO는 서버 API를 쓰고, 냉장고·레시피북·프로필·기록은 브라우저 localStorage에 저장됩니다(기기마다 따로). |
+| `others/local_llm.py` | 예전 로컬 Qwen3-8B 코드입니다. 현재 실행 경로에서는 쓰지 않습니다. |
 
-`WEB_README.md`와 `docs/external-api/`는 예전 로컬 모델·SQLite 기준 문서입니다. 현재 구조는 이 README를 따르세요.
+`others/WEB_README.md`와 `docs/external-api/`는 예전 로컬 모델·SQLite 기준 문서입니다. 현재 구조는 이 README를 따르세요.
 
 ## 3. 설치
 
@@ -97,12 +97,12 @@ $env:ANSWER_API_MODEL = "<제공업체의 모델 ID>"
   - 질문 분석: 질문, 최근 대화, 현재 조건, 선택한 레시피, 요리명·별칭 전체, 재료명 전체
   - 답변 생성: 질문, 최근 대화, 검색된 v3 레코드(출처와 작성자 포함)
 
-## 6. 실행
+## 6. 이전 챗봇 실행
 
 ### 웹
 
 ```powershell
-.\.venv\Scripts\python.exe server.py
+.\.venv\Scripts\python.exe -m others.server
 ```
 
 브라우저에서 http://127.0.0.1:8000 을 엽니다. 8000 포트가 이미 쓰이고 있으면 `--port 8001`을 붙이고 http://127.0.0.1:8001 을 엽니다. 종료는 터미널에서 Ctrl+C입니다.
@@ -115,7 +115,7 @@ $env:ANSWER_API_MODEL = "<제공업체의 모델 ID>"
 ### CLI
 
 ```powershell
-.\.venv\Scripts\python.exe chatbot.py
+.\.venv\Scripts\python.exe -m others.chatbot
 ```
 
 `종료`, `exit`, `quit`으로 끝내고 `초기화`로 문맥을 지웁니다.
@@ -141,7 +141,7 @@ $env:ANSWER_API_MODEL = "<제공업체의 모델 ID>"
 | `vibehub` | `git.vh.miwork.ai/ai-hy/mateat-chatbot` | `main`에 푸시하면 GitLab CI가 이미지를 빌드하고 배포 |
 
 - **배포 설정 파일:** `Dockerfile`, `.gitlab-ci.yml`, `app-manifest.yaml`은 VibeHub Python 템플릿에서 가져왔습니다. 매니페스트 기준으로 진입점은 `app.py`, 포트는 3000, 상태 확인 주소는 `/healthz`입니다.
-- **`app.py`:** `server.py`를 `0.0.0.0:$PORT`로 실행합니다. 로컬 실행은 지금처럼 `server.py`(127.0.0.1:8000)를 씁니다.
+- **`app.py`:** MATEat 에이전트 서버를 `0.0.0.0:$PORT`로 실행합니다. 이전 웹 챗봇은 로컬에서 `python -m others.server`로 실행할 수 있습니다.
 - **환경 변수:** 키는 저장소에 넣지 않습니다. VibeHub 앱 관리 → **환경변수**에서 다섯 개를 등록합니다: `SUPABASE_URL`, `SUPABASE_KEY`, `ANSWER_API_BASE_URL`, `ANSWER_API_KEY`, `ANSWER_API_MODEL`.
 - **배포 명령:** 아래 두 명령을 차례로 실행합니다. VibeHub 인증에는 개인 Git PAT를 씁니다.
 

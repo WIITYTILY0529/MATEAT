@@ -14,7 +14,7 @@ class RecipeStoreError(Exception):
 
 
 def store_config() -> tuple[str, str]:
-    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/").removesuffix("/rest/v1")
     key = os.environ.get("SUPABASE_KEY", "").strip()
     if not url or not key:
         raise RecipeStoreError("SUPABASE_URL, SUPABASE_KEY를 설정해 주세요.")

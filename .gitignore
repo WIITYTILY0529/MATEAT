@@ -2,16 +2,10 @@
 /*
 !/.gitignore
 !/AGENTS.md
-!/WEB_README.md
 !/README.md
 !/requirements.txt
-!/chatbot.py
-!/chat_service.py
 !/answer_api.py
-!/local_llm.py
-!/rag_flow.py
 !/recipe_store.py
-!/server.py
 !/extract_recipe.py
 !/share/
 /share/*
@@ -24,11 +18,6 @@
 !/app-manifest.yaml
 
 !/frontend/
-/frontend/*
-!/frontend/index.html
-!/frontend/styles.css
-!/frontend/app.js
-!/frontend/logo.png
 
 !/supabase/
 /supabase/*
@@ -38,7 +27,20 @@
 
 # MATEat 에이전트 화면과 모듈
 !/mateat_demo.html
+!/start_mateat.command
 !/catalog_rules.json
 !/mateat/
 /mateat/*
 !/mateat/*.py
+
+# 이전 챗봇 소스와 화면
+!/others/
+/others/*
+!/others/WEB_README.md
+!/others/*.py
+!/others/frontend/
+/others/frontend/*
+!/others/frontend/index.html
+!/others/frontend/styles.css
+!/others/frontend/app.js
+!/others/frontend/logo.png
