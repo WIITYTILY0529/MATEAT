@@ -1,0 +1,188 @@
+{
+  "source_project": "mateat-agent",
+  "source_kind": "local implementation including separately tested history changes",
+  "files": [
+    {
+      "path": "mateat/__init__.py",
+      "source": "mateat-agent/mateat/__init__.py",
+      "source_sha256": "13ef622a00135fe53861560412af12e1112bf75ef91a09caf3a249f734ea33c0",
+      "integrated_sha256": "13ef622a00135fe53861560412af12e1112bf75ef91a09caf3a249f734ea33c0",
+      "adapted": false
+    },
+    {
+      "path": "mateat/agent.py",
+      "source": "mateat-agent/mateat/agent.py",
+      "source_sha256": "8225f3ef4d297fa698942ac0c9be48e5c016becf6c1fc8879687b5982625a59b",
+      "integrated_sha256": "34f0a0bbf13cf49688685081664259ad62ab8a96bccbe33b87476cc95aba3784",
+      "adapted": true
+    },
+    {
+      "path": "mateat/models.py",
+      "source": "mateat-agent/mateat/models.py",
+      "source_sha256": "861f28547da542a1566565332183a6d7ee1553c902c4bf4482b950f7245bde4d",
+      "integrated_sha256": "7f1873a9806da9cb1fb2db245f81b4ddccb228a43baff67d7349e952c9b5ab9f",
+      "adapted": true
+    },
+    {
+      "path": "mateat/commands.py",
+      "source": "mateat-agent/mateat/commands.py",
+      "source_sha256": "b1c4127b99aea2e30fe8c43ef4deed3ae0b36f0fca73d99e0089b37787d845e0",
+      "integrated_sha256": "3b6e4308f0dda82e1dcd5e79fe7a2a659b36420de1d711923f80cc971d9cbdfc",
+      "adapted": true
+    },
+    {
+      "path": "mateat/store.py",
+      "source": "mateat-agent/mateat/store.py",
+      "source_sha256": "2e8fa009a8cf7ff48270c3b1953e47e91a264ac248750e57893d6b0cbeed63db",
+      "integrated_sha256": "e9c36df070965a0fcb65710b19d9eafd646135e385fee586cadf7726966fd1c5",
+      "adapted": true
+    },
+    {
+      "path": "mateat/boundaries.py",
+      "source": "mateat-agent/mateat/boundaries.py",
+      "source_sha256": "a76acf2a34a6c83b6ba796253492cadfdfa95812e68bff6a3fec6b92e086b68e",
+      "integrated_sha256": "591f43fde5f87038d61b613884fb93833ed5dc53391ade06688e1c0db2df874e",
+      "adapted": true
+    },
+    {
+      "path": "mateat/repository.py",
+      "source": "mateat-agent/mateat/repository.py",
+      "source_sha256": "22d99cddbdd9c481f49a16a93c57fb1eb357f6832910c8af6a63fd862a01ca0f",
+      "integrated_sha256": "22d99cddbdd9c481f49a16a93c57fb1eb357f6832910c8af6a63fd862a01ca0f",
+      "adapted": false
+    },
+    {
+      "path": "mateat/catalog.py",
+      "source": "mateat-agent/mateat/catalog.py",
+      "source_sha256": "827f2fae0d2c831381b10296cacd850ffb8d717f87ae300e3879e394d22feee9",
+      "integrated_sha256": "827f2fae0d2c831381b10296cacd850ffb8d717f87ae300e3879e394d22feee9",
+      "adapted": false
+    },
+    {
+      "path": "mateat/context.py",
+      "source": "mateat-agent/mateat/context.py",
+      "source_sha256": "273c69a66e19c51f6918c68279a161ed2b356b72710f0dedc07a53784ca17c08",
+      "integrated_sha256": "273c69a66e19c51f6918c68279a161ed2b356b72710f0dedc07a53784ca17c08",
+      "adapted": false
+    },
+    {
+      "path": "mateat/catalog_query.py",
+      "source": "mateat-agent/mateat/catalog_query.py",
+      "source_sha256": "640a53b149c255c460b440ac12a9ab7a72cde75ad9697fb7c286600535756704",
+      "integrated_sha256": "640a53b149c255c460b440ac12a9ab7a72cde75ad9697fb7c286600535756704",
+      "adapted": false
+    },
+    {
+      "path": "mateat/config.py",
+      "source": "mateat-agent/mateat/config.py",
+      "source_sha256": "7362db191715b4a174435144f67f51ddece4599e6d3c1d533f687c5ff9b422ea",
+      "integrated_sha256": "7362db191715b4a174435144f67f51ddece4599e6d3c1d533f687c5ff9b422ea",
+      "adapted": false
+    },
+    {
+      "path": "mateat/llm.py",
+      "source": "mateat-agent/mateat/llm.py",
+      "source_sha256": "98ac7e94a8a3e494fed6d5008bd89dd2960841f10b28a490591eaa5788cf8821",
+      "integrated_sha256": "98ac7e94a8a3e494fed6d5008bd89dd2960841f10b28a490591eaa5788cf8821",
+      "adapted": false
+    },
+    {
+      "path": "mateat/prompts.py",
+      "source": "mateat-agent/mateat/prompts.py",
+      "source_sha256": "8447c4236ab2c783b65b24c223a08c0d36530ef0b944df51381bc5e61028a966",
+      "integrated_sha256": "38a44855c4fff0a6af9efc1883992bf97ab95e0f6da01bba8194477b87a45507",
+      "adapted": true
+    },
+    {
+      "path": "mateat/quality.py",
+      "source": "mateat-agent/mateat/quality.py",
+      "source_sha256": "ddd967681438a52ddfbbc52b4ad001b9326e59eeea57672322302a3fbaee982d",
+      "integrated_sha256": "9f1daf21a9f96801bcf941c46a94ce6a819492a2f1199613d86d6d292ec55cdc",
+      "adapted": true
+    },
+    {
+      "path": "mateat/policy.py",
+      "source": "mateat-agent/mateat/policy.py",
+      "source_sha256": "4802bc82ae5a0324f368d2da20d492f3ed73902be15052605f17f498f25ee8dc",
+      "integrated_sha256": "4802bc82ae5a0324f368d2da20d492f3ed73902be15052605f17f498f25ee8dc",
+      "adapted": false
+    },
+    {
+      "path": "mateat/ranking.py",
+      "source": "mateat-agent/mateat/ranking.py",
+      "source_sha256": "e1073170d050776576bd92f512c03d64ef71b22ccef8913c7baddd5d28efb40c",
+      "integrated_sha256": "e1073170d050776576bd92f512c03d64ef71b22ccef8913c7baddd5d28efb40c",
+      "adapted": false
+    },
+    {
+      "path": "mateat/answer_guard.py",
+      "source": "mateat-agent/mateat/answer_guard.py",
+      "source_sha256": "0ed1bbd66da902db87f3657ed067a30abc62fb24884f2af8fe69b7aa1b39bb79",
+      "integrated_sha256": "0ed1bbd66da902db87f3657ed067a30abc62fb24884f2af8fe69b7aa1b39bb79",
+      "adapted": false
+    },
+    {
+      "path": "mateat/telemetry.py",
+      "source": "mateat-agent/mateat/telemetry.py",
+      "source_sha256": "99b4b2d05540f3591d3a3c00afaafe1fad578710d6069f3ccaf4eedf71bc8a0b",
+      "integrated_sha256": "99b4b2d05540f3591d3a3c00afaafe1fad578710d6069f3ccaf4eedf71bc8a0b",
+      "adapted": false
+    },
+    {
+      "path": "mateat/lifecycle.py",
+      "source": "mateat-agent/mateat/lifecycle.py",
+      "source_sha256": "f013bc425b55717ffd40171e8b6509cfeff14ed0d2ea2f42a77eedcbc4235398",
+      "integrated_sha256": "cdfdbe186df38ed1804cedb800a58cb0be14e70f7c7dac150c3998d7a73aefee",
+      "adapted": true
+    },
+    {
+      "path": "mateat/rules.py",
+      "source": "mateat-agent/mateat/rules.py",
+      "source_sha256": "7e0b78e6f88444edfb0668bad03a7bf85bd43442488d5e0edd1b0f46e3f579a7",
+      "integrated_sha256": "7e0b78e6f88444edfb0668bad03a7bf85bd43442488d5e0edd1b0f46e3f579a7",
+      "adapted": false
+    },
+    {
+      "path": "mateat/auth.py",
+      "source": "mateat-agent/mateat/auth.py",
+      "source_sha256": "27d32744b9fc1227b1d3abc6e912cf970e725f4f0b781a02068bbf85b807e194",
+      "integrated_sha256": "27d32744b9fc1227b1d3abc6e912cf970e725f4f0b781a02068bbf85b807e194",
+      "adapted": false
+    },
+    {
+      "path": "mateat/miwork_auth.py",
+      "source": "mateat-agent/mateat/miwork_auth.py",
+      "source_sha256": "32363a1549c45116f235659dced6b256ce71ae4714d964aa41ceb19d988828f7",
+      "integrated_sha256": "32363a1549c45116f235659dced6b256ce71ae4714d964aa41ceb19d988828f7",
+      "adapted": false
+    },
+    {
+      "path": "mateat/deployment.py",
+      "source": "mateat-agent/mateat/deployment.py",
+      "source_sha256": "77641b1130cae3483084d4a3d414466f6ce64e5a76de00ff865dcd24e15fed7c",
+      "integrated_sha256": "77641b1130cae3483084d4a3d414466f6ce64e5a76de00ff865dcd24e15fed7c",
+      "adapted": false
+    },
+    {
+      "path": "mateat/quantities.py",
+      "source": "mateat-agent/mateat/quantities.py",
+      "source_sha256": "21e2cc75580faa88c8e109544de25b6b0910ca0566f56326b7c4ced6b87be2f0",
+      "integrated_sha256": "1b018157f60ab33acb1bf12e3255b28e4ee713602ccc232aa86f1ba3a6325cec",
+      "adapted": true
+    },
+    {
+      "path": "mateat/tools.py",
+      "source": "mateat-agent/mateat/tools.py",
+      "source_sha256": "3213c72af1e147a84c8812bdb02101c9d4875fe2c873012b15030c3ff9d14093",
+      "integrated_sha256": "3213c72af1e147a84c8812bdb02101c9d4875fe2c873012b15030c3ff9d14093",
+      "adapted": false
+    },
+    {
+      "path": "mateat/bootstrap.py",
+      "source": "mateat-agent/mateat/bootstrap.py",
+      "source_sha256": "11799e76333b5708f311cf4a18bb67734a54ad804c10d698fd56f5292633fb22",
+      "integrated_sha256": "10736f63a3dea7880bc6186b76eebfbf120df7da09e7f1babf3d92b9c8f6dc13",
+      "adapted": true
+    }
+  ]
+}

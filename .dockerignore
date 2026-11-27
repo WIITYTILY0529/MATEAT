@@ -6,7 +6,9 @@
 
 # 로컬 실행/개발 중 생성되는 저장공간은 런타임 볼륨으로 관리합니다
 storage/
-data/
+data/*
+!data/quality_policy.json
+runtime/
 uploads/
 logs/
 

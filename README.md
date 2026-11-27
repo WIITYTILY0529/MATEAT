@@ -1,235 +1,48 @@
-# Hi, Mate! 레시피 챗봇
+# MATEat · 에이전트 통합 구현
 
-팀 공용 **Supabase DB(`mateat_mock` 스키마, recipes v3 형식)** 를 근거로 요리 질문에 답하는 챗봇입니다.
+최종 HTML의 19개 설계에 대응하는 현재 앱의 17개 화면 분기를 유지하고, 이전 `mateat-agent`의 실행·검증·저장 로직을 같은 앱 서버에 연결했다. Supabase v3는 읽기 전용 원본이며 개인 상태는 별도 SQLite에 계정별로 저장한다.
 
-- **외부 API(OpenAI 호환):** 질문 분석과 자연어 답변을 맡습니다.
-- **Python:** Supabase에서 레시피를 검색하고 제외 재료를 걸러 냅니다.
-- **실행 방식:** 웹 화면과 터미널(CLI) 두 가지입니다.
+## 실행 구조
 
-## 1. 처리 흐름
+질문 → 학교 MiWork 의도 해석 → 공통 ToolExecutor → 조건/상태 검사 → 근거 답변 검사 → 원자 저장 → 화면 갱신.
+버튼은 같은 실행기에 구조화 명령을 보내며 모델 없이 검색 목록·선택·단계 이동·완료·저장 기능을 사용한다.
 
-```
-질문 ──▶ ① 외부 API: 질문 분석 ──▶ ② Supabase 조회 + 제외 재료 필터 ──▶ ③ 답변
-          (요리명·의도·제외 재료 JSON)    (REST API, 읽기 전용)             │
-                                                          ┌──────────┴──────────┐
-                                                 전체 조리법(steps)       분량·시간·대체 재료 등(text)
-                                                 저장된 단계를 그대로       외부 API가 검색된
-                                                 번호 붙여 출력            레시피만 근거로 답변
-```
+`integration_api.py`가 현재 화면의 `/api/...` 계약을 제공하고, `integration_service.py`가 재사용 모듈과 v3 어댑터를 조합한다. `mateat/v3.py`는 원본과 미상 값을 보존한다. 기존 `chat_service.py`·`rag_flow.py`는 초기 챗봇/추출 도구의 참고 구현이며 새 웹 서버의 상태 변경 경로로 사용하지 않는다.
 
-1. **질문 분석:** 외부 API가 질문에서 요리명, 의도, 제외 재료, 답변 유형, 조건 변경 방식을 JSON으로 뽑습니다. 이때 요리명·별칭 목록과 재료 목록을 Supabase에서 가져와 함께 보냅니다.
-2. **검색과 필터:** Python이 요리명이나 별칭(`aliases`)이 같은 레시피를 찾습니다. 같은 것이 없으면 이름에 검색어가 들어간 레시피를 찾습니다(예: "김치찌개" → "류수영 돼지고기 김치찌개"). 재료의 원문명이나 표준명(`normalized_name`)이 제외 재료와 같은 후보는 뺍니다.
-3. **후보 선택:** 후보가 여러 개면 웹에서 사용자가 하나를 고릅니다. 이후 질문은 고른 레시피로만 답합니다.
-4. **답변:** 전체 조리법 요청이면 저장된 `steps`를 `order` 순서대로 출력합니다(API 호출 없음). 그 밖의 질문은 검색된 v3 레코드 전체를 근거로 외부 API가 답합니다. 레코드에는 분량, 대체 재료, 팁 등이 들어 있습니다.
+## 구현한 흐름
 
-## 2. 파일 구성
+- 계정별 프로필·냉장고·수량/단위·디자인·선반 순서 저장.
+- 대화와 버튼의 선택·준비·조리 단계·완료 상태 공유 및 재접속 재개.
+- 요청 ID/기대 버전·소유권 검사, 중복 완료·중복 수량 차감 방지.
+- 별점·메모·레시피북·실행별 완료 이력·검색 시각/횟수 저장.
+- 기존 브라우저 자료는 본인 확인 후 한 번 가져오기. 예시 재료는 가져오지 않고 과거 시각은 미확인으로 유지.
+- 표준 재료 수동 매핑은 확인을 거치며 호환되는 수량만 합산.
+- 미검토 자료는 원문 안내 범위로 표시. 생략/대체 변경은 원본 및 변경 조리법의 검토 승인과 사용자 확정 필요.
+- 답변 인용·수치 검사는 제한적 검사이며 의미·식품 안전성 전체의 검증은 아니다.
+- 단계 TTS와 선택형 음성 명령 입력. 마이크 미지원/권한 오류 시 버튼 사용.
 
-| 파일 | 역할 |
-| --- | --- |
-| `server.py` | 웹 화면과 HTTP API(`/api/status`, `/api/chat`, `/api/select`, `/api/reset`)를 제공합니다. 127.0.0.1에서만 열립니다. |
-| `chat_service.py` | 웹 세션별 대화 상태, 후보 선택, 분석 → 검색 → 답변 순서를 관리합니다. 시작할 때 환경 변수 설정 여부를 확인합니다. |
-| `chatbot.py` | 같은 흐름을 터미널에서 단계별로 출력하며 실행합니다. |
-| `recipe_store.py` | Supabase REST API(`/rest/v1`, `Accept-Profile: mateat_mock`)로 레시피를 읽습니다. 요리명·별칭 검색과 제외 재료 검사를 담당합니다. |
-| `answer_api.py` | OpenAI 호환 `POST {BASE_URL}/chat/completions`를 호출합니다(`chat_completion`). |
-| `rag_flow.py` | 질문 분석 프롬프트와 JSON 검증, 제외 조건 계산, 답변 프롬프트, 조리 단계 출력을 담당합니다. |
-| `extract_recipe.py` | 복사한 블로그 글에서 v3 레시피 초안을 추출하고, 확인한 초안으로 Supabase seed SQL을 만듭니다(7절). |
-| `supabase/mateat_mock_db.sql` | 팀원이 만든 스키마(7개 테이블)와 실제 네이버 블로그 레시피 11건의 seed입니다. |
-| `supabase/setup_read_access.sql` | 챗봇용 읽기 전용 권한(GRANT SELECT + RLS 조회 정책)을 설정합니다. |
-| `supabase/recipe_v3_example.json` | v3 레코드 예시입니다. 추출 스크립트가 형식 기준으로 사용합니다. |
-| `frontend/` | MATEat 프로토타입(19개 화면)을 구현한 모바일 앱입니다(`index.html`, `styles.css`, `app.js`, `logo.png`). 스플래시 → AEO 검색·추천(A1·A2) → 레시피 답변(A3) → 쇼케이스·단계별 조리·보이스 메이트·완료(A5~A8), 내 냉장고(B1~B6), 레시피북(B7), 프로필·기록(C1~C3). AEO는 서버 API를 쓰고, 냉장고·레시피북·프로필·기록은 브라우저 localStorage에 저장됩니다(기기마다 따로). |
-| `local_llm.py` | 예전 로컬 Qwen3-8B 코드입니다. 현재 실행 경로에서는 쓰지 않습니다. |
+## 로컬 실행
 
-`WEB_README.md`와 `docs/external-api/`는 예전 로컬 모델·SQLite 기준 문서입니다. 현재 구조는 이 README를 따르세요.
+Python 3.11 이상에서 `pip install -r requirements-dev.txt` 후 `entrypoint.cmd`(Windows) 또는 `python app.py`를 실행한다. 포트는 `PORT`, 기본 3000이다.
 
-## 3. 설치
+로컬 실행에는 `MATEAT_API_TOKEN`을 충분히 긴 임의 값으로 설정하고 화면의 로컬 연결에 입력한다. 브라우저나 저장소에 토큰을 저장하지 않는다. 실제 값은 커밋하지 않는다. Supabase는 기존 `SUPABASE_URL`·`SUPABASE_KEY`를 유지하며 서비스 역할 키를 요구하지 않는다.
 
-Python 3.10 이상이 필요합니다. 추가 패키지는 없습니다. `.venv`가 이미 있다면 이 단계는 건너뜁니다.
+학교 모델은 자동 주입되는 `MINIAPP_LLM_BASE_URL`·`MINIAPP_LLM_API_KEY`와 `MATEAT_MIWORK_MODEL`을 사용한다. 기존 `ANSWER_API_*`는 HTTPS 학교 도메인의 게이트웨이로 확인될 때만 호환된다. 개인 제공자로 자동 전환하지 않는다. SDK의 호환 전송 형식은 호출 제공자와 별개다.
 
-```powershell
-python -m venv .venv
-```
+## 학교 배포 전 필수 확인
 
-## 4. Supabase 준비 (팀에서 한 번)
+1. 앱 `mateat-chatbot`의 학교 AI Agent 접근 승인/키 발급. 모델 연결이 없으면 질문은 준비 안내를 반환하고 버튼 흐름은 별도 동작한다.
+2. **앱 설정 > 저장공간 > 앱 데이터(`/app/data`)**를 추가/확인. 단순 Docker 디렉터리는 지속 저장이 아니며 마운트가 없으면 개인 데이터 API는 503으로 보호한다.
+3. 주입된 공유 JWT 쿠키/JWK/issuer/audience와 앱 원본 주소 확인. JWT의 역할 주장은 검토 권한으로 사용하지 않는다. 검토자는 운영자가 `MATEAT_REVIEWER_IDS`로 지정한다.
+4. 실제 학교 계정·Supabase·모델·재배포 보존·백업/복구를 확인한다. 로컬 합성 검사의 통과를 운영 확인으로 바꾸어 기록하지 않는다.
 
-1. **스키마와 데이터 만들기:** Supabase Dashboard → SQL Editor에서 `supabase/mateat_mock_db.sql`을 실행합니다. 이미 실행했다면 건너뜁니다. 다시 실행해도 기존 행은 유지됩니다.
-2. **읽기 권한 주기:** 같은 SQL Editor에서 `supabase/setup_read_access.sql`을 실행합니다.
-   - `anon`, `authenticated` 역할에 조회 권한과 RLS 조회 정책을 줍니다.
-   - 쓰기 권한은 주지 않습니다. 그래서 공개 키로는 데이터를 바꿀 수 없습니다.
-3. **스키마 노출:** Dashboard → Project Settings → Data API(API 설정)에서 **Exposed schemas**에 `mateat_mock`을 추가하고 저장합니다. 이 설정이 없으면 조회가 HTTP 406 등으로 실패합니다.
-4. **주소와 키 확인:** Project Settings → API Keys에서 두 값을 확인합니다.
-   - Project URL: `https://<프로젝트>.supabase.co`
-   - **publishable 키(`sb_publishable_...`)** 또는 예전 형식의 **anon 키(`eyJ...`)**
-   - `service_role`이나 secret 키는 쓰지 마세요.
+플랫폼 변수·기존 Supabase 원본·실제 사용자 데이터는 이 변경에서 수정하지 않았다. `GET /healthz`는 의존 서비스 상태와 관계없이 빠르게 200을 반환한다. 컨테이너는 일반 사용자로 서버를 실행한다.
 
-## 5. 환경 변수 설정
+## 검증
 
-서버나 CLI를 실행할 **같은 PowerShell 창**에서 다섯 개를 설정합니다. 창을 닫으면 사라지므로 새 창에서는 다시 설정합니다.
+`python -m pytest -q`, `node --check frontend/app.js`, `python -m compileall -q mateat integration_api.py integration_service.py integrated_server.py`.
+Windows 제한 환경에서 TestClient의 로컬 소켓이 차단되면 루프백 통신을 허용한 실행 환경이 필요하다. 제품 코드의 인증을 끄는 방식으로 우회하지 않는다.
 
-```powershell
-$env:SUPABASE_URL = "https://<프로젝트>.supabase.co"
-$env:SUPABASE_KEY = "<publishable 또는 anon 키>"
-$env:ANSWER_API_BASE_URL = "https://api.openai.com/v1"
-$env:ANSWER_API_KEY = "<API 키>"
-$env:ANSWER_API_MODEL = "<제공업체의 모델 ID>"
-```
+로컬 UI 검사 서버는 `tests/ui_server.py`이며 **외부 DB/실모델을 호출하지 않는 검사용 자료와 모델**을 사용한다. 이 서버는 학교 배포 진입점이 아니다. 현재 학교 배포와 통합 브랜치 검증의 적용 대상을 분리해 기록한다.
 
-| 변수 | 설명 |
-| --- | --- |
-| `SUPABASE_URL` | Supabase Project URL입니다. 끝의 `/rest/v1`은 코드가 붙입니다. |
-| `SUPABASE_KEY` | 읽기 전용 publishable 키 또는 anon 키입니다. `eyJ`로 시작하는 예전 키는 `Authorization` 헤더에도 함께 보냅니다. |
-| `ANSWER_API_BASE_URL` | `/chat/completions` 바로 앞까지의 주소입니다. 제공업체가 요구하면 `/v1` 같은 경로를 포함합니다. 예시는 OpenAI 주소이므로 다른 제공업체는 해당 문서의 OpenAI 호환 주소로 바꿉니다. |
-| `ANSWER_API_KEY` | 제공업체에서 발급한 API 키입니다. |
-| `ANSWER_API_MODEL` | 제공업체의 모델 ID입니다. 질문 분석, 답변 생성, 레시피 추출에 같은 모델을 씁니다. |
-
-- 키는 코드나 저장소 파일에 적지 마세요.
-- **외부 API로 전송되는 데이터:**
-  - 질문 분석: 질문, 최근 대화, 현재 조건, 선택한 레시피, 요리명·별칭 전체, 재료명 전체
-  - 답변 생성: 질문, 최근 대화, 검색된 v3 레코드(출처와 작성자 포함)
-
-## 6. 실행
-
-### 웹
-
-```powershell
-.\.venv\Scripts\python.exe server.py
-```
-
-브라우저에서 http://127.0.0.1:8000 을 엽니다. 8000 포트가 이미 쓰이고 있으면 `--port 8001`을 붙이고 http://127.0.0.1:8001 을 엽니다. 종료는 터미널에서 Ctrl+C입니다.
-
-- 상단에 "대화할 준비가 됐어요 · 레시피 N개"가 보이면 Supabase 조회까지 된 상태입니다. N은 Supabase의 레시피 수입니다.
-- 설정이 없거나 Supabase 조회가 실패하면 "서버 설정이 필요해요"가 표시됩니다. 원인은 터미널이나 `/api/status`의 `error`에서 확인합니다.
-- 답변 아래 "참고한 레시피 보기"를 펼치면 다음을 볼 수 있습니다: 시간·인분(없으면 "정보 없음"), 분량이 포함된 재료, 요약, 단계, 작성자와 **원문 보기** 링크.
-- 대화는 브라우저 쿠키별로 서버 메모리에 보관됩니다. 새 대화 버튼을 누르거나 서버를 재시작하면 초기화됩니다.
-
-### CLI
-
-```powershell
-.\.venv\Scripts\python.exe chatbot.py
-```
-
-`종료`, `exit`, `quit`으로 끝내고 `초기화`로 문맥을 지웁니다.
-
-### 동작 확인 예 (seed 11건 기준)
-
-| 질문 | 기대 동작 |
-| --- | --- |
-| 명란 비빔밥 만드는 법 알려줘 | R010의 저장 단계 5개를 분량이 포함된 재료와 함께 출력 |
-| (이어서) 오이 대신 뭐 넣어도 돼? | `substitutions`를 근거로 아보카도, 단무지 등을 답변 |
-| 김치찌개 몇 인분이야? | 이름에 "김치찌개"가 들어간 R002를 찾아 4인분이라고 답변 |
-| 돼지고기 없는 김치찌개 알려줘 | R002가 돼지고기 때문에 제외되어, 조건에 맞는 레시피가 없다고 안내 |
-| 간장 소불고기 조리 시간 알려줘 | R004의 20분을 답변 |
-| 저당 레시피 알려줘 | R003A, R003B 두 후보를 보여 주고 선택을 요청 |
-
-## 6-1. VibeHub 배포
-
-앱은 VibeHub(https://ai.hy.miwork.ai)의 웹 앱 `mateat-chatbot`으로 배포합니다. 접속 주소는 https://mateat-chatbot.ai.hy.miwork.ai 이고, 비공개 앱입니다. 같은 저장소를 원격 두 곳에 푸시합니다.
-
-| 원격 | 주소 | 용도 |
-| --- | --- | --- |
-| `origin` | GitHub `WIITYTILY0529/recipe-rag-chatbot` | 코드 보관 |
-| `vibehub` | `git.vh.miwork.ai/ai-hy/mateat-chatbot` | `main`에 푸시하면 GitLab CI가 이미지를 빌드하고 배포 |
-
-- **배포 설정 파일:** `Dockerfile`, `.gitlab-ci.yml`, `app-manifest.yaml`은 VibeHub Python 템플릿에서 가져왔습니다. 매니페스트 기준으로 진입점은 `app.py`, 포트는 3000, 상태 확인 주소는 `/healthz`입니다.
-- **`app.py`:** `server.py`를 `0.0.0.0:$PORT`로 실행합니다. 로컬 실행은 지금처럼 `server.py`(127.0.0.1:8000)를 씁니다.
-- **환경 변수:** 키는 저장소에 넣지 않습니다. VibeHub 앱 관리 → **환경변수**에서 다섯 개를 등록합니다: `SUPABASE_URL`, `SUPABASE_KEY`, `ANSWER_API_BASE_URL`, `ANSWER_API_KEY`, `ANSWER_API_MODEL`.
-- **배포 명령:** 아래 두 명령을 차례로 실행합니다. VibeHub 인증에는 개인 Git PAT를 씁니다.
-
-```powershell
-git push origin main
-```
-
-```powershell
-git push vibehub main
-```
-
-- **접근:** 앱 코드에는 로그인 검사가 없지만, 비공개 앱은 VibeHub 앞단에서 로그인하지 않은 요청을 401로 막습니다(2026-11-26 확인). 질문마다 팀 API 예산이 차감됩니다.
-
-## 7. 레시피 추가 (네이버 메이트 글 등)
-
-DB(Supabase)는 **관리자 두 명만** 직접 다룹니다. 팀원은 레시피를 추출해 **JSON 파일**로 관리자에게 보내고, 관리자가 모아서 SQL로 반영합니다. 챗봇 앱과 추출 도구는 DB에 쓰지 않습니다.
-
-```
-팀원: 블로그 글 txt → 공유 링크(레시피 제출 페이지)에서 Claude로 추출·검토 → JSON 저장 → 관리자에게 전달
-관리자: JSON 여러 개 → extract_recipe.py --sql (ID 자동 부여) → SQL Editor에서 실행 → 챗봇에 바로 반영
-```
-
-### 7-1. 팀원: 레시피 제출
-
-1. **원문 저장:** 블로그 본문 전체(재료, 조리 과정, 팁, 협찬 표기)를 복사해 메모장에 붙여 넣고 `.txt`로 저장합니다.
-2. **제출 페이지 열기:** 관리자가 공유한 "MATEat 레시피 제출" 링크(Claude Artifact, https://claude.ai/artifact/C1tXxtLAoGKVK6NJxhaA4k)를 claude.ai에 로그인한 상태로 엽니다. 챗봇 앱과는 별개 페이지라 VibeHub 권한이 필요 없습니다.
-3. **붙여넣기:** 네이버 블로그 글 화면에서 Ctrl+A → Ctrl+C 한 뒤 페이지의 입력칸에 붙여 넣으면 바로 자동 추출이 시작됩니다(30초~2분). txt 파일로 올려도 됩니다.
-   - 붙여 넣은 내용에서 원문 URL, 작성일, 공감·댓글 수, 네이버 메이트 표시, 본문 이미지 주소를 브라우저 안에서 먼저 찾고, Claude가 작성자 닉네임과 빠진 값을 채웁니다. 값은 "글 정보"에서 고칠 수 있고 JSON에 바로 반영됩니다. 이미지 주소는 `source.images`에 들어갑니다.
-   - URL이 붙여 넣은 내용에 없으면 주소창의 글 주소를 URL 칸에 넣어 주세요.
-   - 처음 한 번은 이 페이지가 Claude를 쓰도록 허용하는 창이 뜹니다. 추출에는 **페이지를 연 사람의 Claude 사용량**이 쓰입니다.
-   - 페이지가 네이버에 직접 접속하지는 않습니다. 네이버 블로그 robots.txt가 AI·RAG 목적의 자동 수집을 금지하므로, 사람이 글을 보고 복사하는 방식만 씁니다.
-   - 페이지에 들어 있는 기준 목록으로 이미 DB에 있는 글인지 바로 알려 줍니다. 목록은 페이지를 게시한 날짜 기준이라, 최종 중복 검사는 관리자 단계에서 다시 합니다.
-   - 한 글에 요리가 여러 개면 레시피가 나눠져 나옵니다.
-4. **검토:** 요약 카드와 원문을 비교합니다. 고칠 내용은 **레시피 JSON** 칸에서 직접 수정하고 **다시 검사**를 누릅니다.
-   - 요리명과 짧은 별칭(`aliases`, 예: "김치찌개")
-   - 재료와 분량(`amount_raw`), 표준 재료명(`normalized_name`, "DB에 없는 재료명" 안내 참고)
-   - 단계 순서와 내용, 원문에 없는 시간·인분은 `null`
-   - 대체 재료(`substitutions`), 협찬 여부(`commercial_context`)
-5. **전달:** 형식 검사를 통과하면 **JSON 파일 저장**이 켜집니다. 파일(`recipe_아이디_글번호.json`)을 관리자에게 보냅니다. 저장이 안 되면 **JSON 복사**로 내용을 보냅니다.
-
-ID(`P###`/`R###`)는 비어 있는 것이 정상입니다. 관리자가 반영할 때 붙입니다.
-
-**SQL로 바로 내보내기:** 검사를 통과하면 **SQL 파일 저장**과 **SQL 복사**도 켜집니다.
-- 내보낸 SQL에는 `mateat_mock` 스키마와 7개 테이블 정의(`IF NOT EXISTS`), INSERT 문이 들어 있습니다. Supabase SQL Editor에서 그대로 실행하면 됩니다.
-- `post_id`/`recipe_id`는 **실행하는 순간** DB의 다음 번호로 붙습니다. 그래서 여러 사람이 따로 내보내도 번호가 겹치지 않습니다.
-- 같은 URL의 글이 이미 있으면 "이미 등록된 글입니다" 오류를 내고 아무것도 넣지 않습니다. 전체가 트랜잭션 하나로 묶여 있습니다.
-- Claude 페이지는 `.sql` 확장자로 저장할 수 없어서 파일은 `.sql.txt`로 저장됩니다. 내용은 SQL이니, 끝의 `.txt`를 지우거나 내용을 SQL Editor에 붙여 넣으세요.
-- 읽기 권한(GRANT·RLS 정책)은 들어 있지 않습니다. 새 프로젝트라면 `supabase/setup_read_access.sql`도 한 번 실행하세요.
-
-**제출 페이지 관리(관리자):** 페이지 원본은 `share/recipe_submit.template.html`입니다. DB에 레시피를 반영한 뒤 `share/build_submit_page.py`를 실행하면 최신 재료명·등록된 글 목록이 들어간 `share/recipe_submit.html`이 만들어집니다. 이 파일을 같은 Artifact 주소로 다시 게시합니다. 팀원이 페이지를 열려면 Artifact의 Share 메뉴에서 공유해야 합니다.
-
-### 7-2. 관리자: DB 반영
-
-1. 받은 JSON 파일을 `raw/` 폴더에 모읍니다(`raw/`는 GitHub에 올라가지 않습니다).
-2. 5절의 Supabase 환경 변수를 설정한 창에서 한 번에 SQL을 만듭니다.
-
-   ```powershell
-   .\.venv\Scripts\python.exe extract_recipe.py --sql raw\recipe_a_111.json raw\recipe_b_222.json --out raw\batch_1126.sql
-   ```
-
-   - 모든 파일의 v3 형식을 다시 검사합니다.
-   - 이미 DB에 있는 글, 같은 글을 두 사람이 보낸 경우를 거부합니다.
-   - Supabase의 마지막 게시글 번호 다음부터 파일 순서대로 ID를 붙입니다(예: `P011`→`R011`, 한 글에 여러 개면 `R011A`, `R011B`).
-3. Supabase Dashboard → SQL Editor에 SQL 파일 내용을 붙여 넣고 실행합니다. 마지막에 추가된 `recipe_id` 목록이 나오면 성공입니다. 챗봇에는 바로 반영됩니다.
-
-SQL을 만든 뒤 실행하기 전에 다른 SQL을 먼저 실행하면 번호가 겹칠 수 있습니다. 관리자 두 명이 동시에 반영하지 않도록 순서를 정하세요. 겹친 SQL은 `ON CONFLICT DO NOTHING` 때문에 오류 없이 일부가 무시되므로, 실행 결과의 `recipe_id` 목록을 꼭 확인하세요.
-
-### 7-3. 관리자가 직접 추출할 때 (CLI)
-
-```powershell
-.\.venv\Scripts\python.exe extract_recipe.py raw\글.txt --url "https://blog.naver.com/아이디/글번호" --author "작성자" --mate
-```
-
-웹 화면과 같은 초안을 `raw\글.json`으로 만듭니다. 선택 옵션은 `--likes N`, `--comments N`, `--published-date YYYY-MM-DD`, `--published-raw "원문 표시 시각"`, `--handle`입니다. 이후 7-2와 같이 `--sql`로 반영합니다.
-
-## 8. 오류와 대처
-
-| 증상 | 원인과 대처 |
-| --- | --- |
-| "SUPABASE_URL, SUPABASE_KEY를 설정해 주세요" | 같은 창에서 환경 변수를 설정하고 다시 실행하세요. |
-| "Supabase 조회가 실패했습니다 (HTTP 401)" + API key 관련 메시지 | 키가 틀렸습니다. publishable 키나 anon 키인지 확인하세요. |
-| "… (HTTP 406)" 또는 schema 관련 메시지 | Exposed schemas에 `mateat_mock`이 없습니다(4절 3단계). |
-| "… (HTTP 401/403)" + permission denied, 또는 HTTP 404 | `setup_read_access.sql`을 실행하지 않았거나 테이블이 없습니다(4절 1~2단계). |
-| 레시피 수가 0 | RLS 조회 정책이 없으면 오류 없이 빈 결과가 나옵니다. `setup_read_access.sql`을 실행하세요. |
-| "외부 API 요청이 실패했습니다 (HTTP 401/404/429)" | API 키, 주소의 `/v1`·모델 ID, 요청 한도를 확인하세요. |
-| "검색 조건의 변경 방식을 파악하지 못했습니다" 등 | 분석 JSON이 형식에 맞지 않습니다. 다시 질문하거나 다른 모델을 쓰세요. |
-
-웹에서는 API·Supabase 오류가 HTTP 502로, 분석 형식 오류가 422로 반환됩니다.
-
-## 9. DB 구조 (`mateat_mock`)
-
-| 테이블 | 내용 |
-| --- | --- |
-| `source_posts` | 게시글: `post_id`, 원문 URL, 작성자, 작성 시각, `is_naver_mate`, 공감·댓글 수 |
-| `recipes` | 레시피: `recipe_id`, `post_id`, 요리명, 요약, 시간, 난이도, 인분 범위, v3 원본 전체(`original_record` jsonb) |
-| `ingredients` | 표준 재료명(`canonical_name`) |
-| `recipe_ingredients` | 레시피별 재료: 원문명, 표준명, 분량, 단위, 역할, 소속 묶음, 선택 여부 |
-| `recipe_tools` | 조리 도구 |
-| `recipe_steps` | 조리 단계: 순서, 단계명, 설명, 시간, 온도, 불 세기 |
-| `substitutions` | 대체 재료와 근거 |
-
-챗봇은 검색에 `recipes`(요리명과 `original_record->aliases`)와 `ingredients`를 쓰고, 답변 근거로는 `original_record`를 씁니다. 정규화된 하위 테이블은 냉장고 추천 등 팀의 다른 기능과 SQL 분석용입니다.
+상세 변경/검증 기록은 `docs/INTEGRATION_STATUS.md`, 재사용 원본 지문은 `docs/REUSE_MANIFEST.json`을 따른다. 원래 앱의 자료 제출 페이지와 Supabase SQL 파일은 유지했다.

@@ -1,17 +1,58 @@
 stages:
+  - verify
   - build
   - deploy
 
 workflow:
   rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
     - when: never
 
 variables:
   IMAGE_TAG: "$CI_COMMIT_SHORT_SHA-$CI_PIPELINE_IID"
 
+verify-agent:
+  stage: verify
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  image: python:3.12-slim
+  tags:
+    - vibehub
+  script:
+    - pip install --disable-pip-version-check -r requirements-dev.txt
+    - python -m compileall -q mateat integration_api.py integration_service.py integrated_server.py
+    - python -m pytest -q
+
+verify-ui-syntax:
+  stage: verify
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  image: node:22-alpine
+  tags:
+    - vibehub
+  script:
+    - node --check frontend/app.js
+
+verify-container:
+  stage: verify
+  image:
+    name: quay.io/podman/stable:v5.8.4
+    entrypoint: [""]
+  tags:
+    - vibehub
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  script:
+    - podman build --platform linux/amd64 --tag "mateat-check:$CI_COMMIT_SHORT_SHA" "$CI_PROJECT_DIR"
+    - podman run --rm --entrypoint python "mateat-check:$CI_COMMIT_SHORT_SHA" tests/container_smoke.py
+
 build-miniapp:
   stage: build
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   image:
     name: quay.io/podman/stable:v5.8.4
     entrypoint: [""]
@@ -44,6 +85,8 @@ build-miniapp:
 
 deploy-miniapp:
   stage: deploy
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   image:
     name: curlimages/curl:8.10.1
     entrypoint: [""]

@@ -549,3 +549,6 @@ a.btn{text-decoration:none}
 .post .stars-s{color:var(--red);font-size:13px;letter-spacing:1px}
 
 @media (prefers-reduced-motion:reduce){.dots i,.orb b,.splash img{animation:none}.toast{transition:none}}
+
+.history-dialog { max-width: min(92vw, 36rem); max-height: 80vh; overflow: auto; border: 2px solid #30271f; border-radius: 18px; background: #fbf7ef; padding: 24px; color: #30271f; }
+.history-dialog::backdrop { background: rgba(30, 25, 20, .35); }

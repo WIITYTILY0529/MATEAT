@@ -1,6 +1,6 @@
 schemaVersion: 1
 id: python-fastapi-miniapp
-name: Python FastAPI 미니앱
+name: MATEat 요리 에이전트
 runtime: python-fastapi
 entrypoint: app.py
 port: 3000
@@ -16,6 +16,11 @@ env:
     - ANSWER_API_BASE_URL
     - ANSWER_API_KEY
     - ANSWER_API_MODEL
+    - MINIAPP_LLM_BASE_URL
+    - MINIAPP_LLM_API_KEY
+    - MATEAT_MIWORK_MODEL
+    - MATEAT_PUBLIC_ORIGIN
+    - MATEAT_REVIEWER_IDS
     - MINIAPP_SESSION_SECRET
     - MINIAPP_APP_ID
     - MINIAPP_HUB_URL
