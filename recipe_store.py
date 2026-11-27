@@ -1,116 +1,19 @@
-"""Supabase(mateat_mock 스키마)의 v3 레시피를 REST API로 읽습니다."""
-import json
-import os
-from urllib.error import HTTPError, URLError
-from urllib.parse import quote
-from urllib.request import Request, urlopen
+"""이전 챗봇과 기존 CLI의 레시피 조회 경로를 연결합니다."""
+from mateat.recipe_store import (
+    RecipeStoreError,
+    excluded_ingredients,
+    find_recipes,
+    list_recipes,
+    main,
+    recipe_count,
+    recipe_vocabulary,
+    store_config,
+)
 
-
-SCHEMA = "mateat_mock"
-
-
-class RecipeStoreError(Exception):
-    """Supabase에서 레시피를 읽을 수 없는 경우."""
-
-
-def store_config() -> tuple[str, str]:
-    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/").removesuffix("/rest/v1")
-    key = os.environ.get("SUPABASE_KEY", "").strip()
-    if not url or not key:
-        raise RecipeStoreError("SUPABASE_URL, SUPABASE_KEY를 설정해 주세요.")
-    return url, key
-
-
-def query(table: str, params: str) -> list[dict]:
-    """GET /rest/v1/{table}?{params} 결과 행 목록을 반환합니다."""
-    url, key = store_config()
-    headers = {"apikey": key, "Accept": "application/json", "Accept-Profile": SCHEMA}
-    if key.startswith("eyJ"):
-        # 예전 형식(JWT)의 anon 키는 Authorization 헤더도 요구합니다.
-        headers["Authorization"] = f"Bearer {key}"
-    try:
-        with urlopen(Request(f"{url}/rest/v1/{table}?{params}", headers=headers), timeout=15) as response:
-            rows = json.load(response)
-    except HTTPError as error:
-        try:
-            detail = json.load(error).get("message", "")
-        except (ValueError, AttributeError):
-            detail = ""
-        raise RecipeStoreError(f"Supabase 조회가 실패했습니다 (HTTP {error.code}) {detail}".strip()) from None
-    except (URLError, OSError):
-        raise RecipeStoreError("Supabase에 연결하지 못했습니다.") from None
-    except ValueError:
-        raise RecipeStoreError("Supabase 응답 형식을 확인해 주세요.") from None
-    if not isinstance(rows, list):
-        raise RecipeStoreError("Supabase 응답 형식을 확인해 주세요.")
-    return rows
-
-
-def in_filter(values: list[str]) -> str:
-    return quote("in.(" + ",".join(f'"{value}"' for value in values) + ")")
-
-
-def normalize(value: str) -> str:
-    return "".join(value.split()).casefold()
-
-
-def recipe_index() -> list[dict]:
-    """모든 레시피의 ID, 요리명, 별칭."""
-    return query("recipes", "select=recipe_id,recipe_name,aliases:original_record->aliases&order=recipe_id")
-
-
-def recipe_names(row: dict) -> list[str]:
-    return [name for name in [row["recipe_name"], *(row.get("aliases") or [])] if isinstance(name, str)]
-
-
-def find_recipes(recipe_name: str) -> list[dict]:
-    """요리명이나 별칭이 같은 레시피를 반환합니다. 없으면 이름에 검색어가 들어간 레시피를 반환합니다."""
-    key = normalize(recipe_name)
-    if not key:
-        return []
-    index = recipe_index()
-    ids = [row["recipe_id"] for row in index if key in map(normalize, recipe_names(row))]
-    if not ids:
-        ids = [row["recipe_id"] for row in index
-               if any(key in normalize(name) for name in recipe_names(row))]
-    if not ids:
-        return []
-    rows = query("recipes", f"select=original_record&order=recipe_id&recipe_id={in_filter(ids)}")
-    return [row["original_record"] for row in rows]
-
-
-def list_recipes() -> list[dict]:
-    """모든 레시피의 v3 원본(추천 목록 화면용)."""
-    recipes = []
-    while True:
-        rows = query("recipes", f"select=original_record&order=recipe_id&limit=200&offset={len(recipes)}")
-        if not rows:
-            return recipes
-        recipes.extend(row.get("original_record") for row in rows)
-
-
-def recipe_vocabulary() -> tuple[list[str], list[str]]:
-    names = list(dict.fromkeys(name for row in recipe_index() for name in recipe_names(row)))
-    ingredients = [row["canonical_name"] for row in query("ingredients", "select=canonical_name&order=canonical_name")]
-    return names, ingredients
-
-
-def recipe_count() -> int:
-    return len(recipe_index())
-
-
-def excluded_ingredients(recipe: dict, exclusions: list[str]) -> list[str]:
-    """재료의 원문명 또는 표준명이 제외 조건과 일치하는 항목을 찾습니다."""
-    names = {normalize(name) for item in recipe["ingredients"]
-             for name in (item.get("name"), item.get("normalized_name")) if name}
-    return [item for item in exclusions if normalize(item) in names]
-
+__all__ = [
+    "RecipeStoreError", "excluded_ingredients", "find_recipes", "list_recipes",
+    "recipe_count", "recipe_vocabulary", "store_config",
+]
 
 if __name__ == "__main__":
-    name = input("찾을 요리 이름: ").strip()
-    try:
-        results = find_recipes(name)
-    except RecipeStoreError as error:
-        print(error)
-    else:
-        print(json.dumps(results, ensure_ascii=False, indent=2) if results else "저장된 레시피를 찾지 못했습니다.")
+    main()

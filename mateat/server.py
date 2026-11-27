@@ -5,18 +5,18 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from answer_api import AnswerAPIError
-from recipe_store import RecipeStoreError
+from .answer_api import AnswerAPIError
+from .recipe_store import RecipeStoreError
 
 from .agent import chat_result
-from .catalog import DATA_DIR, get_recipe, has_recipe, recipe_catalog
+from .catalog import ASSETS_DIR, get_recipe, has_recipe, recipe_catalog
 from .errors import AgentError, ConfigError, InputError
 from .fridge import compare_recipe_to_fridge, completion_ingredients, edit_stock, list_fridge_items
 from .session import sessions
 
 log = logging.getLogger("mateat")
 
-HTML_PATH = DATA_DIR / "mateat_demo.html"
+HTML_PATH = ASSETS_DIR / "mateat_demo.html"
 
 
 

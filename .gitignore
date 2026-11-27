@@ -26,12 +26,14 @@
 !/supabase/setup_read_access.sql
 
 # MATEat 에이전트 화면과 모듈
-!/mateat_demo.html
 !/start_mateat.command
-!/catalog_rules.json
 !/mateat/
 /mateat/*
 !/mateat/*.py
+!/mateat/assets/
+/mateat/assets/*
+!/mateat/assets/catalog_rules.json
+!/mateat/assets/mateat_demo.html
 
 # 이전 챗봇 소스와 화면
 !/others/

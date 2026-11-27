@@ -4,7 +4,7 @@ from pathlib import Path
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-from recipe_store import RecipeStoreError, list_recipes
+from .recipe_store import RecipeStoreError, list_recipes
 
 from .tools import SEARCH_FIELDS, validate_tool_args
 
@@ -12,7 +12,7 @@ import logging
 
 log = logging.getLogger("mateat")
 
-DATA_DIR = Path(__file__).resolve().parent.parent
+ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 _catalog = ContextVar("recipe_catalog")
 
 
@@ -36,7 +36,7 @@ def has_recipe(recipe_id):
     return isinstance(recipe_id, str) and recipe_id in _catalog.get()
 
 
-rules = json.loads((DATA_DIR / "catalog_rules.json").read_text(encoding="utf-8"))
+rules = json.loads((ASSETS_DIR / "catalog_rules.json").read_text(encoding="utf-8"))
 SYNONYMS = rules.get("synonyms", {})
 FAMILIES = rules.get("ingredient_families", {})
 MENU_GROUPS = tuple(rules.get("menu_groups", ()))

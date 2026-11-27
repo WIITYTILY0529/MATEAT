@@ -15,8 +15,8 @@ import re
 import sys
 from pathlib import Path
 
-from answer_api import AnswerAPIError, chat_completion
-from recipe_store import RecipeStoreError, in_filter, query
+from mateat.answer_api import AnswerAPIError, chat_completion
+from mateat.recipe_store import RecipeStoreError, in_filter, query
 
 EXAMPLE_PATH = Path(__file__).resolve().parent / "supabase" / "recipe_v3_example.json"
 EXAMPLE = json.loads(EXAMPLE_PATH.read_text(encoding="utf-8"))

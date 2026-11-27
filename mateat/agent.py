@@ -4,7 +4,7 @@ import re
 import time
 from functools import partial
 
-from answer_api import api_config, completion_message
+from .answer_api import api_config, completion_message
 
 from .catalog import (exclusion_key, exclusion_names, get_recipe, has_recipe,
                       recipe_details, split_dish_name, menu_names, normalize, resolve_substitution, search_recipes,

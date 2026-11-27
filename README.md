@@ -15,7 +15,13 @@
 
 웹 화면은 Supabase의 `mateat_mock.recipes.original_record`에서 레시피를 읽고,
 선택한 레시피와 냉장고 재고를 에이전트 도구에 전달합니다. 재고는 브라우저 세션별
-서버 메모리에 저장됩니다. 아래 설명은 기존 `others/server.py`와 CLI 경로에 해당합니다.
+서버 메모리에 저장됩니다.
+
+`mateat/`에는 에이전트와 도구, 냉장고·세션, HTTP 서버, 모델 API와 Supabase 연동 코드가 있습니다.
+대화 화면과 카탈로그 규칙은 `mateat/assets/`에 있습니다. 로컬에서는
+`start_mateat.command`로 시작할 수 있습니다.
+
+아래 설명은 기존 `others/server.py`와 CLI 경로에 해당합니다.
 
 ## 1. 처리 흐름
 
@@ -40,8 +46,8 @@
 | `others/server.py` | 웹 화면과 HTTP API(`/api/status`, `/api/chat`, `/api/select`, `/api/reset`)를 제공합니다. 127.0.0.1에서만 열립니다. |
 | `others/chat_service.py` | 웹 세션별 대화 상태, 후보 선택, 분석 → 검색 → 답변 순서를 관리합니다. 시작할 때 환경 변수 설정 여부를 확인합니다. |
 | `others/chatbot.py` | 같은 흐름을 터미널에서 단계별로 출력하며 실행합니다. |
-| `recipe_store.py` | Supabase REST API(`/rest/v1`, `Accept-Profile: mateat_mock`)로 레시피를 읽습니다. 요리명·별칭 검색과 제외 재료 검사를 담당합니다. |
-| `answer_api.py` | OpenAI 호환 `POST {BASE_URL}/chat/completions`를 호출합니다(`chat_completion`). |
+| `mateat/recipe_store.py` | Supabase REST API(`/rest/v1`, `Accept-Profile: mateat_mock`)로 레시피를 읽습니다. 요리명·별칭 검색과 제외 재료 검사를 담당합니다. |
+| `mateat/answer_api.py` | OpenAI 호환 `POST {BASE_URL}/chat/completions`를 호출합니다(`chat_completion`). |
 | `others/rag_flow.py` | 질문 분석 프롬프트와 JSON 검증, 제외 조건 계산, 답변 프롬프트, 조리 단계 출력을 담당합니다. |
 | `extract_recipe.py` | 복사한 블로그 글에서 v3 레시피 초안을 추출하고, 확인한 초안으로 Supabase seed SQL을 만듭니다(7절). |
 | `supabase/mateat_mock_db.sql` | 팀원이 만든 스키마(7개 테이블)와 실제 네이버 블로그 레시피 11건의 seed입니다. |
