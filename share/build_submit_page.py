@@ -2,7 +2,10 @@
 
     python share/build_submit_page.py
 
-SUPABASE_URL, SUPABASE_KEY가 필요합니다. 만든 파일은 Claude Artifact로 다시 게시합니다.
+    python share/build_submit_page.py --site https://<worker 주소>
+
+SUPABASE_URL, SUPABASE_KEY가 필요합니다. 기본은 Claude Artifact용 share/recipe_submit.html이고,
+--site를 주면 GitHub Pages용 recipe-submit-site/index.html(Worker로 링크 가져오기·추출)을 만듭니다.
 """
 import datetime
 import json
@@ -24,9 +27,16 @@ data = {
     "ingredients": known_ingredients(),
     "posts": registered_posts(),
     "snapshot_date": datetime.date.today().isoformat(),
+    "worker": sys.argv[2].rstrip("/") if sys.argv[1:2] == ["--site"] and len(sys.argv) > 2 else "",
 }
 embed = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
 template = (ROOT / "share" / "recipe_submit.template.html").read_text(encoding="utf-8")
-out = ROOT / "share" / "recipe_submit.html"
-out.write_text(template.replace("__EMBED__", embed), encoding="utf-8")
+page = template.replace("__EMBED__", embed)
+if data["worker"]:  # Pages는 문서 골격을 직접 씁니다.
+    out = ROOT / "recipe-submit-site" / "index.html"
+    page = ('<!doctype html><html lang="ko"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1"></head><body>' + page + "</body></html>")
+else:
+    out = ROOT / "share" / "recipe_submit.html"
+out.write_text(page, encoding="utf-8")
 print(f"{out} (재료 {len(data['ingredients'])}개, 등록된 글 {len(data['posts'])}개)")
