@@ -61,7 +61,7 @@ aside li{padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
 #fridgeForm{display:grid;grid-template-columns:1fr 1fr;padding:0;margin:10px 0;border:0}
 #fridgeForm label{display:grid;gap:3px;font-size:14px;min-width:0}
 #fridgeForm label:first-child,#fridgeForm button{grid-column:1/-1}
-#fridgeForm input{width:100%;min-width:0;padding:7px 9px;border:1px solid var(--line);border-radius:8px;font:inherit}
+#fridgeForm input,#fridgeForm select{width:100%;min-width:0;padding:7px 9px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
 #fridgeForm button{padding:6px 12px}
 #fridgeStatus{color:var(--muted);font-size:14px;margin:6px 0}
 .backdrop{display:none}
@@ -142,7 +142,10 @@ aside li{padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
     <form id="fridgeForm" hidden>
       <label>재료명<input id="stockName" required maxlength="100" placeholder="예: 달걀"></label>
       <label>수량<input id="stockAmount" type="number" step="any" required placeholder="3"></label>
-      <label>단위<input id="stockUnit" required maxlength="20" placeholder="개"></label>
+      <label>단위<select id="stockUnit" required>
+        <option value="" disabled selected>선택</option>
+        <option>kg</option><option>g</option><option>ml</option><option>L</option><option>개</option>
+      </select></label>
       <button type="submit" class="primary">저장</button>
     </form>
     <p id="fridgeStatus" role="status"></p>

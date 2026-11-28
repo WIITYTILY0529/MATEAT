@@ -9,8 +9,17 @@ DEFAULT_FRIDGE = {
     "돼지고기": (200, "g"),
     "김치": (600, "g"),
     "양파": (1, "개"),
-    "대파": (1, "대"),
+    "대파": (1, "개"),
 }
+
+# 냉장고 재고에 쓸 수 있는 단위. 레시피와 비교할 때는 kg→g, L→ml로 바꿔 같은 단위끼리 비교합니다.
+UNITS = ("kg", "g", "ml", "L", "개")
+BASE_UNITS = {"kg": ("g", 1000), "L": ("ml", 1000), "l": ("ml", 1000)}
+
+
+def base_amount(amount, unit):
+    to, factor = BASE_UNITS.get(unit, (unit, 1))
+    return amount * factor, to
 
 
 def compare_fridge(recipe, fridge):
@@ -29,11 +38,11 @@ def compare_fridge(recipe, fridge):
             details.append(f"{name} 없음")
             continue
         present += 1
-        stock, unit = fridge[key]
-        if any(item.get("amount_value") is None or item.get("unit") != unit for item in items):
+        stock, unit = base_amount(*fridge[key])
+        if any(item.get("amount_value") is None or base_amount(1, item.get("unit"))[1] != unit for item in items):
             details.append(f"{name} 보유 · 필요량 확인")
             continue
-        needed = sum(item["amount_value"] for item in items)
+        needed = sum(base_amount(item["amount_value"], item["unit"])[0] for item in items)
         if stock >= needed:
             covered += 1
         else:
@@ -118,10 +127,10 @@ def edit_stock(fridge, data):
         valid_amount = False
     if not valid_amount:
         raise InputError("수량은 0보다 큰 숫자로 입력해 주세요.")
-    if not isinstance(unit, str) or not unit.strip() or len(unit.strip()) > 20:
-        raise InputError("단위를 입력해 주세요. 최대 20자입니다.")
+    if unit not in UNITS:
+        raise InputError("단위는 kg, g, ml, L, 개 중에서 골라 주세요.")
     key = exclusion_key(name)
     matching_name = next((item for item in fridge if exclusion_key(item) == key), name)
     updated = fridge.copy()
-    updated[matching_name] = (amount, unit.strip())
+    updated[matching_name] = (amount, unit)
     return updated
