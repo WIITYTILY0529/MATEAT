@@ -17,13 +17,15 @@ from .fridge import (compare_recipe_to_fridge, completion_ingredients, edit_stoc
                      use_stock)
 from .preferences import CUISINES, validate_preferences
 from .session import sessions
+from .translate import answer_to_english, to_korean, translate_texts
 from . import user_store
 from .user_store import UserStoreError
 
 log = logging.getLogger("mateat")
 
 ASSETS = {"/": ("index.html", "text/html; charset=utf-8"), "/app.css": ("app.css", "text/css; charset=utf-8"),
-          "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/logo.png": ("logo.png", "image/png"),
+          "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+          "/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"), "/logo.png": ("logo.png", "image/png"),
           "/logo_ivory.png": ("logo_ivory.png", "image/png")}
 SWATCHES, PATTERNS = 8, ("solid", "stripes", "dots", "stars")
 
@@ -89,7 +91,8 @@ class DemoHandler(BaseHTTPRequestHandler):
     def account(self, session):
         user = {**session.profile, "profile": session.user_profile, "cuisines": session.preferences} if session.profile else None
         return {"user": user, "items": list_fridge_items(fridge=session.fridge),
-                "design": session.design, "layout": session.layout, "cuisines": CUISINES}
+                "design": session.design, "layout": session.layout, "cuisines": CUISINES,
+                "language": session.language}
 
     def do_GET(self):
         self._session = None
@@ -154,7 +157,8 @@ class DemoHandler(BaseHTTPRequestHandler):
         self._session = None
         if self.path not in ("/api/chat", "/api/chat/search-more", "/api/fridge/complete", "/api/fridge", "/api/fridge/confirm",
                              "/api/login", "/api/signup", "/api/logout", "/api/preferences", "/api/cuisines", "/api/book",
-                             "/api/profile", "/api/fridge/design", "/api/fridge/layout"):
+                             "/api/profile", "/api/fridge/design", "/api/fridge/layout", "/api/translate",
+                             "/api/language"):
             return self.respond(404, {"error": "없는 경로입니다."})
         origin = self.headers.get("Origin")
         hosts = {self.headers.get("Host", ""), self.headers.get("X-Forwarded-Host", "")} - {""}
@@ -169,7 +173,20 @@ class DemoHandler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size))
         except (ValueError, UnicodeDecodeError):
             return self.respond(400, {"error": "요청 JSON을 읽을 수 없습니다."})
+        english = self.headers.get("X-Lang") == "en"
         try:
+            if self.path == "/api/translate":
+                session = self.session()
+                with recipe_catalog():
+                    return self.respond(200, translate_texts(data.get("texts") if isinstance(data, dict) else None, session))
+            if self.path == "/api/language":
+                language = data.get("language") if isinstance(data, dict) else None
+                if language not in ("ko", "en"):
+                    raise InputError("언어를 확인해 주세요.")
+                self.session().save_language(language)
+                return self.respond(200, {"language": language})
+            if english and isinstance(data, dict):
+                self.read_english(data)
             if self.path in ("/api/login", "/api/signup", "/api/logout", "/api/preferences"):
                 return self.respond(200, self.account_change(data))
             if self.path == "/api/profile":
@@ -204,7 +221,10 @@ class DemoHandler(BaseHTTPRequestHandler):
             with recipe_catalog():
                 if self.path == "/api/chat/search-more":
                     return self.respond(200, more_search_results(data, self.session()))
-                self.respond(200, chat_result(data, self.session()))
+                result = chat_result(data, self.session())
+                if english:
+                    result["answer"] = answer_to_english(result["answer"])
+                self.respond(200, result)
         except UserStoreError as error:
             self.respond(error.status, {"error": str(error)})
         except InputError as error:
@@ -219,6 +239,20 @@ class DemoHandler(BaseHTTPRequestHandler):
             log.exception("요청 처리 중 예기치 않은 오류")
             self.respond(500, {"error": "서버 내부 오류가 발생했습니다."})
 
+
+    def read_english(self, data):
+        """영어로 적은 질문과 재료 이름을 한국어로 바꿔, 검색과 알레르기 판단이 한국어 입력과 똑같이 동작하게 합니다."""
+        if self.path == "/api/chat" and isinstance(data.get("request"), str):
+            data["request"] = to_korean(data["request"])
+        if self.path == "/api/fridge" and data.get("action") == "save" and isinstance(data.get("name"), str) \
+                and len(data["name"]) <= 100 and data["name"].strip() not in self.session().fridge:
+            data["name"] = to_korean(data["name"].strip(), "food")
+        if self.path == "/api/profile":
+            for owner, key in ((data.get("profile"), "allergy"), (data, "preferred_foods"), (data, "disliked_ingredients")):
+                items = owner.get(key) if isinstance(owner, dict) else None
+                if isinstance(items, list) and len(items) <= 20:
+                    owner[key] = [to_korean(item.strip(), "allergy" if key == "allergy" else "food") if isinstance(item, str) and len(item) <= 30 else item
+                                  for item in items]
 
     def book_session(self):
         session = self.session()

@@ -41,6 +41,11 @@
 :where(.phone) button:focus-visible,:where(.phone) input:focus-visible,:where(.phone) textarea:focus-visible{outline:3px solid var(--f-ink);outline-offset:2px}
 .topbar{position:relative;display:flex;align-items:center;height:58px;padding:4px 16px 0}
 .topbar .sp{flex:0 0 42px;width:42px}
+.langb{height:34px;border:1px solid var(--f-line);border-radius:999px;background:var(--f-surface);color:var(--f-ink);font-size:13px;font-weight:700}
+html[lang=ko] .langb .en,html[lang=en] .langb .ko,html[lang=ko] .mtn{display:none}
+.langs{margin:0 20px 14px}
+@media (max-width:359px){html[lang=en] .bar .btn{padding-left:8px;padding-right:8px;font-size:13px}}
+html[lang=ko] .langs [lang=ko],html[lang=en] .langs [lang=en]{background:var(--red-soft);color:var(--red-deep)}
 .tabs{flex:1;display:flex;justify-content:center;align-items:center;gap:30px;height:100%}
 .tab{position:relative;border:0;background:transparent;color:var(--f-sub);font-weight:600;font-size:16px;padding:10px 2px 12px;border-radius:0}
 .tab.on{color:var(--f-ink);font-weight:700}

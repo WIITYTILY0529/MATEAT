@@ -33,6 +33,7 @@ class Session:
         self.user_profile = dict(DEFAULT)  # 프로필 화면의 값(이름, 경험, 식단, 알레르기 등)
         self._diet = None
         self.design = {}         # 냉장고 꾸미기
+        self.language = None     # 계정에 저장한 화면 언어('ko', 'en'). 고른 적이 없으면 None
         self.layout = {}         # 재료 → (선반, 순서)
         self.recipes = {}        # recipe_id → 레시피북 항목(요리 횟수, 저장, 별점, 메모, 즐겨찾기)
 
@@ -45,7 +46,7 @@ class Session:
             self.recipe_search = None
             self.turns, self.exclusions, self.candidates, self.profile = {}, {}, {}, {}
             self.preferences, self.recipes, self.design, self.layout = {}, {}, {}, {}
-            self.user_profile, self._diet = dict(DEFAULT), None
+            self.user_profile, self._diet, self.language = dict(DEFAULT), None, None
             self.auth = auth
             self.auth_changed = True
             if auth:
@@ -79,6 +80,7 @@ class Session:
         self.user_profile = {**DEFAULT, **(state.get("profile") or {})}
         self._diet = None
         self.design = state.get("fridge_design") or {}
+        self.language = state.get("language")  # SQL을 다시 실행하기 전에는 없습니다.
         self.layout = {item["name"]: (item["shelf"], item["position"]) for item in state["fridge"]
                        if item.get("shelf") is not None}
 
@@ -100,6 +102,12 @@ class Session:
         if self.auth:
             user_store.rpc(self.token(), "set_fridge_design", {"p_design": design})
         self.design = design
+
+    def save_language(self, language):
+        """화면 언어. 게스트는 브라우저에만 저장하므로 여기서는 하는 일이 없습니다."""
+        if self.auth:
+            user_store.rpc(self.token(), "set_language", {"p_language": language})
+            self.language = language
 
     def save_layout(self, layout):
         if self.auth:

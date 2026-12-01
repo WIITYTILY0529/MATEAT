@@ -48,6 +48,8 @@ ALTER TABLE mateat_mock.user_profiles ADD COLUMN IF NOT EXISTS profile jsonb NOT
     CHECK (jsonb_typeof(profile) = 'object' AND length(profile::text) <= 4000);
 ALTER TABLE mateat_mock.user_profiles ADD COLUMN IF NOT EXISTS fridge_design jsonb NOT NULL DEFAULT '{}'
     CHECK (jsonb_typeof(fridge_design) = 'object' AND length(fridge_design::text) <= 500);
+-- 화면 언어. 고른 적이 없으면 NULL이고 기기에서 쓰던 언어를 따릅니다.
+ALTER TABLE mateat_mock.user_profiles ADD COLUMN IF NOT EXISTS language text CHECK (language IN ('ko', 'en'));
 ALTER TABLE mateat_mock.user_fridge_items ADD COLUMN IF NOT EXISTS shelf integer CHECK (shelf BETWEEN 0 AND 3);
 ALTER TABLE mateat_mock.user_fridge_items ADD COLUMN IF NOT EXISTS position integer;
 
@@ -95,6 +97,7 @@ BEGIN
         'cuisine_preferences', profile.cuisine_preferences,
         'profile', profile.profile,
         'fridge_design', profile.fridge_design,
+        'language', profile.language,
         'recipes', COALESCE((
             SELECT jsonb_agg(to_jsonb(r) - 'user_id' ORDER BY r.favorite DESC, r.cook_count DESC, r.saved_at DESC)
             FROM mateat_mock.user_recipes r WHERE r.user_id = uid
@@ -240,6 +243,15 @@ BEGIN
     UPDATE mateat_mock.user_profiles SET fridge_design = p_design, updated_at = now() WHERE user_id = auth.uid();
 END $$;
 
+CREATE OR REPLACE FUNCTION mateat_mock.set_language(p_language text) RETURNS void
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION '로그인이 필요합니다.' USING ERRCODE = 'PT401';
+    END IF;
+    UPDATE mateat_mock.user_profiles SET language = p_language, updated_at = now() WHERE user_id = auth.uid();
+END $$;
+
 -- 선반 배치만 바꿉니다. 재료와 수량은 그대로라 냉장고 버전을 올리지 않습니다.
 CREATE OR REPLACE FUNCTION mateat_mock.set_fridge_layout(p_layout jsonb) RETURNS void
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
@@ -253,9 +265,9 @@ BEGIN
     WHERE i.user_id = auth.uid() AND i.name = e ->> 'name';
 END $$;
 
-REVOKE ALL ON FUNCTION mateat_mock.set_profile(jsonb, text[], text[], jsonb),
+REVOKE ALL ON FUNCTION mateat_mock.set_profile(jsonb, text[], text[], jsonb), mateat_mock.set_language(text),
     mateat_mock.set_fridge_design(jsonb), mateat_mock.set_fridge_layout(jsonb) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION mateat_mock.set_profile(jsonb, text[], text[], jsonb),
+GRANT EXECUTE ON FUNCTION mateat_mock.set_profile(jsonb, text[], text[], jsonb), mateat_mock.set_language(text),
     mateat_mock.set_fridge_design(jsonb), mateat_mock.set_fridge_layout(jsonb) TO authenticated;
 
 REVOKE ALL ON FUNCTION mateat_mock.cook_complete(integer, text[], text, boolean, integer, text, jsonb),
