@@ -26,6 +26,15 @@ REQUEST_BUDGET = 45.0
 MAX_STEPS = 4
 TIME_PATTERN = re.compile(r"\d+\s*(분|시간)|[한두세]\s*시간|반\s*시간")
 MORE_MENUS = re.compile(r"다른|새로운|더\s*(?:추천|보여|알려|찾아|골라)|(?:메뉴|요리|후보)\s*(?:를\s*)?더")
+RECOMMENDATION_OCCASIONS = (
+    ({"국", "탕", "찌개", "수프", "전골"}, "따뜻한 국물이 당길 때"),
+    ({"한그릇", "비빔밥", "덮밥", "볶음밥"}, "한 그릇으로 식사를 챙기고 싶을 때"),
+    ({"불고기", "구이", "볶음", "찹스테이크"}, "밥과 함께 든든하게 먹고 싶을 때"),
+    ({"샐러드"}, "가볍게 먹고 싶을 때"),
+    ({"나물", "무침", "반찬"}, "밥상에 반찬을 하나 더하고 싶을 때"),
+    ({"디저트", "베이킹"}, "식사 후 달콤한 디저트가 당길 때"),
+    ({"강정"}, "간식으로 집어 먹을 메뉴가 당길 때"),
+)
 
 
 
@@ -96,12 +105,13 @@ def recommendation_answer(rows):
     lines = []
     for row in rows:
         duration = f"{row['minutes']}분" if row["time_known"] else "조리 시간 미확인"
-        summary = " ".join((row["recipe_summary"] or "").split())
-        summary = re.split(r"(?<=[.!?])\s+", summary, maxsplit=1)[0]
-        if len(summary) > 100:
-            summary = summary[:99].rstrip() + "…"
-        line = f"**{row['recipe_name']}** · {duration}"
-        lines.append(f"{line}\n{summary}" if summary else line)
+        category = get_recipe(row["recipe_id"]).get("category") or ""
+        categories = set(normalize(category).split("/"))
+        reason = next((text for group, text in RECOMMENDATION_OCCASIONS if categories & group),
+                      "오늘 메뉴에 변화를 주고 싶을 때")
+        if row["time_known"] and row["minutes"] <= 15:
+            reason = "조리 시간이 짧은 메뉴를 고르고 싶을 때"
+        lines.append(f"**{row['recipe_name']}** · {duration} — {reason}")
     return "\n\n".join(lines)
 
 

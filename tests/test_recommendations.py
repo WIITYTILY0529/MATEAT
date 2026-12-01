@@ -69,12 +69,22 @@ class RecommendationTest(unittest.TestCase):
         self.assertFalse(any(card["open"] for card in result["cards"]))
         positions = [result["answer"].index(f"**{card['recipe_name']}**") for card in result["cards"]]
         self.assertEqual(positions, sorted(positions))
-        self.assertIn("**김치찌개** · 20분", result["answer"])
-        self.assertIn("**그린 샐러드** · 조리 시간 미확인", result["answer"])
-        self.assertIn("그린 샐러드 원문 소개입니다.", result["answer"])
-        self.assertNotIn("두 번째 문장", result["answer"])
+        self.assertIn("**김치찌개** · 20분 — 따뜻한 국물이 당길 때", result["answer"])
+        self.assertIn("**소불고기** · 20분 — 밥과 함께 든든하게 먹고 싶을 때", result["answer"])
+        self.assertIn("**그린 샐러드** · 조리 시간 미확인 — 가볍게 먹고 싶을 때", result["answer"])
+        self.assertNotIn("원문 소개입니다.", result["answer"])
+        self.assertIn("원문 소개입니다.", result["cards"][0]["recipe_summary"])
         tool_messages = [message for message in self.session.history("main") if message["role"] == "tool"]
         self.assertEqual([message["tool_call_id"] for message in tool_messages], ["search-0", "search-1"])
+
+    def test_short_cooking_time_and_missing_category_have_recommendation_reasons(self):
+        rows = [recipe("rice", "명란 비빔밥", "한식", "비빔밥/한그릇", 5),
+                recipe("other", "특선 요리", None, None, None)]
+        with patch.object(catalog, "list_recipes", return_value=rows), catalog.recipe_catalog():
+            result = self.chat("메뉴 추천해줘", model_search({}))
+
+        self.assertIn("**명란 비빔밥** · 5분 — 조리 시간이 짧은 메뉴를 고르고 싶을 때", result["answer"])
+        self.assertIn("**특선 요리** · 조리 시간 미확인 — 오늘 메뉴에 변화를 주고 싶을 때", result["answer"])
 
     def test_follow_up_uses_other_candidates(self):
         first = self.chat("메뉴 추천해줘", model_search({}))
