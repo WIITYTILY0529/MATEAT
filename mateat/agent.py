@@ -4,10 +4,10 @@ import re
 import time
 from functools import partial
 
-from .answer_api import api_config, completion_message
+from .answer_api import AnswerAPIError, api_config, completion_message
 
 from .catalog import (exclusion_key, exclusion_names, get_recipe, has_recipe,
-                      recipe_details, split_dish_name, menu_names, normalize, resolve_substitution, search_recipes,
+                      recipe_details, resolve_recipe_id, split_dish_name, menu_names, normalize, resolve_substitution, search_recipes,
                       strip_suffixes, substitution_answer)
 from .errors import InputError, ToolError
 from .fridge import compare_recipe_to_fridge, find_recipes_by_fridge, list_fridge_items, ranked_fridge_matches
@@ -24,6 +24,30 @@ REQUEST_BUDGET = 45.0
 MAX_STEPS = 4
 TIME_PATTERN = re.compile(r"\d+\s*(분|시간)|[한두세]\s*시간|반\s*시간")
 
+
+
+# 조리법 전체를 보여 달라는 요청과, 모델이 조리법을 글로 풀어 쓴 답변
+CARD_REQUEST = re.compile(
+    r"(만드는|만들|조리|요리)\s*(법|방법|순서|단계|과정|카드)|레시피\s*(좀\s*)?(보여|알려|카드|줘)|(설명|조리|요리)\S{0,2}\s*시작")
+NUMBERED_LINE = re.compile(r"(?m)^\s*\d+[.)]\s")
+STEP_HEADING = re.compile(r"(?m)^\W*\d+\s*단계")
+BLOCK_LINE = re.compile(r"\s*(#|\d+[.)]\s|[-*•]\s|\*\*|\d+\s*단계)")
+
+
+def is_recipe_text(answer):
+    """답변이 조리 단계를 글로 풀어 쓴 것인지."""
+    return bool(STEP_HEADING.search(answer)) or (
+        len(NUMBERED_LINE.findall(answer)) >= 3 and bool(re.search(r"단계|순서|만드는 법|조리법", answer)))
+
+
+def intro_only(answer):
+    """카드와 겹치는 재료·단계 글을 빼고 앞의 안내 문장만 남깁니다."""
+    lines = []
+    for line in answer.splitlines():
+        if BLOCK_LINE.match(line):
+            break
+        lines.append(line)
+    return "\n".join(lines).strip() or "조리 카드로 보여 드릴게요."
 
 
 def is_self_search(selected_recipe, dish_name):
@@ -62,6 +86,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
 - recipe_id는 검색 결과에 나온 값만 사용하세요.
 
 답변 규칙
+- 레시피의 재료·조리 단계는 앱이 조리 카드로 보여 줍니다. 조리법, 조리 순서, 조리 시작을 요청하면 이전 대화에 내용이 있어도 get_recipe_details를 호출하고, 재료 목록과 단계를 글로 옮기지 말고 한두 문장으로만 안내하세요.
 - 검색 도구가 반환한 후보 순서를 유지하세요. 요리 유형 선호도와 즐겨찾기가 이미 반영된 순서입니다. 아래에 '좋아하는 음식'이 있으면 그 음식에 가까운 후보만 앞으로 옮길 수 있습니다.
 - 냉장고 후보는 fridge.covered == fridge.total이면 지금 만들 수 있는 메뉴, 작으면 부분 충족 후보로 소개하고 fridge.details의 부족 재료를 알려 주세요.
 - 부족한 재료는 도구가 준 재료 이름을 바꾸지 말고 쉼표로 나열하세요. URL은 쓰지 마세요(앱이 재료 이름에 구매 링크를 붙입니다).
@@ -133,11 +158,30 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
         log.info("LLM 호출 %.1fs", time.monotonic() - started)
         return message
 
+    def forced_details(answer):
+        """도구 없이 조리법을 글로만 답하면 이 대화에 나온 레시피를 조회하게 합니다. 못 고르면 None입니다."""
+        history = json.dumps(session.history(context), ensure_ascii=False)
+        if selected_id or results or history == "[]" or not (CARD_REQUEST.search(request) or is_recipe_text(answer)):
+            return None
+        try:
+            message = call_llm(tool_choice={"type": "function", "function": {"name": "get_recipe_details"}})
+            args = read_tool_args(message["tool_calls"][0], schemas)
+        except (AnswerAPIError, ValueError, KeyError, IndexError, TypeError) as error:
+            log.warning("조리 카드 조회 강제 실패: %s", error)
+            return None
+        # 대화에 없던 레시피를 모델이 지어내 고른 경우는 쓰지 않습니다.
+        rid = resolve_recipe_id(args["recipe_id"])
+        return message if rid and (f'{rid}' in history or get_recipe(rid)["recipe_name"] in history) else None
+
     for _ in range(MAX_STEPS):
         message = call_llm()
         if message is None:
             return finish("", "timeout")
         calls = message.get("tool_calls") or []
+        if not calls:
+            forced = forced_details((message.get("content") or ""))
+            if forced:
+                message, calls = forced, forced["tool_calls"]
         if not calls:
             answer = (message.get("content") or "").strip()
             substitutions = [d for n, _, d in results if n == "lookup_substitution" and "error" not in d]
@@ -253,6 +297,33 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
 
 
 
+def recipe_cards(request, answer, results, selected, ranked, candidates):
+    """화면의 조리 카드. 조회한 레시피가 먼저이고, 나머지 후보는 접어 둡니다."""
+    details = list(dict.fromkeys(data["recipe_id"] for name, _, data in results
+                                 if name == "get_recipe_details" and "error" not in data))
+    wanted = bool(CARD_REQUEST.search(request)) or is_recipe_text(answer)
+    if selected and wanted and not details:
+        details = [selected]
+    fridge = {row["recipe_id"]: row for row in ranked}
+    fridge.update({row["recipe_id"]: row["fridge"] for row in candidates if row.get("fridge")})
+    cards = []
+    for rid in dict.fromkeys([*details, *(row["recipe_id"] for row in [*ranked, *candidates])]):
+        recipe = get_recipe(rid)
+        # 조리법을 물으면 그 레시피를, 추천이면 첫 후보를 펼칩니다. 비교나 세부 질문의 카드는 접어 둡니다.
+        is_open = wanted and len(details) == 1 if rid in details else not details and not cards
+        details_row = recipe_details(rid)
+        names = [item["name"] for item in recipe["ingredients"]]
+        for row, item in zip(details_row["ingredients"], recipe["ingredients"]):
+            if names.count(item["name"]) > 1:  # 같은 이름이 여러 번 나오면 상품명이나 쓰임새로 구분합니다.
+                row["note"] = item.get("product_name") or item.get("component")
+        cards.append({**details_row, "recipe_summary": recipe.get("recipe_summary"),
+                      "timed_steps": (recipe.get("time") or {}).get("timed_steps") or [],
+                      "fridge": fridge.get(rid), "open": is_open})
+    if wanted and len(details) == 1 and is_recipe_text(answer):
+        answer = intro_only(answer)
+    return answer, cards
+
+
 def chat_result(data, session=None):
     session = session or Session()
     if not isinstance(data, dict):
@@ -292,7 +363,11 @@ def chat_result(data, session=None):
         general.values(), fridge=session.fridge, preferences=session.preferences, favorites=session.favorites
     ) if use_fridge else []
     shown = ranked or list(candidates.values())
+    written = answer
+    answer, cards = recipe_cards(request, answer, results, selected, ranked, list(candidates.values()))
+    if answer != written and turn and turn[-1].get("content") == written:
+        turn[-1] = {**turn[-1], "content": answer}  # 다음 답변이 글로 된 조리법을 따라 하지 않게 합니다.
     session.record(selected or "main", compact_turn(turn, answer, shown),
                    excluded, shown)
     return {"status": status, "answer": answer, "results": results, "candidates": list(candidates.values()),
-            "ranked": ranked}
+            "ranked": ranked, "cards": cards}

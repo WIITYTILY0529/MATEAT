@@ -107,6 +107,10 @@ aside li{padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
 #bookSave input[type=checkbox]{width:18px;height:18px;accent-color:var(--green);flex:none}
 #note{flex:1;min-width:0;padding:7px 9px;border:1px solid var(--line);border-radius:8px;font:inherit}
 #rating{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
+.recipe>summary{font-size:16px;font-weight:700;color:var(--ink)}
+.recipe{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0}
+.recipe p{margin:4px 0}.recipe .meta{font-size:14px;color:var(--muted)}
+.recipe h5{margin:12px 0 4px;font-size:15px}.recipe ul,.recipe ol{margin:0;padding-left:22px}
 #preferencesDialog{width:min(520px,calc(100% - 32px));max-height:85dvh;border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--paper);color:var(--ink)}
 #preferencesDialog::backdrop{background:#0005}
 #preferencesError{color:var(--warn)}
@@ -404,7 +408,33 @@ function list(parts, title, rows) {
     source(card, item.source); parts.push(card);
   }
 }
+// 조리 카드: 모델 답변이 아니라 DB 레시피로 그려 항상 같은 모양입니다.
+function recipeCard(item) {
+  const card = node('details'); card.className = 'recipe'; card.open = item.open;
+  card.append(node('summary', item.recipe_name));
+  if (item.recipe_summary) card.append(node('p', item.recipe_summary));
+  const time = item.time.time_known ? item.time.minutes+'분' : item.time.minutes ? '미확인 (단계별 시간 합 '+item.time.minutes+'분 이상)' : '미확인';
+  const span = t => t.minutes_min === t.minutes_max || t.minutes_max == null ? t.minutes_min+'분' : t.minutes_min+'~'+t.minutes_max+'분';
+  const timed = item.timed_steps.filter(t => t.minutes_min != null).map(t => t.label+' '+span(t)).join(' · ');
+  const tools = item.cooking_tools.map(t => t.name+(t.required === false ? '(선택)' : '')).join(', ');
+  for (const [label, value] of [['조리 시간', time], ['단계별 시간', timed], ['분량', item.servings?.raw], ['조리 도구', tools]])
+    if (value) { const p = node('p'); p.className = 'meta'; p.append(node('strong', label+': '), value); card.append(p); }
+  const score = item.fridge;
+  if (score) card.append(linkedNode('p', '필요량 충족 '+score.covered+'/'+score.total+' · '+(score.details.join(', ') || '모두 충분')));
+  const ul = node('ul'), ol = node('ol');
+  ul.append(...item.ingredients.map(i => node('li', [i.name, i.amount, i.note && '· '+i.note, i.optional && '(선택)'].filter(Boolean).join(' '))));
+  ol.append(...item.steps.map(s => node('li', s.text)));
+  card.append(node('h5', '재료'), ul, node('h5', '조리 순서'), ol);
+  source(card, item.source);
+  if (recipe?.recipe_id !== item.recipe_id) {
+    const start = node('button', '조리 시작'); start.type = 'button'; start.className = 'primary';
+    start.onclick = () => { if (!busy) pick(item.recipe_id, item.recipe_name); };
+    const row = node('div'); row.className = 'actions'; row.append(start); card.append(row);
+  }
+  return card;
+}
 function richText(text) {
+  text = text.replace(/^#{1,6}\s+(.+)$/gm, (_, title) => '**'+title.replace(/\*\*/g, '')+'**');
   // 모델 답변의 **굵게**만 굵은 글씨로 바꿉니다. 나머지는 textContent로 넣어 HTML로 해석되지 않게 합니다.
   const p = node('p');
   text.split(/\*\*(.+?)\*\*/gs).forEach((part, i) => { const el = i % 2 ? node('strong') : p; linkify(el, part); if (i % 2) p.append(el); });
@@ -431,11 +461,9 @@ function render(data) {
       list(parts, result.kind === 'same_menu' ? '같은 메뉴의 대체재 출처' : '해당 재료 없이 만드는 레시피', result.alternatives);
       const holder = node('div'); source(holder, result.source); parts.push(...holder.childNodes);
     }
-    if (name === 'get_recipe_details') { const holder = node('div'); source(holder, result.source); if (holder.childNodes.length) { parts.push(node('p', result.recipe_name + ' 원문')); parts.push(...holder.childNodes); } }
     if (['find_recipes_by_fridge','search_recipes'].includes(name) && !result.length) emptySearch = true;
   }
-  list(parts, '냉장고 재료에 맞는 후보', data.ranked);
-  list(parts, '추천 레시피', data.candidates);
+  if (data.cards.length) parts.push(node('h4', '조리 카드'), ...data.cards.map(recipeCard));
   if (emptySearch && !(data.ranked || []).length && !(data.candidates || []).length) parts.push(node('p', '조건에 맞는 후보가 없습니다.'));
   if (!parts.length) parts.push(node('p', '결과를 찾지 못했어요. 다르게 물어봐 주세요.'));
   if (results.length) parts.push(trace);
