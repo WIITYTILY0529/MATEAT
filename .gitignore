@@ -18,6 +18,10 @@
 !/.gitlab-ci.yml
 !/app-manifest.yaml
 
+!/tests/
+/tests/*
+!/tests/test_*.py
+
 !/frontend/
 
 !/supabase/

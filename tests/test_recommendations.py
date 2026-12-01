@@ -1,0 +1,120 @@
+import json
+import unittest
+from contextlib import ExitStack
+from unittest.mock import patch
+
+from mateat import agent, catalog
+from mateat.session import Session
+
+
+def recipe(recipe_id, name, cuisine, category, minutes=20):
+    return {
+        "recipe_id": recipe_id,
+        "recipe_name": name,
+        "aliases": None,
+        "recipe_summary": f"{name} 원문 소개입니다. 두 번째 문장입니다.",
+        "cuisine": cuisine,
+        "category": category,
+        "time": {"total_minutes": minutes, "timed_steps": [{"minutes_min": 5}]},
+        "ingredients": [{"name": "양파", "normalized_name": "양파"}],
+        "steps": [{"order": 1, "text": "양파를 썰어요."}],
+    }
+
+
+def model_search(*queries, name="search_recipes"):
+    return {"tool_calls": [
+        {"id": f"search-{index}", "type": "function",
+         "function": {"name": name, "arguments": json.dumps(args)}}
+        for index, args in enumerate(queries)
+    ]}
+
+
+def ids(rows):
+    return [row["recipe_id"] for row in rows]
+
+
+class RecommendationTest(unittest.TestCase):
+    def setUp(self):
+        rows = [
+            recipe("kimchi", "김치찌개", "한식", "찌개"),
+            recipe("pork-kimchi", "돼지고기 김치찌개", "한식", "찌개"),
+            recipe("bulgogi", "소불고기", "한식", "구이"),
+            recipe("salad", "그린 샐러드", "양식", "샐러드", None),
+            recipe("soup", "토마토 수프", "양식", "국"),
+            recipe("tart", "과일타르트", "양식", "디저트"),
+        ]
+        self.session = Session()
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(patch.object(agent, "api_config"))
+        stack.enter_context(patch.object(agent.random, "shuffle"))
+        stack.enter_context(patch.object(catalog, "list_recipes", return_value=rows))
+        stack.enter_context(catalog.recipe_catalog())
+
+    def chat(self, request, *messages, **kwargs):
+        with patch.object(agent, "completion_message", side_effect=messages) as completion:
+            result = agent.chat_result({"request": request, **kwargs}, self.session)
+        self.assertEqual(completion.call_count, len(messages))
+        return result
+
+    def test_open_recommendation_caps_results_and_keeps_cards_in_answer_order(self):
+        self.session.preferences = {"한식": 5}
+        result = self.chat("저녁 메뉴 추천해줘", model_search({}, {"dish_name": "저녁"}))
+
+        self.assertEqual(result["status"], "results_only")
+        self.assertEqual(len(result["results"]), 1)
+        self.assertEqual(ids(result["results"][0][2]), ["kimchi", "bulgogi", "salad"])
+        self.assertEqual(ids(result["cards"]), ids(result["candidates"]))
+        self.assertEqual(ids(result["cards"]), ids(self.session.candidates["main"]))
+        self.assertFalse(any(card["open"] for card in result["cards"]))
+        positions = [result["answer"].index(f"**{card['recipe_name']}**") for card in result["cards"]]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("**김치찌개** · 20분", result["answer"])
+        self.assertIn("**그린 샐러드** · 조리 시간 미확인", result["answer"])
+        self.assertIn("그린 샐러드 원문 소개입니다.", result["answer"])
+        self.assertNotIn("두 번째 문장", result["answer"])
+        tool_messages = [message for message in self.session.history("main") if message["role"] == "tool"]
+        self.assertEqual([message["tool_call_id"] for message in tool_messages], ["search-0", "search-1"])
+
+    def test_follow_up_uses_other_candidates(self):
+        first = self.chat("메뉴 추천해줘", model_search({}))
+        second = self.chat("다른 메뉴 보여줘", model_search({}))
+
+        self.assertEqual(len(second["cards"]), 3)
+        self.assertFalse(set(ids(first["cards"])) & set(ids(second["cards"])))
+        self.assertNotIn("pork-kimchi", ids(first["cards"]))
+
+    def test_follow_up_with_an_active_filter_keeps_search_behavior(self):
+        args = {"include_ingredients": ["양파"]}
+        self.chat("양파 들어간 음식 보여줘", model_search(args))
+        result = self.chat("다른 메뉴 보여줘", model_search(args))
+
+        self.assertEqual(len(result["cards"]), 6)
+        self.assertTrue(result["cards"][0]["open"])
+        self.assertEqual(result["results"][0][1]["include_ingredients"], ["양파"])
+
+    def test_other_search_flows_keep_their_cards(self):
+        for args, kwargs, count in [
+            ({"dish_name": "김치찌개"}, {}, 2),
+            ({"include_ingredients": ["양파"]}, {}, 6),
+            ({}, {"use_fridge": True}, 6),
+        ]:
+            with self.subTest(args=args, kwargs=kwargs):
+                result = self.chat("요리 추천해줘", model_search(args), **kwargs)
+                self.assertEqual(len(result["cards"]), count)
+                self.assertTrue(result["cards"][0]["open"])
+                self.assertEqual(result["answer"], "")
+
+        fridge = self.chat("냉장고 재료로 요리 추천해줘", model_search({}, name="find_recipes_by_fridge"),
+                           {"content": "냉장고에서 만들 수 있는 메뉴입니다."})
+        self.assertEqual(len(fridge["cards"]), 6)
+        self.assertTrue(fridge["cards"][0]["open"])
+
+        cooking = self.chat("조리하면서 다른 메뉴도 추천해줘", model_search({}), {"content": "다른 메뉴입니다."},
+                            recipe_id="kimchi")
+        self.assertEqual(len(cooking["cards"]), 5)
+        self.assertNotIn("kimchi", ids(cooking["cards"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

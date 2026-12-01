@@ -1,16 +1,18 @@
 """LLM 에이전트 루프와 /api/chat 응답 조립."""
 import json
+import random
 import re
 import time
 from functools import partial
 
 from .answer_api import AnswerAPIError, api_config, completion_message
 
-from .catalog import (exclusion_key, exclusion_names, get_recipe, has_recipe,
+from .catalog import (MEAL_WORDS, exclusion_key, exclusion_names, get_recipe, has_recipe,
                       recipe_details, resolve_recipe_id, split_dish_name, menu_names, normalize, resolve_substitution, search_recipes,
                       strip_suffixes, substitution_answer)
 from .errors import InputError, ToolError
 from .fridge import compare_recipe_to_fridge, find_recipes_by_fridge, list_fridge_items, ranked_fridge_matches
+from .preferences import NEUTRAL_SCORE, cuisine_score
 from .session import Session, compact_turn
 from .tools import DETAIL_TOOL, FRIDGE_TOOLS, RECIPE_TOOLS, SEARCH_TOOL, TEXT, read_tool_args, tool_error, tool_schema
 
@@ -23,6 +25,7 @@ REQUEST_BUDGET = 45.0
 
 MAX_STEPS = 4
 TIME_PATTERN = re.compile(r"\d+\s*(분|시간)|[한두세]\s*시간|반\s*시간")
+MORE_MENUS = re.compile(r"다른|새로운|더\s*(?:추천|보여|알려|찾아|골라)|(?:메뉴|요리|후보)\s*(?:를\s*)?더")
 
 
 
@@ -58,6 +61,50 @@ def is_self_search(selected_recipe, dish_name):
     return bool(dish) and dish in menu_names(selected_recipe)
 
 
+def recommend_recipes(rows, session, request):
+    """선호 요리를 우선하면서 메뉴 이름, 분류, 요리 유형이 겹치지 않게 고릅니다."""
+    previous = {row["recipe_id"] for row in session.candidates.get("main", ())} if MORE_MENUS.search(request) else set()
+    favorites = session.favorites
+    pool = []
+    for row in rows:
+        recipe = get_recipe(row["recipe_id"])
+        pool.append((row, menu_names(recipe), recipe.get("category"), cuisine_score(row["cuisine"], session.preferences)))
+    random.shuffle(pool)
+    picks, names, categories, cuisines = [], set(), set(), set()
+    while pool and len(picks) < 3:
+        prefer_cuisine = len(picks) < 2 and any(score > NEUTRAL_SCORE for _, _, _, score in pool)
+        def rank(item):
+            row, menu_keys, category, score = item
+            cuisine_used = row["cuisine"] in cuisines
+            return (row["recipe_id"] in previous, bool(menu_keys & names),
+                    -score if prefer_cuisine else cuisine_used, category in categories,
+                    -score, row["recipe_id"] not in favorites)
+
+        pick = min(pool, key=rank)
+        pool.remove(pick)
+        row, menu_keys, category, _ = pick
+        title = normalize(row["recipe_name"])
+        pool = [item for item in pool if normalize(item[0]["recipe_name"]) != title]
+        picks.append(row)
+        names.update(menu_keys)
+        categories.add(category)
+        cuisines.add(row["cuisine"])
+    return picks
+
+
+def recommendation_answer(rows):
+    lines = []
+    for row in rows:
+        duration = f"{row['minutes']}분" if row["time_known"] else "조리 시간 미확인"
+        summary = " ".join((row["recipe_summary"] or "").split())
+        summary = re.split(r"(?<=[.!?])\s+", summary, maxsplit=1)[0]
+        if len(summary) > 100:
+            summary = summary[:99].rstrip() + "…"
+        line = f"**{row['recipe_name']}** · {duration}"
+        lines.append(f"{line}\n{summary}" if summary else line)
+    return "\n\n".join(lines)
+
+
 def run_agent(request, use_fridge=False, selected_recipe=None, step=None, session=None):
     session = session or Session()
     api_config()
@@ -81,6 +128,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
 
 인자 규칙
 - dish_name에는 메뉴 이름만 넣고, 메뉴 이름에서 재료 조건을 추론하지 마세요.
+- '저녁 메뉴 추천해줘'나 '다른 메뉴 보여줘'처럼 메뉴를 정하지 않은 추천에는 dish_name을 넣지 마세요. 다른 후보를 이어서 요청하면 이전 검색의 유효한 조건을 유지하세요.
 - include_ingredients에는 사용자가 꼭 쓰라고 한 재료만, exclude_ingredients에는 빼 달라고 한 재료만 넣으세요.
 - 조리 시간 상한은 max_minutes, 쓸 수 있는 가열 도구 제한은 cooking_tools에 넣으세요.
 - recipe_id는 검색 결과에 나온 값만 사용하세요.
@@ -204,8 +252,16 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
         for _, name, args in pending:
             if name in ("search_recipes", "find_recipes_by_fridge"):
                 exclusions.update(args["exclude_ingredients"])
+        # 메인 채팅에서 끼니 표현만 붙은 검색도 조건 없는 검색과 같은 요청입니다.
+        recommend = (not selected_id and not use_fridge and not exclusions and not CARD_REQUEST.search(request)
+                     and not any(not isinstance(data, dict) or "error" not in data for _, _, data in results)
+                     and all(name == "search_recipes" and not args["include_ingredients"] and not args["cooking_tools"]
+                             and (args["max_minutes"] is None or not TIME_PATTERN.search(request))
+                             and strip_suffixes(normalize(args["dish_name"] or "")) in MEAL_WORDS | {""}
+                             for _, name, args in pending))
         # 조회부터 실행하여 같은 응답에 포함된 대안 검색에도 대체 불가 재료를 반영합니다.
         pending.sort(key=lambda row: row[1] in ("search_recipes", "find_recipes_by_fridge"))
+        recommendations = []
         for call, name, args in pending:
             try:
                 if name in RECIPE_TOOLS:
@@ -219,6 +275,8 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
                         # 사용자가 시간을 말하지 않았는데 모델이 붙인 시간 상한은 결과를 줄이기만 하므로 뺍니다.
                         log.warning("인자 보정 %s: 요청에 없는 max_minutes=%s 제거", name, args["max_minutes"])
                         args["max_minutes"] = None
+                    if recommend:
+                        args["dish_name"] = None
                     moved, rest = split_dish_name(args["dish_name"])
                     if moved:
                         # '김치', '두부 국'처럼 재료가 메뉴 이름에 섞여 들어온 경우: 재료는 포함 조건으로 옮기고
@@ -254,6 +312,8 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
                     data["grounded_summary"] = substitution_answer(data)
                 else:
                     data = handlers[name](**args)
+                    if recommend:
+                        recommendations = data = recommend_recipes(data, session, request)
             except (ToolError, ValueError, KeyError, TypeError) as error:
                 tool_error(messages, results, call, error, args)
                 continue
@@ -277,6 +337,11 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
                 "content": json.dumps(payload, ensure_ascii=False),
             })
 
+        if recommendations:
+            answer = recommendation_answer(recommendations)
+            messages.append({"role": "assistant", "content": answer})
+            return finish(answer, "recommended")
+
         # 일반 검색은 이미 표시할 결과가 있으므로 별도 생성 호출이 필요 없습니다.
         if (not selected_id and len(results) == 1 and results[0][0] == "search_recipes"
                 and isinstance(results[0][2], list) and results[0][2]):
@@ -297,7 +362,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
 
 
 
-def recipe_cards(request, answer, results, selected, ranked, candidates):
+def recipe_cards(request, answer, results, selected, ranked, candidates, *, recommendation=False):
     """화면의 조리 카드. 조회한 레시피가 먼저이고, 나머지 후보는 접어 둡니다."""
     details = list(dict.fromkeys(data["recipe_id"] for name, _, data in results
                                  if name == "get_recipe_details" and "error" not in data))
@@ -309,8 +374,8 @@ def recipe_cards(request, answer, results, selected, ranked, candidates):
     cards = []
     for rid in dict.fromkeys([*details, *(row["recipe_id"] for row in [*ranked, *candidates])]):
         recipe = get_recipe(rid)
-        # 조리법을 물으면 그 레시피를, 추천이면 첫 후보를 펼칩니다. 비교나 세부 질문의 카드는 접어 둡니다.
-        is_open = wanted and len(details) == 1 if rid in details else not details and not cards
+        # 조건 없는 추천은 모두 접고, 검색 결과는 종전처럼 첫 후보를 펼칩니다.
+        is_open = wanted and len(details) == 1 if rid in details else not recommendation and not details and not cards
         details_row = recipe_details(rid)
         names = [item["name"] for item in recipe["ingredients"]]
         for row, item in zip(details_row["ingredients"], recipe["ingredients"]):
@@ -364,10 +429,12 @@ def chat_result(data, session=None):
     ) if use_fridge else []
     shown = ranked or list(candidates.values())
     written = answer
-    answer, cards = recipe_cards(request, answer, results, selected, ranked, list(candidates.values()))
+    answer, cards = recipe_cards(request, answer, results, selected, ranked, list(candidates.values()),
+                                 recommendation=status == "recommended")
     if answer != written and turn and turn[-1].get("content") == written:
         turn[-1] = {**turn[-1], "content": answer}  # 다음 답변이 글로 된 조리법을 따라 하지 않게 합니다.
     session.record(selected or "main", compact_turn(turn, answer, shown),
                    excluded, shown)
-    return {"status": status, "answer": answer, "results": results, "candidates": list(candidates.values()),
+    return {"status": "results_only" if status == "recommended" else status,
+            "answer": answer, "results": results, "candidates": list(candidates.values()),
             "ranked": ranked, "cards": cards}

@@ -285,7 +285,7 @@ def lookup_substitution(recipe_id, ingredient):
 
 
 def menu_names(recipe):
-    names = {normalize(name) for name in [recipe["recipe_name"], *recipe.get("aliases", [])]}
+    names = {normalize(name) for name in [recipe["recipe_name"], *(recipe.get("aliases") or [])]}
     # 메뉴 그룹은 catalog_rules.json의 대표 요리명으로 변형 제목을 묶습니다.
     groups = {normalize(group) for group in MENU_GROUPS}
     return names | {group for group in groups if any(group in name for name in names)}
