@@ -84,14 +84,15 @@ CACHE_SECONDS = 60
 _cache = {}
 
 
-def query_all(table: str, select: str, order: str) -> list[dict]:
-    """표 전체를 나눠 읽습니다. 요청마다 다시 받지 않도록 60초 동안 재사용합니다."""
+def query_all(table: str, select: str, key: str) -> list[dict]:
+    """표 전체를 고유한 key 순서로 나눠 읽습니다. 읽는 도중 행이 늘거나 줄어도 겹치거나 빠지지 않습니다. 요청마다 다시 받지 않도록 60초 동안 재사용합니다."""
     saved = _cache.get(table)
     if saved and time.monotonic() - saved[0] < CACHE_SECONDS:
         return saved[1]
     rows = []
     while True:
-        page = query(table, f"select={select}&order={order}&limit=200&offset={len(rows)}")
+        after = f"&{key}=gt.{quote(rows[-1][key], safe='')}" if rows else ""
+        page = query(table, f"select={select}&order={key}&limit=200{after}")
         if not page:
             break
         rows.extend(page)
@@ -101,7 +102,7 @@ def query_all(table: str, select: str, order: str) -> list[dict]:
 
 def list_recipes() -> list[dict]:
     """모든 레시피의 v3 원본(추천 목록 화면용)."""
-    return [row.get("original_record") for row in query_all("recipes", "original_record", "recipe_id")]
+    return [row.get("original_record") for row in query_all("recipes", "recipe_id,original_record", "recipe_id")]
 
 
 def recipe_vocabulary() -> tuple[list[str], list[str]]:
