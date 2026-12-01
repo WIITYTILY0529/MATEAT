@@ -43,6 +43,14 @@ CREATE TABLE IF NOT EXISTS mateat_mock.user_recipes (
     PRIMARY KEY (user_id, recipe_id)
 );
 
+-- 프로필(이름, 경험, 식단, 알레르기 등)과 냉장고 꾸미기, 재료를 놓은 선반과 순서.
+ALTER TABLE mateat_mock.user_profiles ADD COLUMN IF NOT EXISTS profile jsonb NOT NULL DEFAULT '{}'
+    CHECK (jsonb_typeof(profile) = 'object' AND length(profile::text) <= 4000);
+ALTER TABLE mateat_mock.user_profiles ADD COLUMN IF NOT EXISTS fridge_design jsonb NOT NULL DEFAULT '{}'
+    CHECK (jsonb_typeof(fridge_design) = 'object' AND length(fridge_design::text) <= 500);
+ALTER TABLE mateat_mock.user_fridge_items ADD COLUMN IF NOT EXISTS shelf integer CHECK (shelf BETWEEN 0 AND 3);
+ALTER TABLE mateat_mock.user_fridge_items ADD COLUMN IF NOT EXISTS position integer;
+
 ALTER TABLE mateat_mock.user_recipes ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON mateat_mock.user_recipes FROM anon, PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON mateat_mock.user_recipes TO authenticated;
@@ -85,13 +93,16 @@ BEGIN
         'preferred_foods', to_jsonb(profile.preferred_foods),
         'disliked_ingredients', to_jsonb(profile.disliked_ingredients),
         'cuisine_preferences', profile.cuisine_preferences,
+        'profile', profile.profile,
+        'fridge_design', profile.fridge_design,
         'recipes', COALESCE((
             SELECT jsonb_agg(to_jsonb(r) - 'user_id' ORDER BY r.favorite DESC, r.cook_count DESC, r.saved_at DESC)
             FROM mateat_mock.user_recipes r WHERE r.user_id = uid
         ), '[]'::jsonb),
         'revision', profile.fridge_revision,
         'fridge', COALESCE((
-            SELECT jsonb_agg(jsonb_build_object('name', i.name, 'amount', i.amount, 'unit', i.unit)
+            SELECT jsonb_agg(jsonb_build_object('name', i.name, 'amount', i.amount, 'unit', i.unit,
+                                                'shelf', i.shelf, 'position', i.position)
                              ORDER BY i.created_at, i.name)
             FROM mateat_mock.user_fridge_items i WHERE i.user_id = uid
         ), '[]'::jsonb)
@@ -200,6 +211,49 @@ BEGIN
     WHERE user_id = auth.uid() AND recipe_id = p_recipe_id;
     RETURN mateat_mock.my_state();
 END $$;
+
+-- 프로필 화면의 값을 한 번에 저장합니다.
+CREATE OR REPLACE FUNCTION mateat_mock.set_profile(
+    p_profile jsonb, p_preferred_foods text[], p_disliked_ingredients text[], p_cuisines jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION '로그인이 필요합니다.' USING ERRCODE = 'PT401';
+    END IF;
+    UPDATE mateat_mock.user_profiles
+    SET profile = p_profile, preferred_foods = p_preferred_foods,
+        disliked_ingredients = p_disliked_ingredients, cuisine_preferences = p_cuisines, updated_at = now()
+    WHERE user_id = auth.uid();
+    RETURN mateat_mock.my_state();
+END $$;
+
+CREATE OR REPLACE FUNCTION mateat_mock.set_fridge_design(p_design jsonb) RETURNS void
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION '로그인이 필요합니다.' USING ERRCODE = 'PT401';
+    END IF;
+    UPDATE mateat_mock.user_profiles SET fridge_design = p_design, updated_at = now() WHERE user_id = auth.uid();
+END $$;
+
+-- 선반 배치만 바꿉니다. 재료와 수량은 그대로라 냉장고 버전을 올리지 않습니다.
+CREATE OR REPLACE FUNCTION mateat_mock.set_fridge_layout(p_layout jsonb) RETURNS void
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION '로그인이 필요합니다.' USING ERRCODE = 'PT401';
+    END IF;
+    UPDATE mateat_mock.user_fridge_items i
+    SET shelf = (e ->> 'shelf')::integer, position = (e ->> 'position')::integer
+    FROM jsonb_array_elements(p_layout) AS e
+    WHERE i.user_id = auth.uid() AND i.name = e ->> 'name';
+END $$;
+
+REVOKE ALL ON FUNCTION mateat_mock.set_profile(jsonb, text[], text[], jsonb),
+    mateat_mock.set_fridge_design(jsonb), mateat_mock.set_fridge_layout(jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION mateat_mock.set_profile(jsonb, text[], text[], jsonb),
+    mateat_mock.set_fridge_design(jsonb), mateat_mock.set_fridge_layout(jsonb) TO authenticated;
 
 REVOKE ALL ON FUNCTION mateat_mock.cook_complete(integer, text[], text, boolean, integer, text),
     mateat_mock.recipe_mark(text, text) FROM PUBLIC, anon;

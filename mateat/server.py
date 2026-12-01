@@ -9,7 +9,9 @@ from .answer_api import AnswerAPIError
 from .recipe_store import RecipeStoreError
 
 from .agent import chat_result
+from .cards import home, recipe_card, summary
 from .catalog import ASSETS_DIR, get_recipe, has_recipe, recipe_catalog
+from .diet import validate_profile
 from .errors import AgentError, ConfigError, InputError
 from .fridge import compare_recipe_to_fridge, completion_ingredients, edit_stock, list_fridge_items
 from .preferences import CUISINES, validate_preferences
@@ -19,7 +21,10 @@ from .user_store import UserStoreError
 
 log = logging.getLogger("mateat")
 
-HTML_PATH = ASSETS_DIR / "mateat_demo.html"
+ASSETS = {"/": ("index.html", "text/html; charset=utf-8"), "/app.css": ("app.css", "text/css; charset=utf-8"),
+          "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/logo.png": ("logo.png", "image/png"),
+          "/logo_ivory.png": ("logo_ivory.png", "image/png")}
+SWATCHES, PATTERNS = 8, ("solid", "stripes", "dots", "stars")
 
 
 
@@ -81,21 +86,32 @@ class DemoHandler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def account(self, session):
-        return {"user": session.profile or None, "items": list_fridge_items(fridge=session.fridge)}
+        user = {**session.profile, "profile": session.user_profile, "cuisines": session.preferences} if session.profile else None
+        return {"user": user, "items": list_fridge_items(fridge=session.fridge),
+                "design": session.design, "layout": session.layout, "cuisines": CUISINES}
 
     def do_GET(self):
         self._session = None
         url = urlsplit(self.path)
         if url.path in ("/health", "/healthz"):
             return self.respond(200, {"ok": True})
-        if url.path == "/":
-            if "new" in parse_qs(url.query):
+        if url.path in ASSETS:
+            if url.path == "/" and "new" in parse_qs(url.query):
                 # /?new=1: 기존 세션(대화 기록·제외 재료·냉장고)을 버리고 새 세션으로 시작합니다.
                 self._new_sid = sessions.get(None)[0]
-            return self.respond(200, HTML_PATH.read_bytes(), "text/html; charset=utf-8")
+            name, kind = ASSETS[url.path]
+            return self.respond(200, (ASSETS_DIR / name).read_bytes(), kind)
         try:
             if url.path == "/api/me":
                 return self.respond(200, self.account(self.session()))
+            if url.path == "/api/home":
+                session = self.session()
+                with recipe_catalog():
+                    return self.respond(200, {"recipes": home(session)})
+            if url.path == "/api/history":
+                session = self.book_session()
+                with recipe_catalog():
+                    return self.respond(200, {"recipes": self.history(session)})
             if url.path == "/api/book":
                 session = self.book_session()
                 with recipe_catalog():
@@ -119,7 +135,8 @@ class DemoHandler(BaseHTTPRequestHandler):
                                     "book": session.recipes.get(recipe_id),
                                 }
                             else:
-                                result = {"recipe": recipe, "comparison": compare_recipe_to_fridge(
+                                result = {"card": recipe_card(recipe_id, session, use_fridge=True),
+                                          "recipe": recipe, "comparison": compare_recipe_to_fridge(
                                     recipe_id, fridge=session.fridge)}
                         return self.respond(200, result)
         except RecipeStoreError as error:
@@ -131,7 +148,8 @@ class DemoHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         self._session = None
         if self.path not in ("/api/chat", "/api/fridge/complete", "/api/fridge",
-                             "/api/login", "/api/signup", "/api/logout", "/api/preferences", "/api/cuisines", "/api/book"):
+                             "/api/login", "/api/signup", "/api/logout", "/api/preferences", "/api/cuisines", "/api/book",
+                             "/api/profile", "/api/fridge/design", "/api/fridge/layout"):
             return self.respond(404, {"error": "없는 경로입니다."})
         origin = self.headers.get("Origin")
         hosts = {self.headers.get("Host", ""), self.headers.get("X-Forwarded-Host", "")} - {""}
@@ -149,6 +167,12 @@ class DemoHandler(BaseHTTPRequestHandler):
         try:
             if self.path in ("/api/login", "/api/signup", "/api/logout", "/api/preferences"):
                 return self.respond(200, self.account_change(data))
+            if self.path == "/api/profile":
+                return self.respond(200, self.save_profile(data))
+            if self.path == "/api/fridge/design":
+                return self.respond(200, self.save_design(data))
+            if self.path == "/api/fridge/layout":
+                return self.respond(200, self.save_layout(data))
             if self.path == "/api/book":
                 with recipe_catalog():
                     return self.respond(200, {"recipes": self.mark_recipe(data)})
@@ -192,10 +216,50 @@ class DemoHandler(BaseHTTPRequestHandler):
 
     def book(self, session):
         """즐겨찾기와 저장한 레시피. 카탈로그에서 없어진 레시피는 뺍니다."""
-        return [{**row, "recipe_name": get_recipe(row["recipe_id"])["recipe_name"],
-                 "source": get_recipe(row["recipe_id"]).get("source") or {}}
+        return [{**row, **summary(get_recipe(row["recipe_id"]), session.diet)}
                 for row in session.recipes.values()
                 if (row["favorite"] or row["saved_at"]) and has_recipe(row["recipe_id"])]
+
+    def history(self, session):
+        """요리한 레시피를 최근 순으로."""
+        rows = [row for row in session.recipes.values() if row["cook_count"] and has_recipe(row["recipe_id"])]
+        rows.sort(key=lambda row: row["last_cooked_at"], reverse=True)
+        return [{**row, **summary(get_recipe(row["recipe_id"]), session.diet)} for row in rows]
+
+    def save_profile(self, data):
+        if not isinstance(data, dict):
+            raise InputError("요청 형식을 확인해 주세요.")
+        session = self.session()
+        if not session.auth:
+            raise UserStoreError("로그인한 뒤 저장할 수 있어요.", 401)
+        session.save_profile(
+            validate_profile(data.get("profile")),
+            user_store.preference_list(data.get("preferred_foods"), "좋아하는 음식"),
+            user_store.preference_list(data.get("disliked_ingredients"), "싫어하는 재료"),
+            validate_preferences(data.get("cuisines")))
+        return self.account(session)
+
+    def save_design(self, data):
+        design = {"logo": data.get("logo") is not False} if isinstance(data, dict) else {}
+        for part in ("ext", "int"):
+            value = data.get(part) if isinstance(data, dict) else None
+            if not isinstance(value, dict) or type(value.get("c")) is not int or not 0 <= value["c"] < SWATCHES \
+                    or value.get("p") not in PATTERNS:
+                raise InputError("냉장고 디자인을 확인해 주세요.")
+            design[part] = {"c": value["c"], "p": value["p"]}
+        session = self.session()
+        session.save_design(design)
+        return {"design": session.design}
+
+    def save_layout(self, data):
+        session = self.session()
+        shelves = data.get("shelves") if isinstance(data, dict) else None
+        if not isinstance(shelves, list) or len(shelves) != 4 or not all(
+                isinstance(shelf, list) and all(isinstance(name, str) for name in shelf) for shelf in shelves):
+            raise InputError("냉장고 배치를 확인해 주세요.")
+        session.save_layout({name: (number, position) for number, shelf in enumerate(shelves)
+                             for position, name in enumerate(shelf) if name in session.fridge})
+        return {"layout": session.layout}
 
     def mark_recipe(self, data):
         recipe_id, action = (data.get("recipe_id"), data.get("action")) if isinstance(data, dict) else (None, None)

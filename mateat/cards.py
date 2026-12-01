@@ -1,0 +1,84 @@
+"""화면에 그리는 레시피 자료: 조리 카드와 홈 추천 목록."""
+from .catalog import _catalog, exclusion_key, get_recipe, lookup_substitution, normalize, recipe_details
+from .fridge import compare_recipe_to_fridge
+from .preferences import NEUTRAL_SCORE, cuisine_score
+
+
+def difficulty(recipe):
+    """원문에 명시된 난이도만 씁니다."""
+    value = recipe.get("difficulty") or {}
+    return value.get("normalized") if value.get("explicit") else None
+
+
+def summary(recipe, diet):
+    """목록 카드에 쓰는 값."""
+    details = recipe_details(recipe["recipe_id"])
+    return {
+        "recipe_id": recipe["recipe_id"], "recipe_name": recipe["recipe_name"],
+        "recipe_summary": recipe.get("recipe_summary"), "category": recipe.get("category"),
+        "cuisine": recipe.get("cuisine"), "time": details["time"], "servings": details["servings"],
+        "difficulty": difficulty(recipe), "likes": (recipe.get("engagement") or {}).get("likes"),
+        "art": list(dict.fromkeys(item.get("normalized_name") or item["name"] for item in recipe["ingredients"])),
+        "source": details["source"], "diet": diet.check(recipe),
+    }
+
+
+def recipe_card(recipe_id, session, *, use_fridge=False, fridge=None):
+    """조리 카드. 냉장고를 쓰면 재료마다 보유 여부와, 원문에 있는 대체재를 붙입니다."""
+    recipe, diet = get_recipe(recipe_id), session.diet
+    if use_fridge and fridge is None:
+        fridge = compare_recipe_to_fridge(recipe_id, fridge=session.fridge)
+    stock = {exclusion_key(name) for name, (amount, _) in session.fridge.items() if amount > 0}
+    missing = {exclusion_key(name) for name in fridge["missing"]} if fridge else set()
+    names = [item["name"] for item in recipe["ingredients"]]
+    details = recipe_details(recipe_id)
+    for row, item in zip(details["ingredients"], recipe["ingredients"]):
+        name = item.get("normalized_name") or item["name"]
+        key = exclusion_key(name)
+        if names.count(item["name"]) > 1:  # 같은 이름이 여러 번 나오면 상품명이나 쓰임새로 구분합니다.
+            row["note"] = item.get("product_name") or item.get("component")
+        row["shop"] = name
+        row["state"] = None if not fridge or key == "물" else \
+            "missing" if key in missing else "have" if key in stock else None
+        found = lookup_substitution(recipe_id, name)["substitutions"]
+        row["substitutes"] = list(dict.fromkeys(
+            s for entry in found for s in entry["substitutes"] if not diet.ingredient(s)[0]))
+    return {**details, **summary(recipe, diet), "tips": recipe.get("tips") or [],
+            "ingredients": details["ingredients"], "fridge": fridge,
+            "timed_steps": (recipe.get("time") or {}).get("timed_steps") or []}
+
+
+def home(session):
+    """홈 추천: 알레르기·식단에 맞지 않는 것을 빼고, 내 설정 점수 → 공감 수 순입니다."""
+    profile, diet = session.user_profile, session.diet
+    limit = {"15분 이내": 15, "30분 이내": 30}.get(profile.get("time"))
+    liked = [normalize(item) for item in session.profile.get("preferred_foods") or []]
+    disliked = {exclusion_key(item) for item in session.profile.get("disliked_ingredients") or []}
+    rows = []
+    for recipe in _catalog.get().values():
+        row = summary(recipe, diet)
+        if row["diet"]["status"] == "blocked":
+            continue
+        minutes, known = row["time"]["minutes"], row["time"]["time_known"]
+        taste = cuisine_score(row["cuisine"], session.preferences)
+        text = normalize(" ".join([recipe["recipe_name"], *(recipe.get("aliases") or []),
+                                   recipe.get("category") or "", recipe.get("cuisine") or ""]))
+        likes_food = any(item in text for item in liked)
+        match = compare_recipe_to_fridge(recipe["recipe_id"], fridge=session.fridge) if session.auth else None
+        share = match["present"] / match["total"] if match and match["total"] else 0
+        fits_time = bool(limit and known and minutes <= limit)
+        favorite = recipe["recipe_id"] in session.favorites
+        hated = bool(disliked & {exclusion_key(name) for name in row["art"]})
+        score = 2 * likes_food + (taste - NEUTRAL_SCORE) + favorite + 2 * share + fits_time - 2 * hated
+        if limit and known and minutes > limit:
+            score -= 1
+        row["badge"] = (["내 냉장고 재료 %d/%d" % (match["present"], match["total"]), "olive"] if share >= 0.5 else
+                        ["좋아하는 음식이에요", "pink"] if likes_food else
+                        ["즐겨찾기", "pink"] if favorite else
+                        [f"선호하는 {row['cuisine']}", "sage"] if taste > NEUTRAL_SCORE else
+                        [f"{profile['time']}로 만들어요", "olive"] if fits_time else
+                        [f"네이버 공감 {row['likes']}", "peach"] if row["likes"] else
+                        [row["category"] or "네이버 블로그 레시피", "sand"])
+        rows.append((score, row["likes"] or 0, row))
+    rows.sort(key=lambda item: (-item[0], -item[1]))
+    return [row for _, _, row in rows]

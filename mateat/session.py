@@ -4,6 +4,7 @@ import threading
 import time
 
 from . import user_store
+from .diet import DEFAULT, DietFilter
 from .fridge import DEFAULT_FRIDGE
 from .user_store import UserStoreError
 
@@ -26,6 +27,10 @@ class Session:
         self.auth_changed = False  # 로그인 유지 쿠키(refresh 토큰)를 다시 보내야 하는지
         self.profile = {}        # username, preferred_foods, disliked_ingredients
         self.preferences = {}    # 요리 유형 → 1~5점
+        self.user_profile = dict(DEFAULT)  # 프로필 화면의 값(이름, 경험, 식단, 알레르기 등)
+        self._diet = None
+        self.design = {}         # 냉장고 꾸미기
+        self.layout = {}         # 재료 → (선반, 순서)
         self.recipes = {}        # recipe_id → 레시피북 항목(요리 횟수, 저장, 별점, 메모, 즐겨찾기)
 
     def switch_user(self, auth):
@@ -33,7 +38,8 @@ class Session:
         self.fridge = dict(DEFAULT_FRIDGE)
         self.fridge_revision = 0
         self.turns, self.exclusions, self.candidates, self.profile = {}, {}, {}, {}
-        self.preferences, self.recipes = {}, {}
+        self.preferences, self.recipes, self.design, self.layout = {}, {}, {}, {}
+        self.user_profile, self._diet = dict(DEFAULT), None
         self.auth = auth
         self.auth_changed = True
         if auth:
@@ -64,6 +70,35 @@ class Session:
         self.profile = {key: state[key] for key in ("username", "preferred_foods", "disliked_ingredients")}
         self.preferences = state.get("cuisine_preferences") or {}  # SQL을 다시 실행하기 전에는 없습니다.
         self.recipes = {row["recipe_id"]: row for row in state.get("recipes") or []}
+        self.user_profile = {**DEFAULT, **(state.get("profile") or {})}
+        self._diet = None
+        self.design = state.get("fridge_design") or {}
+        self.layout = {item["name"]: (item["shelf"], item["position"]) for item in state["fridge"]
+                       if item.get("shelf") is not None}
+
+    @property
+    def diet(self):
+        """알레르기·식단 필터. 분류표 조회가 있어 요청마다 한 번만 만듭니다."""
+        if self._diet is None:
+            self._diet = DietFilter(self.user_profile)
+        return self._diet
+
+    def save_profile(self, profile, preferred, disliked, cuisines):
+        self.apply_state(user_store.rpc(self.token(), "set_profile", {
+            "p_profile": profile, "p_preferred_foods": preferred,
+            "p_disliked_ingredients": disliked, "p_cuisines": cuisines,
+        }))
+
+    def save_design(self, design):
+        if self.auth:
+            user_store.rpc(self.token(), "set_fridge_design", {"p_design": design})
+        self.design = design
+
+    def save_layout(self, layout):
+        if self.auth:
+            user_store.rpc(self.token(), "set_fridge_layout", {"p_layout": [
+                {"name": name, "shelf": shelf, "position": position} for name, (shelf, position) in layout.items()]})
+        self.layout = layout
 
     @property
     def favorites(self):

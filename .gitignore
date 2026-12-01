@@ -30,6 +30,7 @@
 !/supabase/recipe_v3_example.json
 !/supabase/setup_read_access.sql
 !/supabase/user_fridge.sql
+!/supabase/ingredient_tags.sql
 
 # MATEat 에이전트 화면과 모듈
 !/start_mateat.command
@@ -39,7 +40,11 @@
 !/mateat/assets/
 /mateat/assets/*
 !/mateat/assets/catalog_rules.json
-!/mateat/assets/mateat_demo.html
+!/mateat/assets/index.html
+!/mateat/assets/app.css
+!/mateat/assets/app.js
+!/mateat/assets/logo.png
+!/mateat/assets/logo_ivory.png
 
 # 이전 챗봇 소스와 화면
 !/others/
