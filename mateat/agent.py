@@ -64,6 +64,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
 답변 규칙
 - 검색 도구가 반환한 후보 순서를 유지하세요. 요리 유형 선호도와 즐겨찾기가 이미 반영된 순서입니다. 아래에 '좋아하는 음식'이 있으면 그 음식에 가까운 후보만 앞으로 옮길 수 있습니다.
 - 냉장고 후보는 fridge.covered == fridge.total이면 지금 만들 수 있는 메뉴, 작으면 부분 충족 후보로 소개하고 fridge.details의 부족 재료를 알려 주세요.
+- 부족한 재료는 도구가 준 재료 이름을 바꾸지 말고 쉼표로 나열하세요. URL은 쓰지 마세요(앱이 재료 이름에 구매 링크를 붙입니다).
 - 검색 결과의 time_known이 false인 레시피는 '조리 시간 미확인'이라고 밝히세요.
 - 대체재는 lookup_substitution 결과(grounded_summary, substitutions, alternatives)에 있는 것만 말하세요.
 - 자료에 없는 양, 시간, 대체재는 추측하지 말고, 결과가 없으면 어떤 조건을 완화할지 물어보세요.

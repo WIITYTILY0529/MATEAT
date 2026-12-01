@@ -227,6 +227,26 @@ function source(parent, data) {
   a.href = data.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
   const p = node('p'); p.append(a); parent.append(p);
 }
+/* ---------- 부족한 재료 구매 링크 ---------- */
+const missingNames = new Set();  // 서버가 부족하다고 계산한 재료 이름. 냉장고가 바뀌면 비웁니다.
+const shopUrl = name => 'https://shopping.naver.com/logistics/search?q='+encodeURIComponent(name)+'&queryType=ac&tomorrowArrival=true&guaranteedDays=1';
+// 쉼표·콜론·줄 시작 등으로 구분된 항목이 재료 이름일 때만 링크로 바꿉니다('명란 비빔밥' 안의 '밥'은 제외).
+function linkify(parent, text) {
+  const names = [...missingNames].sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!names.length) { parent.append(text); return; }
+  const found = new RegExp('(^|[,:·•\\n(]\\s*|[-–—]\\s+|\\d\\.\\s+)('+names.join('|')+')(?=\\s*(?:$|[,\\n()·.]|\\d|없음|부족))', 'g');
+  let last = 0;
+  for (const m of text.matchAll(found)) {
+    const start = m.index + m[1].length;
+    const a = node('a', m[2]);
+    a.href = shopUrl(m[2]); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = '네이버 쇼핑에서 '+m[2]+' 찾기';
+    parent.append(text.slice(last, start), a); last = start + m[2].length;
+  }
+  parent.append(text.slice(last));
+}
+function linkedNode(tag, text) { const el = node(tag); linkify(el, text); return el; }
+function noteMissing(row) { for (const name of row?.missing || []) missingNames.add(name); }
+
 async function api(path, options) {
   let res;
   try {
@@ -355,12 +375,13 @@ function pick(id, name) {
     recipe = data.recipe; index = 0;
     recipe.steps.sort((a,b) => a.order-b.order);
     $('name').textContent = recipe.recipe_name; $('source').replaceChildren(); source($('source'), recipe.source);
+    noteMissing(data.comparison);
     const cmp = data.comparison.details.join(', ') || '필수 재료가 모두 충분합니다.';
-    $('ingredients').replaceChildren(node('p', recipe.ingredients.map(i=>[i.name,i.amount_raw].filter(Boolean).join(' ')).join(', ')), node('p', cmp));
+    $('ingredients').replaceChildren(node('p', recipe.ingredients.map(i=>[i.name,i.amount_raw].filter(Boolean).join(' ')).join(', ')), linkedNode('p', cmp));
     $('cook').hidden = false;
     $('ask').placeholder = '예: 돼지고기는 얼마나 부족해?';
     const parts = [node('p', '「'+recipe.recipe_name+'」 조리를 시작할게요. 총 '+recipe.steps.length+'단계입니다. 아래 카드에서 단계를 넘기며 궁금한 점을 물어보세요.')];
-    parts.push(node('h4','냉장고 비교'), node('p', cmp));
+    parts.push(node('h4','냉장고 비교'), linkedNode('p', cmp));
     const holder = node('div'); source(holder, recipe.source); parts.push(...holder.childNodes);
     bubble('bot', parts);
     drawStep();
@@ -379,20 +400,22 @@ function list(parts, title, rows) {
     for (const s of item.substitutions || []) card.append(node('p', s.original_ingredient+' → '+s.substitutes.join(', ')+' · '+s.evidence_text));
     if (item.recipe_summary) card.append(node('p', item.recipe_summary));
     const score = item.fridge || item;
-    if (score.total != null) card.append(node('p', '필요량 충족 '+score.covered+'/'+score.total+' · '+score.details.join(', ')));
+    if (score.total != null) card.append(linkedNode('p', '필요량 충족 '+score.covered+'/'+score.total+' · '+score.details.join(', ')));
     source(card, item.source); parts.push(card);
   }
 }
 function richText(text) {
   // 모델 답변의 **굵게**만 굵은 글씨로 바꿉니다. 나머지는 textContent로 넣어 HTML로 해석되지 않게 합니다.
   const p = node('p');
-  text.split(/\*\*(.+?)\*\*/gs).forEach((part, i) => p.append(i % 2 ? node('strong', part) : document.createTextNode(part)));
+  text.split(/\*\*(.+?)\*\*/gs).forEach((part, i) => { const el = i % 2 ? node('strong') : p; linkify(el, part); if (i % 2) p.append(el); });
   return p;
 }
 function render(data) {
   const parts = [];
-  if (data.answer) parts.push(richText(data.answer));
   const results = data.results || [];
+  for (const [, , result] of results) for (const row of [].concat(result)) { noteMissing(row); noteMissing(row?.fridge); }
+  (data.ranked || []).forEach(noteMissing);
+  if (data.answer) parts.push(richText(data.answer));
   let emptySearch = false;
   const trace = node('details'); trace.append(node('summary', '도구 호출 기록 ('+results.length+')'));
   const notice = {max_steps: '도구 호출 한도에 도달해 지금까지 찾은 결과로 답했어요.',
@@ -402,7 +425,7 @@ function render(data) {
     trace.append(node('pre', name+' '+JSON.stringify(args, null, 2)));
     if (result && result.error) { trace.append(node('pre', '⚠ 오류(모델에 전달 후 재시도): '+result.error)); continue; }
     if (name === 'list_fridge_items') parts.push(node('p', result.map(i=>i.name+' '+i.amount+i.unit).join(', ') || '냉장고가 비어 있습니다.'));
-    if (name === 'compare_recipe_to_fridge') parts.push(node('p', result.details.join(', ') || '필수 재료가 모두 충분합니다.'));
+    if (name === 'compare_recipe_to_fridge') parts.push(linkedNode('p', result.details.join(', ') || '필수 재료가 모두 충분합니다.'));
     if (name === 'lookup_substitution') {
       for (const s of result.substitutions) parts.push(node('p', s.original_ingredient+' → '+s.substitutes.join(', ')+' · '+s.evidence_text));
       list(parts, result.kind === 'same_menu' ? '같은 메뉴의 대체재 출처' : '해당 재료 없이 만드는 레시피', result.alternatives);
@@ -550,6 +573,7 @@ $('fridgeForm').onsubmit = event => {
 };
 
 function renderInventory(items) {
+  missingNames.clear();
   if (!items.length) {
     $('inventory').replaceChildren(node('li', '냉장고가 비어 있습니다.'));
     return;

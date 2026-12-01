@@ -34,9 +34,12 @@ def compare_fridge(recipe, fridge):
     covered = 0
     present = 0
     details = []
+    missing = []  # 없거나 모자라서 사야 하는 재료 이름(화면에서 구매 링크를 붙입니다). 물은 뺍니다.
     for key, (name, items) in required.items():
         if key not in fridge or fridge[key][0] <= 0:
             details.append(f"{name} 없음")
+            if key != "물":
+                missing.append(name)
             continue
         present += 1
         stock, unit = base_amount(*fridge[key])
@@ -48,8 +51,10 @@ def compare_fridge(recipe, fridge):
             covered += 1
         else:
             details.append(f"{name} {needed - stock:g}{unit} 부족")
+            if key != "물":
+                missing.append(name)
     total = len(required)
-    return covered, present, total, details
+    return covered, present, total, details, missing
 
 
 def list_fridge_items(*, fridge=None):
@@ -63,7 +68,7 @@ def list_fridge_items(*, fridge=None):
 def compare_recipe_to_fridge(recipe_id, *, fridge=None):
     recipe = get_recipe(recipe_id)
     fridge = DEFAULT_FRIDGE if fridge is None else fridge
-    covered, present, total, details = compare_fridge(recipe, fridge)
+    covered, present, total, details, missing = compare_fridge(recipe, fridge)
     return {
         "recipe_id": recipe_id,
         "recipe_name": recipe["recipe_name"],
@@ -72,6 +77,7 @@ def compare_recipe_to_fridge(recipe_id, *, fridge=None):
         "present": present,
         "total": total,
         "details": details,
+        "missing": missing,
         "source": recipe.get("source") or {},
     }
 
