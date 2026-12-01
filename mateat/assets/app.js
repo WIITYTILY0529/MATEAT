@@ -281,17 +281,24 @@ function pauseVoice() { const v = S.voice, android = /Android/.test(navigator.us
 if (canSpeak) speechSynthesis.onvoiceschanged = () => { if (S.cur === 'A7' && !S.voice.ok && koVoice()) speakStep(); };
 
 /* A8 요리 완료 */
+// 재고와 환산할 수 있는 단위. 예전에 저장한 단위(모, 대 등)는 그 단위로만 뺍니다.
+const unitsFor = u => ['g', 'kg'].includes(u) ? ['g', 'kg'] : ['ml', 'L', 'l'].includes(u) ? ['ml', 'L'] : [u];
+const inUnit = (amount, from, to) => { const k = u => u === 'kg' || u === 'L' || u === 'l' ? 1000 : 1; return +(amount * k(from) / k(to)).toFixed(6); };
+function leftText(name) { const u = S.cook.used[name], it = itemOf(name), left = +(inUnit(it.amount, it.unit, u.unit) - u.amount).toFixed(6);
+  return !(u.amount > 0) ? '사용량을 적어 주세요' : left < 0 ? `${amountText(it)}만 있어요` : left === 0 ? '다 써서 냉장고에서 빠져요' : `남는 양 ${left}${u.unit}`; }
+function useRow(s) { const u = S.cook.used[s.name], n = esc(s.name);
+  return `<div class="use"><button class="chk ${u ? 'on' : ''}" data-act="used" data-n="${n}" aria-pressed="${!!u}"><span class="cb">${svg(P.check, 16)}</span><span class="t" style="text-decoration:none">${n} <em>${esc(amountText(s))}</em></span></button>${!u ? '' : `<div class="userow">${u.unit === '개' ? `<button class="btn sm2" data-act="usedStep" data-n="${n}" data-d="-1" aria-label="${n} 하나 줄이기">−</button>` : ''}<input class="in1" type="number" inputmode="decimal" step="any" min="0" value="${u.amount}" data-used="${n}" aria-label="${n} 사용량">${u.unit === '개' ? `<button class="btn sm2" data-act="usedStep" data-n="${n}" data-d="1" aria-label="${n} 하나 늘리기">＋</button>` : ''}${unitsFor(s.unit).length > 1 ? `<select class="in1" data-usedunit="${n}" aria-label="${n} 단위">${unitsFor(s.unit).map(x => `<option ${x === u.unit ? 'selected' : ''}>${x}</option>`).join('')}</select>` : `<span class="uu">${esc(u.unit)}</span>`}<button class="btn sm2" data-act="usedAll" data-n="${n}">전부</button></div><small class="left" data-left="${n}">${esc(leftText(s.name))}</small>`}</div>`; }
 F.A8 = () => { const c = S.cook, d = c.done, end = c.end;
   if (end) return `<div class="sc" data-sc><div class="done"><span class="ring">${svg(P.check, 28)}</span><div><h3>잘 먹겠습니다!</h3><p>${esc(c.r.recipe_name)}${end.cook_count ? ` · ${end.cook_count}번째 요리` : ''}</p></div></div>
 ${c.ask ? `<div class="blk"><h5>즐겨찾기에 추가할까요?</h5><p>이 레시피를 ${end.cook_count}번 요리했어요.</p><div class="rowb"><button class="btn pri" data-act="favYes">즐겨찾기에 추가</button><button class="btn" data-act="favNo">나중에</button></div></div>` : ''}
-<div class="blk">${c.used.length ? `<p>냉장고에서 ${esc(josa(c.used.join(', '), '을', '를'))} 정리했어요.</p>` : ''}<div class="rowb">${S.user ? '<button class="btn pri" data-go="B7">레시피북 보기</button>' : ''}<button class="btn" data-go="A1">홈으로</button></div></div></div>`;
-  const stock = d.ingredients.flatMap(i => i.stock.map(s => s.name)).filter((n, i, a) => a.indexOf(n) === i);
+<div class="blk">${Object.keys(c.used).length ? `<p>냉장고에서 ${esc(Object.entries(c.used).map(([n, u]) => `${n} ${u.amount}${u.unit}`).join(', '))}만큼 뺐어요.</p>` : ''}<div class="rowb">${S.user ? '<button class="btn pri" data-go="B7">레시피북 보기</button>' : ''}<button class="btn" data-go="A1">홈으로</button></div></div></div>`;
+  const stock = [...new Map(d.ingredients.flatMap(i => i.stock).map(s => [s.name, s])).values()];
   return `<div class="sc" data-sc>
 <div class="done"><span class="ring">${svg(P.check, 28)}</span><div><h3>요리가 완성됐어요!</h3><p>${esc(c.r.recipe_name)} · ${timeText(c.r)}</p></div></div>
 ${d.logged_in ? `<div class="blk"><h5>이 레시피는 어땠나요?</h5><div class="stars" id="stars">${[1, 2, 3, 4, 5].map(i => `<button data-act="star" data-n="${i}" class="${i <= c.rating ? 'on' : ''}" aria-label="별 ${i}개">${STAR}</button>`).join('')}</div><textarea class="fb" id="fb" placeholder="다음에 참고할 메모를 남겨 보세요" aria-label="메모" maxlength="200">${esc(c.note)}</textarea></div>
 <div class="blk"><h5>나의 레시피북에 저장할까요?</h5><div class="rowb"><button class="btn ${c.save ? 'pri' : ''}" data-act="save" data-v="1" aria-pressed="${c.save}">레시피 저장</button><button class="btn ${c.save ? '' : 'pri'}" data-act="save" data-v="" aria-pressed="${!c.save}">저장 안 함</button></div></div>`
     : '<div class="blk"><h5>레시피북</h5><p>로그인하면 레시피북에 저장하고 요리 횟수를 기록할 수 있어요.</p></div>'}
-<div class="blk" id="cons"><h5>냉장고 재료 업데이트</h5>${stock.length ? `<p>다 쓴 재료를 고르면 내 냉장고에서 빠져요.</p><div class="cgrid">${stock.map(n => `<button class="chk ${c.used.includes(n) ? 'on' : ''}" data-act="used" data-n="${esc(n)}" aria-pressed="${c.used.includes(n)}"><span class="cb">${svg(P.check, 16)}</span><span class="t" style="text-decoration:none">${esc(n)} <em>${esc(amountText(itemOf(n)))}</em></span></button>`).join('')}</div>` : '<p>이 레시피에 쓰인 재료 중 내 냉장고에 있는 재료가 없어요.</p>'}</div>
+<div class="blk" id="cons"><h5>냉장고 재료 업데이트</h5>${stock.length ? `<p>쓴 재료를 누르고 사용량을 적어 주세요. 쓴 만큼 냉장고에서 빠져요.</p><div class="uses">${stock.map(useRow).join('')}</div>` : '<p>이 레시피에 쓰인 재료 중 내 냉장고에 있는 재료가 없어요.</p>'}</div>
 ${c.err ? `<p class="errp" role="alert">${esc(c.err)}</p>` : ''}</div>
 <div class="dock"><button class="btn pri" data-act="complete" ${S.busy ? 'disabled' : ''}>완료</button><button class="btn" data-go="A6">돌아가기</button></div>`; };
 
@@ -467,7 +474,7 @@ async function changeItem(change, banner) {
 }
 async function finish() { await busy(async () => {
   const c = S.cook; c.done = await api('/api/fridge/complete?id=' + encodeURIComponent(c.r.recipe_id));
-  const b = c.done.book; c.save = !!(b && b.saved_at); c.rating = (b && b.rating) || 0; c.note = (b && b.note) || ''; c.used = []; c.err = '';
+  const b = c.done.book; c.save = !!(b && b.saved_at); c.rating = (b && b.rating) || 0; c.note = (b && b.note) || ''; c.used = {}; c.err = '';
   go('A8');
 }); }
 async function login(path) {
@@ -498,10 +505,15 @@ const A = {
   finish() { finish(); },
   star(d) { S.cook.rating = +d.n; S.cook.save = true; S.cook.note = $('#fb').value; render(true); },
   save(d) { S.cook.save = !!d.v; S.cook.note = $('#fb').value; render(true); },
-  used(d) { const u = S.cook.used, i = u.indexOf(d.n); i < 0 ? u.push(d.n) : u.splice(i, 1); if ($('#fb')) S.cook.note = $('#fb').value; render(true); },
+  used(d) { const u = S.cook.used, it = itemOf(d.n); if (u[d.n]) delete u[d.n]; else {
+      const unit = unitsFor(it.unit)[0], row = S.cook.done.ingredients.flatMap(i => i.stock).find(s => s.name === d.n);
+      u[d.n] = { unit, amount: row.suggest ?? inUnit(it.amount, it.unit, unit) }; }
+    if ($('#fb')) S.cook.note = $('#fb').value; render(true); },
+  usedStep(d) { const u = S.cook.used[d.n], max = itemOf(d.n).amount; u.amount = Math.max(1, Math.min(max, Math.floor(u.amount || 0) + +d.d)); if ($('#fb')) S.cook.note = $('#fb').value; render(true); },
+  usedAll(d) { const u = S.cook.used[d.n], it = itemOf(d.n); u.amount = inUnit(it.amount, it.unit, u.unit); if ($('#fb')) S.cook.note = $('#fb').value; render(true); },
   async complete() { const c = S.cook; if ($('#fb')) c.note = $('#fb').value;
     if (S.busy) return; S.busy = true; c.err = ''; render(true);
-    try { c.end = await api('/api/fridge/complete', { recipe_id: c.r.recipe_id, revision: c.done.revision, used_up: c.used, save: !!c.save, rating: c.rating || null, note: c.note.trim() });
+    try { c.end = await api('/api/fridge/complete', { recipe_id: c.r.recipe_id, revision: c.done.revision, used: c.used, save: !!c.save, rating: c.rating || null, note: c.note.trim() });
       setItems(c.end.items); c.ask = c.end.ask_favorite; delete S.mods[c.r.recipe_id]; S.home = null; S.fresh = c.save ? c.r.recipe_id : null; }
     catch (e) { c.err = e.message; }
     S.busy = false; if (S.cur === 'A8') render(!!c.err); if (c.err) { const s = $('[data-sc]', app); s.scrollTop = s.scrollHeight; } },
@@ -544,9 +556,13 @@ document.addEventListener('submit', e => { const f = e.target.dataset.form; if (
   if (f === 'login') login('/api/login');
   if (f === 'editItem') changeItem({ action: 'save', name: S.sel, amount: $('#amt').valueAsNumber, unit: $('#unit').value }, `${S.sel} 수량을 바꿨어요`);
   if (f === 'addItem') { const name = $('#ing4').value.trim(); changeItem({ action: 'save', name, amount: $('#amt').valueAsNumber, unit: $('#unit').value }, `${josa(name, '을', '를')} 냉장고에 넣었어요`); } });
-document.addEventListener('input', e => { const d = e.target.dataset; if (d.in) S.draft[d.in] = e.target.value; if (e.target.id === 'ing4') renderSug();
+document.addEventListener('input', e => { const d = e.target.dataset;
+  if (d.used) { S.cook.used[d.used].amount = e.target.valueAsNumber || 0; e.target.closest('.use').querySelector('.left').textContent = leftText(d.used); }
+  if (d.in) S.draft[d.in] = e.target.value; if (e.target.id === 'ing4') renderSug();
   if (e.target.id === 'fb' && e.target.value.trim() && !S.cook.save) { S.cook.save = true; S.cook.note = e.target.value; const at = e.target.selectionStart; render(true); $('#fb').focus(); $('#fb').setSelectionRange(at, at); } });
-document.addEventListener('change', e => { const c = e.target.dataset.cuisine; if (c) { const v = +e.target.value; v ? S.draft.cuisines[c] = v : delete S.draft.cuisines[c]; } });
+document.addEventListener('change', e => { const n = e.target.dataset.usedunit;
+  if (n) { const u = S.cook.used[n]; u.amount = inUnit(u.amount, u.unit, e.target.value); u.unit = e.target.value; if ($('#fb')) S.cook.note = $('#fb').value; render(true); return; }
+  const c = e.target.dataset.cuisine; if (c) { const v = +e.target.value; v ? S.draft.cuisines[c] = v : delete S.draft.cuisines[c]; } });
 document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('prep') && S.cook) S.cook.prepOpen = e.target.open; }, true);
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.dataset.enter) { e.preventDefault(); A.da({ k: e.target.dataset.enter }); }

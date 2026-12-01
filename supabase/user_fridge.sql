@@ -166,18 +166,21 @@ BEGIN
     WHERE user_id = auth.uid();
 END $$;
 
--- 요리 완료: 다 쓴 재료 삭제와 요리 횟수 기록을 한 번에 합니다. 항상 냉장고 버전을 올려서
+-- 요리 완료: 다 쓴 재료 삭제, 쓰고 남은 수량(p_upserts) 저장과 요리 횟수 기록을 한 번에 합니다. 항상 냉장고 버전을 올려서
 -- 같은 완료 요청이 두 번 와도 두 번째는 409로 거절됩니다.
 -- 3번째부터, 즐겨찾기가 아니고 아직 묻지 않은 레시피면 ask_favorite = true를 한 번만 돌려줍니다.
+-- p_upserts는 생략할 수 있어 이전 앱의 호출도 그대로 동작합니다.
+DROP FUNCTION IF EXISTS mateat_mock.cook_complete(integer, text[], text, boolean, integer, text);
 CREATE OR REPLACE FUNCTION mateat_mock.cook_complete(
-    p_revision integer, p_deletes text[], p_recipe_id text, p_save boolean, p_rating integer, p_note text)
+    p_revision integer, p_deletes text[], p_recipe_id text, p_save boolean, p_rating integer, p_note text,
+    p_upserts jsonb DEFAULT '[]')
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
 DECLARE
     uid uuid := auth.uid();
     ask boolean;
 BEGIN
-    PERFORM mateat_mock.fridge_apply(p_revision, '[]'::jsonb, p_deletes);
+    PERFORM mateat_mock.fridge_apply(p_revision, p_upserts, p_deletes);
     INSERT INTO mateat_mock.user_recipes AS r (user_id, recipe_id, cook_count, last_cooked_at)
     VALUES (uid, p_recipe_id, 1, now())
     ON CONFLICT (user_id, recipe_id) DO UPDATE SET cook_count = r.cook_count + 1, last_cooked_at = now();
@@ -255,9 +258,9 @@ REVOKE ALL ON FUNCTION mateat_mock.set_profile(jsonb, text[], text[], jsonb),
 GRANT EXECUTE ON FUNCTION mateat_mock.set_profile(jsonb, text[], text[], jsonb),
     mateat_mock.set_fridge_design(jsonb), mateat_mock.set_fridge_layout(jsonb) TO authenticated;
 
-REVOKE ALL ON FUNCTION mateat_mock.cook_complete(integer, text[], text, boolean, integer, text),
+REVOKE ALL ON FUNCTION mateat_mock.cook_complete(integer, text[], text, boolean, integer, text, jsonb),
     mateat_mock.recipe_mark(text, text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION mateat_mock.cook_complete(integer, text[], text, boolean, integer, text),
+GRANT EXECUTE ON FUNCTION mateat_mock.cook_complete(integer, text[], text, boolean, integer, text, jsonb),
     mateat_mock.recipe_mark(text, text) TO authenticated;
 
 REVOKE ALL ON FUNCTION mateat_mock.my_state(), mateat_mock.fridge_apply(integer, jsonb, text[]),

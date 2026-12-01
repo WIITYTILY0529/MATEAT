@@ -13,7 +13,8 @@ from .cards import home, recipe_card, summary
 from .catalog import ASSETS_DIR, get_recipe, has_recipe, recipe_catalog
 from .diet import validate_profile
 from .errors import AgentError, ConfigError, InputError
-from .fridge import compare_recipe_to_fridge, completion_ingredients, edit_stock, list_fridge_items
+from .fridge import (compare_recipe_to_fridge, completion_ingredients, edit_stock, list_fridge_items, suggest_used,
+                     use_stock)
 from .preferences import CUISINES, validate_preferences
 from .session import sessions
 from . import user_store
@@ -128,9 +129,13 @@ class DemoHandler(BaseHTTPRequestHandler):
                         recipe = get_recipe(recipe_id)
                         with session.fridge_lock:
                             if url.path == "/api/fridge/complete":
+                                rows = completion_ingredients(recipe, session.fridge)
+                                for row in rows:
+                                    row["stock"] = [{**item, "suggest": suggest_used(
+                                        recipe, item["name"], session.fridge[item["name"]])} for item in row["stock"]]
                                 result = {
                                     "revision": session.fridge_revision,
-                                    "ingredients": completion_ingredients(recipe, session.fridge),
+                                    "ingredients": rows,
                                     "logged_in": bool(session.auth),
                                     "book": session.recipes.get(recipe_id),
                                 }
@@ -295,7 +300,8 @@ class DemoHandler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             raise InputError("변경 요청 형식을 확인해 주세요.")
         recipe_id = data.get("recipe_id")
-        names = data.get("used_up")
+        names = data.get("used_up", [])
+        used = data.get("used", {})
         revision = data.get("revision")
         if not has_recipe(recipe_id):
             raise InputError("레시피를 찾을 수 없습니다.")
@@ -303,6 +309,8 @@ class DemoHandler(BaseHTTPRequestHandler):
             isinstance(name, str) and name for name in names
         ):
             raise InputError("재고 버전과 선택한 재료를 확인해 주세요.")
+        if not isinstance(used, dict) or set(used) & set(names):
+            raise InputError("사용한 재료를 확인해 주세요.")
         save, rating, note = data.get("save") is True, data.get("rating"), data.get("note") or None
         if rating is not None and (type(rating) is not int or not 1 <= rating <= 5):
             raise InputError("별점은 1~5점으로 입력해 주세요.")
@@ -316,16 +324,16 @@ class DemoHandler(BaseHTTPRequestHandler):
             else:
                 rows = completion_ingredients(get_recipe(recipe_id), session.fridge)
                 allowed = {item["name"] for row in rows for item in row["stock"]}
-                if not set(names) <= allowed:
-                    raise InputError("이 레시피와 연결된 냉장고 재료만 삭제할 수 있습니다.")
+                if not set(names) | set(used) <= allowed:
+                    raise InputError("이 레시피와 연결된 냉장고 재료만 바꿀 수 있습니다.")
+                updated = use_stock(session.fridge, used)
+                for name in set(names):
+                    del updated[name]
                 ask = False
                 if session.auth:
-                    ask = session.complete_cooking(recipe_id, sorted(set(names)), save, rating, note)
-                elif names:
-                    remaining = session.fridge.copy()
-                    for name in set(names):
-                        del remaining[name]
-                    session.commit_fridge(remaining)
+                    ask = session.complete_cooking(recipe_id, updated, save, rating, note)
+                elif updated != session.fridge:
+                    session.commit_fridge(updated)
                 status = 200
                 result = {"items": list_fridge_items(fridge=session.fridge), "ask_favorite": ask,
                           "cook_count": session.recipes.get(recipe_id, {}).get("cook_count")}

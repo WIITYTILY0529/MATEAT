@@ -104,12 +104,16 @@ class Session:
     def favorites(self):
         return {recipe_id for recipe_id, row in self.recipes.items() if row["favorite"]}
 
-    def complete_cooking(self, recipe_id, used_up, save, rating, note):
-        """다 쓴 재료를 지우고 요리 횟수를 셉니다. 즐겨찾기에 넣을지 물어볼 차례면 True입니다."""
-        state = user_store.rpc(self.token(), "cook_complete", {
-            "p_revision": self.fridge_revision, "p_deletes": used_up, "p_recipe_id": recipe_id,
-            "p_save": save, "p_rating": rating, "p_note": note,
-        })
+    def complete_cooking(self, recipe_id, updated, save, rating, note):
+        """쓴 재료를 반영하고 요리 횟수를 셉니다. 즐겨찾기에 넣을지 물어볼 차례면 True입니다."""
+        args = {"p_revision": self.fridge_revision, "p_recipe_id": recipe_id,
+                "p_deletes": sorted(name for name in self.fridge if name not in updated),
+                "p_save": save, "p_rating": rating, "p_note": note}
+        changed = [{"name": name, "amount": amount, "unit": unit}
+                   for name, (amount, unit) in updated.items() if self.fridge[name] != (amount, unit)]
+        if changed:
+            args["p_upserts"] = changed
+        state = user_store.rpc(self.token(), "cook_complete", args)
         self.apply_state(state)
         return state["ask_favorite"]
 

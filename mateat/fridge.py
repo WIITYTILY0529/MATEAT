@@ -117,6 +117,38 @@ def completion_ingredients(recipe, fridge):
             row["amounts"].append(ingredient["amount_raw"])
     return list(rows.values())
 
+def suggest_used(recipe, name, stock):
+    """레시피 분량을 재고의 기본 단위(g, ml, 개)로 환산한 사용량. 환산할 수 없으면 None입니다."""
+    key, (have, unit) = exclusion_key(name), base_amount(*stock)
+    items = [item for item in recipe["ingredients"]
+             if exclusion_key(item.get("normalized_name") or item["name"]) == key]
+    if not items or any(item.get("amount_value") is None or base_amount(1, item.get("unit"))[1] != unit for item in items):
+        return None
+    return min(have, round(sum(base_amount(item["amount_value"], item["unit"])[0] for item in items), 6))
+
+
+def use_stock(fridge, used):
+    """요리에 쓴 만큼 뺀 새 재고. 0이 된 재료는 지웁니다. used는 {이름: {amount, unit}}입니다."""
+    updated = fridge.copy()
+    for name, value in used.items():
+        stock, unit = fridge[name]
+        amount, used_unit = (value.get("amount"), value.get("unit")) if isinstance(value, dict) else (None, None)
+        if type(amount) not in (int, float) or not 0 < amount < 1e9 or not isinstance(used_unit, str):
+            raise InputError(f"{name}의 사용량은 0보다 큰 숫자로 입력해 주세요.")
+        have, base = base_amount(stock, unit)
+        spent, spent_base = base_amount(amount, used_unit)
+        if base != spent_base:
+            raise InputError(f"{name}의 단위를 확인해 주세요.")
+        left = round(have - spent, 6)
+        if left < 0:
+            raise InputError(f"{name}은(는) {stock:g}{unit}만 있어요. 사용량을 확인해 주세요.")
+        if left:
+            updated[name] = (round(left / (have / stock), 9), unit)
+        else:
+            del updated[name]
+    return updated
+
+
 def edit_stock(fridge, data):
     """검증한 재고 변경을 새 사본에 적용합니다."""
     if not isinstance(data, dict):

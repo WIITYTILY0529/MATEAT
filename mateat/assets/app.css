@@ -581,3 +581,7 @@ a.tag{text-decoration:none}
 .errp{margin:10px 20px;color:var(--warn);font-size:14px}.login .errp{margin:0}
 .cgrid em{font-style:normal;color:var(--f-sub);font-size:12px}
 .prep[open]{max-height:236px;overflow-y:auto;flex:0 0 auto}
+.uses{display:grid;gap:10px;margin-bottom:4px}.use em{font-style:normal;color:var(--f-sub);font-size:12px}
+.userow{display:flex;gap:8px;align-items:center;margin:6px 0 2px 34px}
+.userow .in1{height:42px;margin:0;padding:0 10px;min-width:0;flex:1 1 60px}.userow select.in1{flex:0 0 68px}.userow .btn{flex:0 0 auto;padding-inline:12px}
+.use .left{display:block;margin-left:34px;color:var(--f-sub)}
