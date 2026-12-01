@@ -29,6 +29,27 @@ CREATE TABLE IF NOT EXISTS mateat_mock.user_fridge_items (
     PRIMARY KEY (user_id, name)
 );
 
+-- 레시피북: 요리한 횟수, 저장(saved_at), 별점·메모, 즐겨찾기. 저장하지 않은 레시피도 횟수를 셉니다.
+CREATE TABLE IF NOT EXISTS mateat_mock.user_recipes (
+    user_id uuid NOT NULL REFERENCES mateat_mock.user_profiles (user_id) ON DELETE CASCADE,
+    recipe_id text NOT NULL CHECK (length(recipe_id) BETWEEN 1 AND 40),
+    cook_count integer NOT NULL DEFAULT 0,
+    last_cooked_at timestamptz,
+    saved_at timestamptz,
+    rating integer CHECK (rating BETWEEN 1 AND 5),
+    note text CHECK (length(note) <= 200),
+    favorite boolean NOT NULL DEFAULT false,
+    favorite_asked boolean NOT NULL DEFAULT false,
+    PRIMARY KEY (user_id, recipe_id)
+);
+
+ALTER TABLE mateat_mock.user_recipes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON mateat_mock.user_recipes FROM anon, PUBLIC;
+GRANT SELECT, INSERT, UPDATE, DELETE ON mateat_mock.user_recipes TO authenticated;
+DROP POLICY IF EXISTS own_rows ON mateat_mock.user_recipes;
+CREATE POLICY own_rows ON mateat_mock.user_recipes FOR ALL TO authenticated
+    USING (user_id = (SELECT auth.uid())) WITH CHECK (user_id = (SELECT auth.uid()));
+
 ALTER TABLE mateat_mock.user_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mateat_mock.user_fridge_items ENABLE ROW LEVEL SECURITY;
 
@@ -64,6 +85,10 @@ BEGIN
         'preferred_foods', to_jsonb(profile.preferred_foods),
         'disliked_ingredients', to_jsonb(profile.disliked_ingredients),
         'cuisine_preferences', profile.cuisine_preferences,
+        'recipes', COALESCE((
+            SELECT jsonb_agg(to_jsonb(r) - 'user_id' ORDER BY r.favorite DESC, r.cook_count DESC, r.saved_at DESC)
+            FROM mateat_mock.user_recipes r WHERE r.user_id = uid
+        ), '[]'::jsonb),
         'revision', profile.fridge_revision,
         'fridge', COALESCE((
             SELECT jsonb_agg(jsonb_build_object('name', i.name, 'amount', i.amount, 'unit', i.unit)
@@ -130,9 +155,63 @@ BEGIN
     WHERE user_id = auth.uid();
 END $$;
 
+-- 요리 완료: 다 쓴 재료 삭제와 요리 횟수 기록을 한 번에 합니다. 항상 냉장고 버전을 올려서
+-- 같은 완료 요청이 두 번 와도 두 번째는 409로 거절됩니다.
+-- 3번째부터, 즐겨찾기가 아니고 아직 묻지 않은 레시피면 ask_favorite = true를 한 번만 돌려줍니다.
+CREATE OR REPLACE FUNCTION mateat_mock.cook_complete(
+    p_revision integer, p_deletes text[], p_recipe_id text, p_save boolean, p_rating integer, p_note text)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+    uid uuid := auth.uid();
+    ask boolean;
+BEGIN
+    PERFORM mateat_mock.fridge_apply(p_revision, '[]'::jsonb, p_deletes);
+    INSERT INTO mateat_mock.user_recipes AS r (user_id, recipe_id, cook_count, last_cooked_at)
+    VALUES (uid, p_recipe_id, 1, now())
+    ON CONFLICT (user_id, recipe_id) DO UPDATE SET cook_count = r.cook_count + 1, last_cooked_at = now();
+    IF p_save THEN
+        UPDATE mateat_mock.user_recipes
+        SET saved_at = COALESCE(saved_at, now()), rating = p_rating, note = p_note
+        WHERE user_id = uid AND recipe_id = p_recipe_id;
+    END IF;
+    UPDATE mateat_mock.user_recipes SET favorite_asked = true
+    WHERE user_id = uid AND recipe_id = p_recipe_id
+      AND cook_count >= 3 AND NOT favorite AND NOT favorite_asked;
+    ask := FOUND;
+    RETURN mateat_mock.my_state() || jsonb_build_object('ask_favorite', ask);
+END $$;
+
+-- 즐겨찾기 추가·해제, 레시피북에서 지우기(요리 횟수는 남김).
+CREATE OR REPLACE FUNCTION mateat_mock.recipe_mark(p_recipe_id text, p_action text)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION '로그인이 필요합니다.' USING ERRCODE = 'PT401';
+    END IF;
+    UPDATE mateat_mock.user_recipes SET
+        favorite = (p_action = 'favorite'),
+        -- 직접 해제한 레시피는 다시 묻지 않습니다.
+        favorite_asked = true,
+        saved_at = CASE WHEN p_action = 'remove' THEN NULL ELSE saved_at END,
+        rating = CASE WHEN p_action = 'remove' THEN NULL ELSE rating END,
+        note = CASE WHEN p_action = 'remove' THEN NULL ELSE note END
+    WHERE user_id = auth.uid() AND recipe_id = p_recipe_id;
+    RETURN mateat_mock.my_state();
+END $$;
+
+REVOKE ALL ON FUNCTION mateat_mock.cook_complete(integer, text[], text, boolean, integer, text),
+    mateat_mock.recipe_mark(text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION mateat_mock.cook_complete(integer, text[], text, boolean, integer, text),
+    mateat_mock.recipe_mark(text, text) TO authenticated;
+
 REVOKE ALL ON FUNCTION mateat_mock.my_state(), mateat_mock.fridge_apply(integer, jsonb, text[]),
     mateat_mock.set_preferences(text[], text[]), mateat_mock.set_cuisine_preferences(jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION mateat_mock.my_state(), mateat_mock.fridge_apply(integer, jsonb, text[]),
     mateat_mock.set_preferences(text[], text[]), mateat_mock.set_cuisine_preferences(jsonb) TO authenticated;
 
 COMMIT;
+
+-- API가 새 테이블과 함수를 바로 인식하게 합니다.
+NOTIFY pgrst, 'reload schema';

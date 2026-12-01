@@ -97,6 +97,16 @@ aside li{padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
 #account input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
 #account .note{font-size:14px;color:var(--muted);margin:0}
 #accountError{color:var(--warn);font-size:14px;margin:8px 0 0}
+#book{width:min(520px,calc(100% - 32px));max-height:85dvh;border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--paper);color:var(--ink)}
+#book::backdrop{background:#0005}
+#book .card{display:grid;gap:2px}
+#book .card p{margin:0}
+#bookError{color:var(--warn)}
+#bookSave{display:grid;gap:8px;margin:12px 0}
+#bookSave label{display:flex;align-items:center;gap:8px}
+#bookSave input[type=checkbox]{width:18px;height:18px;accent-color:var(--green);flex:none}
+#note{flex:1;min-width:0;padding:7px 9px;border:1px solid var(--line);border-radius:8px;font:inherit}
+#rating{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
 #preferencesDialog{width:min(520px,calc(100% - 32px));max-height:85dvh;border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--paper);color:var(--ink)}
 #preferencesDialog::backdrop{background:#0005}
 #preferencesError{color:var(--warn)}
@@ -119,6 +129,7 @@ aside li{padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
   <div class="head-tools">
     <label class="switch"><input type="checkbox" id="toggle"> 냉장고 사용</label>
     <button id="preferencesBtn" type="button">요리 선호도</button>
+    <button id="bookBtn" type="button">레시피북</button>
     <button id="fridgeBtn" type="button">내 냉장고</button>
     <button id="accountBtn" type="button">로그인</button>
   </div>
@@ -162,6 +173,12 @@ aside li{padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
 <div class="backdrop" id="backdrop"></div>
 <dialog id="completion" aria-labelledby="completionTitle">
   <h2 id="completionTitle">요리 완료</h2>
+  <div id="bookSave">
+    <label><input type="checkbox" id="saveToBook"> 나의 레시피북에 저장</label>
+    <label>별점 <select id="rating"><option value="0">선택 안 함</option><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select></label>
+    <label>메모 <input id="note" maxlength="200" placeholder="예: 다음에는 참기름을 조금만" autocomplete="off"></label>
+  </div>
+  <p class="meta" id="bookLogin">로그인하면 레시피북에 저장하고 요리 횟수를 기록할 수 있어요.</p>
   <p id="completionHelp"></p>
   <ul id="completionItems"></ul>
   <p id="completionError" role="alert"></p>
@@ -173,6 +190,12 @@ aside li{padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
   <div id="preferenceFields"></div>
   <p id="preferencesError" role="alert"></p>
   <div class="actions"><button id="cancelPreferences" type="button">닫기</button><button id="savePreferences" type="button" class="primary">저장</button></div>
+</dialog>
+<dialog id="book" aria-labelledby="bookTitle">
+  <h2 id="bookTitle">나의 레시피북</h2>
+  <div id="bookList"></div>
+  <p id="bookError" role="alert"></p>
+  <div class="actions"><button id="closeBook" type="button">닫기</button></div>
 </dialog>
 <dialog id="account" aria-labelledby="accountTitle">
   <h2 id="accountTitle">계정</h2>
@@ -312,7 +335,7 @@ async function task(label, action) {
   const wait = typing(label);
   try { await action(); }
   catch (err) { bubble('bot', err.message, 'error'); }
-  finally { wait.remove(); busy = false; controls(); if (!$('completion').open && !$('preferencesDialog').open && matchMedia('(min-width:761px)').matches) $('ask').focus(); }
+  finally { wait.remove(); busy = false; controls(); if (!$('completion').open && !$('preferencesDialog').open && !$('book').open && matchMedia('(min-width:761px)').matches) $('ask').focus(); }
 }
 
 /* ---------- 조리 단계 ---------- */
@@ -420,6 +443,9 @@ $('next').onclick = () => {
     task('완료 목록을 불러오는 중…', async () => {
       const data = await api('/api/fridge/complete?id='+encodeURIComponent(recipe.recipe_id));
       completionRevision = data.revision;
+      $('bookSave').hidden = !data.logged_in; $('bookLogin').hidden = data.logged_in;
+      $('saveToBook').checked = !!data.book?.saved_at;
+      $('rating').value = data.book?.rating || 0; $('note').value = data.book?.note || '';
       $('completionError').textContent = '';
       const hasStock = data.ingredients.some(ingredient => ingredient.stock.length);
       $('completionHelp').textContent = hasStock
@@ -457,21 +483,24 @@ $('saveCompletion').onclick = () => {
   const usedUp = Array.from($('completionItems').querySelectorAll('input:checked'), box => box.value);
   task('냉장고를 저장하는 중…', async () => {
     $('completionError').textContent = '';
+    let data;
     try {
-      const data = await api('/api/fridge/complete', {
+      data = await api('/api/fridge/complete', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({recipe_id: recipe.recipe_id, revision: completionRevision, used_up: usedUp}),
+        body: JSON.stringify({recipe_id: recipe.recipe_id, revision: completionRevision, used_up: usedUp,
+          save: $('saveToBook').checked, rating: Number($('rating').value) || null, note: $('note').value.trim()}),
       });
       renderInventory(data.items);
     } catch (error) {
       $('completionError').textContent = error.message;
       return;
     }
-    const name = recipe.recipe_name;
+    const name = recipe.recipe_name, id = recipe.recipe_id;
     $('completion').close();
     leaveCooking();
     bubble('bot', '「'+name+'」 요리를 마쳤어요.'+(usedUp.length ? ' 냉장고에서 '+usedUp.join(', ')+'을(를) 정리했어요.' : ''));
+    if (data.ask_favorite) askFavorite(id, name, data.cook_count);
   });
 };
 $('toggle').onchange = () => bubble('bot', $('toggle').checked ? '냉장고 재료를 고려해서 답변할게요.' : '냉장고 재료 없이 답변할게요.');
@@ -574,6 +603,58 @@ $('savePreferences').onclick = () => task('요리 선호도를 저장하는 중�
   $('preferencesDialog').close();
   bubble('bot', '요리 선호도를 저장했어요. 다음 추천부터 반영할게요.');
 });
+
+/* ---------- 레시피북 ---------- */
+const mark = (id, action) => api('/api/book', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({recipe_id: id, action})});
+function askFavorite(id, name, count) {
+  const row = node('div'); row.className = 'actions';
+  const yes = node('button', '즐겨찾기에 추가'), no = node('button', '나중에');
+  yes.type = no.type = 'button'; yes.className = 'primary';
+  yes.onclick = () => task('즐겨찾기에 추가하는 중…', async () => { await mark(id, 'favorite'); row.remove(); bubble('bot', '「'+name+'」을(를) 즐겨찾기에 추가했어요.'); });
+  no.onclick = () => { row.remove(); bubble('bot', '알겠어요. 레시피북에 저장한 레시피는 ☆를 눌러 언제든 추가할 수 있어요.'); };
+  row.append(yes, no);
+  bubble('bot', [node('p', '「'+name+'」을(를) '+count+'번 요리했어요. 즐겨찾기에 추가할까요?'), row]);
+}
+function renderBook(rows) {
+  const day = value => new Date(value).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'});
+  const change = (id, action) => task('레시피북을 저장하는 중…', async () => {
+    $('bookError').textContent = '';
+    try { renderBook((await mark(id, action)).recipes); } catch (error) { $('bookError').textContent = error.message; }
+  });
+  const section = (title, items) => {
+    const parts = [node('h4', title+' ('+items.length+')')];
+    for (const row of items) {
+      const card = node('div'); card.className = 'card';
+      const open = node('button', row.recipe_name); open.type = 'button';
+      open.onclick = () => { $('book').close(); pick(row.recipe_id, row.recipe_name); };
+      card.append(open, node('p', [row.cook_count+'번 요리', row.saved_at && day(row.saved_at)+' 저장', row.rating && '★'.repeat(row.rating)].filter(Boolean).join(' · ')));
+      if (row.note) card.append(node('p', '“'+row.note+'”'));
+      source(card, row.source);
+      const actions = node('div'); actions.className = 'actions';
+      const star = node('button', row.favorite ? '★ 즐겨찾기 해제' : '☆ 즐겨찾기'), remove = node('button', '지우기');
+      star.type = remove.type = 'button';
+      star.onclick = () => change(row.recipe_id, row.favorite ? 'unfavorite' : 'favorite');
+      remove.onclick = () => change(row.recipe_id, 'remove');
+      actions.append(star, remove); card.append(actions); parts.push(card);
+    }
+    return parts;
+  };
+  $('bookList').replaceChildren(...section('★ 즐겨찾기', rows.filter(r => r.favorite)), ...section('저장한 레시피', rows.filter(r => !r.favorite)));
+  controls();
+}
+$('bookBtn').onclick = () => {
+  if (!user) { $('accountError').textContent = '레시피북은 로그인한 뒤 쓸 수 있어요.'; $('account').showModal(); return; }
+  task('레시피북을 불러오는 중…', async () => {
+    const data = await api('/api/book');
+    $('bookError').textContent = '';
+    renderBook(data.recipes);
+    $('book').showModal();
+  });
+};
+$('closeBook').onclick = () => $('book').close();
+// 별점·메모를 쓰면 저장에 체크해 입력이 사라지지 않게 합니다.
+$('rating').onchange = $('note').oninput = () => { $('saveToBook').checked = true; };
+$('book').addEventListener('cancel', event => { if (busy) event.preventDefault(); });
 
 if (location.protocol === 'file:') {
   location.replace('http://127.0.0.1:8765/');

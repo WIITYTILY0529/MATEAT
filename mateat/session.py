@@ -26,13 +26,14 @@ class Session:
         self.auth_changed = False  # 로그인 유지 쿠키(refresh 토큰)를 다시 보내야 하는지
         self.profile = {}        # username, preferred_foods, disliked_ingredients
         self.preferences = {}    # 요리 유형 → 1~5점
+        self.recipes = {}        # recipe_id → 레시피북 항목(요리 횟수, 저장, 별점, 메모, 즐겨찾기)
 
     def switch_user(self, auth):
         """로그인·로그아웃. 이전 사용자의 냉장고와 대화가 남지 않게 비운 뒤 계정을 바꿉니다."""
         self.fridge = dict(DEFAULT_FRIDGE)
         self.fridge_revision = 0
         self.turns, self.exclusions, self.candidates, self.profile = {}, {}, {}, {}
-        self.preferences = {}
+        self.preferences, self.recipes = {}, {}
         self.auth = auth
         self.auth_changed = True
         if auth:
@@ -55,11 +56,30 @@ class Session:
         """로그인한 사용자의 냉장고·선호를 DB에서 읽습니다. 다른 기기에서 바꾼 내용도 반영됩니다."""
         if not self.auth:
             return
-        state = user_store.rpc(self.token(), "my_state", {})
+        self.apply_state(user_store.rpc(self.token(), "my_state", {}))
+
+    def apply_state(self, state):
         self.fridge = {item["name"]: (item["amount"], item["unit"]) for item in state["fridge"]}
         self.fridge_revision = state["revision"]
         self.profile = {key: state[key] for key in ("username", "preferred_foods", "disliked_ingredients")}
         self.preferences = state.get("cuisine_preferences") or {}  # SQL을 다시 실행하기 전에는 없습니다.
+        self.recipes = {row["recipe_id"]: row for row in state.get("recipes") or []}
+
+    @property
+    def favorites(self):
+        return {recipe_id for recipe_id, row in self.recipes.items() if row["favorite"]}
+
+    def complete_cooking(self, recipe_id, used_up, save, rating, note):
+        """다 쓴 재료를 지우고 요리 횟수를 셉니다. 즐겨찾기에 넣을지 물어볼 차례면 True입니다."""
+        state = user_store.rpc(self.token(), "cook_complete", {
+            "p_revision": self.fridge_revision, "p_deletes": used_up, "p_recipe_id": recipe_id,
+            "p_save": save, "p_rating": rating, "p_note": note,
+        })
+        self.apply_state(state)
+        return state["ask_favorite"]
+
+    def mark_recipe(self, recipe_id, action):
+        self.apply_state(user_store.rpc(self.token(), "recipe_mark", {"p_recipe_id": recipe_id, "p_action": action}))
 
     def save_preferences(self, scores):
         """요리 유형 선호도. 로그인했으면 DB에, 아니면 이 세션에만 저장합니다."""

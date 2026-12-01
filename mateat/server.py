@@ -96,6 +96,10 @@ class DemoHandler(BaseHTTPRequestHandler):
         try:
             if url.path == "/api/me":
                 return self.respond(200, self.account(self.session()))
+            if url.path == "/api/book":
+                session = self.book_session()
+                with recipe_catalog():
+                    return self.respond(200, {"recipes": self.book(session)})
             if url.path == "/api/cuisines":
                 return self.respond(200, {"cuisines": CUISINES, "preferences": self.session().preferences})
             if url.path == "/api/fridge":
@@ -111,6 +115,8 @@ class DemoHandler(BaseHTTPRequestHandler):
                                 result = {
                                     "revision": session.fridge_revision,
                                     "ingredients": completion_ingredients(recipe, session.fridge),
+                                    "logged_in": bool(session.auth),
+                                    "book": session.recipes.get(recipe_id),
                                 }
                             else:
                                 result = {"recipe": recipe, "comparison": compare_recipe_to_fridge(
@@ -125,7 +131,7 @@ class DemoHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         self._session = None
         if self.path not in ("/api/chat", "/api/fridge/complete", "/api/fridge",
-                             "/api/login", "/api/signup", "/api/logout", "/api/preferences", "/api/cuisines"):
+                             "/api/login", "/api/signup", "/api/logout", "/api/preferences", "/api/cuisines", "/api/book"):
             return self.respond(404, {"error": "없는 경로입니다."})
         origin = self.headers.get("Origin")
         hosts = {self.headers.get("Host", ""), self.headers.get("X-Forwarded-Host", "")} - {""}
@@ -143,6 +149,9 @@ class DemoHandler(BaseHTTPRequestHandler):
         try:
             if self.path in ("/api/login", "/api/signup", "/api/logout", "/api/preferences"):
                 return self.respond(200, self.account_change(data))
+            if self.path == "/api/book":
+                with recipe_catalog():
+                    return self.respond(200, {"recipes": self.mark_recipe(data)})
             if self.path == "/api/cuisines":
                 scores = validate_preferences(data.get("preferences") if isinstance(data, dict) else None)
                 self.session().save_preferences(scores)
@@ -174,6 +183,27 @@ class DemoHandler(BaseHTTPRequestHandler):
             log.exception("요청 처리 중 예기치 않은 오류")
             self.respond(500, {"error": "서버 내부 오류가 발생했습니다."})
 
+
+    def book_session(self):
+        session = self.session()
+        if not session.auth:
+            raise UserStoreError("레시피북은 로그인한 뒤 쓸 수 있어요.", 401)
+        return session
+
+    def book(self, session):
+        """즐겨찾기와 저장한 레시피. 카탈로그에서 없어진 레시피는 뺍니다."""
+        return [{**row, "recipe_name": get_recipe(row["recipe_id"])["recipe_name"],
+                 "source": get_recipe(row["recipe_id"]).get("source") or {}}
+                for row in session.recipes.values()
+                if (row["favorite"] or row["saved_at"]) and has_recipe(row["recipe_id"])]
+
+    def mark_recipe(self, data):
+        recipe_id, action = (data.get("recipe_id"), data.get("action")) if isinstance(data, dict) else (None, None)
+        session = self.book_session()
+        if action not in ("favorite", "unfavorite", "remove") or not has_recipe(recipe_id) or recipe_id not in session.recipes:
+            raise InputError("레시피북 변경 요청을 확인해 주세요.")
+        session.mark_recipe(recipe_id, action)
+        return self.book(session)
 
     def account_change(self, data):
         if not isinstance(data, dict):
@@ -209,6 +239,11 @@ class DemoHandler(BaseHTTPRequestHandler):
             isinstance(name, str) and name for name in names
         ):
             raise InputError("재고 버전과 선택한 재료를 확인해 주세요.")
+        save, rating, note = data.get("save") is True, data.get("rating"), data.get("note") or None
+        if rating is not None and (type(rating) is not int or not 1 <= rating <= 5):
+            raise InputError("별점은 1~5점으로 입력해 주세요.")
+        if note is not None and (not isinstance(note, str) or len(note) > 200):
+            raise InputError("메모는 200자까지 입력할 수 있어요.")
         session = self.session()
         with session.fridge_lock:
             if revision != session.fridge_revision:
@@ -219,13 +254,17 @@ class DemoHandler(BaseHTTPRequestHandler):
                 allowed = {item["name"] for row in rows for item in row["stock"]}
                 if not set(names) <= allowed:
                     raise InputError("이 레시피와 연결된 냉장고 재료만 삭제할 수 있습니다.")
-                if names:
+                ask = False
+                if session.auth:
+                    ask = session.complete_cooking(recipe_id, sorted(set(names)), save, rating, note)
+                elif names:
                     remaining = session.fridge.copy()
                     for name in set(names):
                         del remaining[name]
                     session.commit_fridge(remaining)
                 status = 200
-                result = {"items": list_fridge_items(fridge=session.fridge)}
+                result = {"items": list_fridge_items(fridge=session.fridge), "ask_favorite": ask,
+                          "cook_count": session.recipes.get(recipe_id, {}).get("cook_count")}
         self.respond(status, result)
 
 

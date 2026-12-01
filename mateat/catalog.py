@@ -60,7 +60,7 @@ _OMITTED = object()
 
 
 def search_recipes(include_ingredients=_OMITTED, exclude_ingredients=_OMITTED, dish_name=None,
-                   max_minutes=None, cooking_tools=_OMITTED, *, preferences=None):
+                   max_minutes=None, cooking_tools=_OMITTED, *, preferences=None, favorites=()):
     include_ingredients = [] if include_ingredients is _OMITTED else include_ingredients
     exclude_ingredients = [] if exclude_ingredients is _OMITTED else exclude_ingredients
     cooking_tools = [] if cooking_tools is _OMITTED else cooking_tools
@@ -76,10 +76,11 @@ def search_recipes(include_ingredients=_OMITTED, exclude_ingredients=_OMITTED, d
         matches = [row for row in matches if fits_time(row, max_minutes) and fits_tools(row, cooking_tools)]
         # 시간이 확인된 레시피를 먼저, 짧은 순으로 보여 주고 시간 미확인 레시피는 뒤로 보냅니다.
         matches.sort(key=lambda row: (not row["time_known"], row["minutes"] or 0))
-    if preferences:
+    if preferences or favorites:
         # 시간 제한을 준 경우 조리 시간이 확인된 후보를 우선합니다.
         matches.sort(key=lambda row: (max_minutes is not None and not row["time_known"],
-                                      -cuisine_score(row["cuisine"], preferences)))
+                                      -cuisine_score(row["cuisine"], preferences),
+                                      row["recipe_id"] not in favorites))
     return matches
 
 

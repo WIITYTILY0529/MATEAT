@@ -76,22 +76,23 @@ def compare_recipe_to_fridge(recipe_id, *, fridge=None):
     }
 
 
-def ranked_fridge_matches(matches, *, fridge=None, preferences=None):
+def ranked_fridge_matches(matches, *, fridge=None, preferences=None, favorites=()):
     ranked = [compare_recipe_to_fridge(item["recipe_id"], fridge=fridge) for item in matches]
     ranked = [row for row in ranked if row["present"]]
     ranked.sort(key=lambda row: (row["covered"] / row["total"],
                                  row["present"] / row["total"],
-                                 cuisine_score(row["cuisine"], preferences)), reverse=True)
+                                 cuisine_score(row["cuisine"], preferences),
+                                 row["recipe_id"] in favorites), reverse=True)
     return ranked
 
 
 def find_recipes_by_fridge(include_ingredients=_OMITTED, exclude_ingredients=_OMITTED, dish_name=None,
-                           max_minutes=None, cooking_tools=_OMITTED, *, fridge=None, preferences=None):
+                           max_minutes=None, cooking_tools=_OMITTED, *, fridge=None, preferences=None, favorites=()):
     matches = search_recipes(include_ingredients, exclude_ingredients, dish_name, max_minutes, cooking_tools)
     by_id = {item["recipe_id"]: item for item in matches}
     return [
         {**by_id[row["recipe_id"]], "fridge": row}
-        for row in ranked_fridge_matches(matches, fridge=fridge, preferences=preferences)
+        for row in ranked_fridge_matches(matches, fridge=fridge, preferences=preferences, favorites=favorites)
     ]
 
 

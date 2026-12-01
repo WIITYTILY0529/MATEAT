@@ -62,7 +62,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
 - recipe_id는 검색 결과에 나온 값만 사용하세요.
 
 답변 규칙
-- 검색 도구가 반환한 후보 순서를 유지하세요. 요리 유형 선호도가 이미 반영된 순서입니다. 아래에 '좋아하는 음식'이 있으면 그 음식에 가까운 후보만 앞으로 옮길 수 있습니다.
+- 검색 도구가 반환한 후보 순서를 유지하세요. 요리 유형 선호도와 즐겨찾기가 이미 반영된 순서입니다. 아래에 '좋아하는 음식'이 있으면 그 음식에 가까운 후보만 앞으로 옮길 수 있습니다.
 - 냉장고 후보는 fridge.covered == fridge.total이면 지금 만들 수 있는 메뉴, 작으면 부분 충족 후보로 소개하고 fridge.details의 부족 재료를 알려 주세요.
 - 검색 결과의 time_known이 false인 레시피는 '조리 시간 미확인'이라고 밝히세요.
 - 대체재는 lookup_substitution 결과(grounded_summary, substitutions, alternatives)에 있는 것만 말하세요.
@@ -110,10 +110,11 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
     seen_calls = set()
     fridge = session.fridge
     handlers = {
-        "search_recipes": partial(search_recipes, preferences=session.preferences),
+        "search_recipes": partial(search_recipes, preferences=session.preferences, favorites=session.favorites),
         "list_fridge_items": partial(list_fridge_items, fridge=fridge),
         "compare_recipe_to_fridge": partial(compare_recipe_to_fridge, fridge=fridge),
-        "find_recipes_by_fridge": partial(find_recipes_by_fridge, fridge=fridge, preferences=session.preferences),
+        "find_recipes_by_fridge": partial(find_recipes_by_fridge, fridge=fridge, preferences=session.preferences,
+                                          favorites=session.favorites),
         "get_recipe_details": recipe_details,
     }
 
@@ -287,7 +288,7 @@ def chat_result(data, session=None):
                     if name == "search_recipes":
                         general[rid] = row
     ranked = ranked_fridge_matches(
-        general.values(), fridge=session.fridge, preferences=session.preferences
+        general.values(), fridge=session.fridge, preferences=session.preferences, favorites=session.favorites
     ) if use_fridge else []
     shown = ranked or list(candidates.values())
     session.record(selected or "main", compact_turn(turn, answer, shown),
