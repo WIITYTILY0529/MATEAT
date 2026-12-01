@@ -72,6 +72,22 @@ FRIDGE_TOOLS = [
         "예: '냉장고 재료로 돼지고기 없이' → {\"exclude_ingredients\": [\"돼지고기\"]}",
         SEARCH_FIELDS, optional_fields=SEARCH_FIELDS,
     ),
+    tool_schema(
+        "propose_fridge_changes",
+        "사용자가 냉장고 재고에 재료를 등록·삭제하거나 수량을 바꿔 달라고 할 때 변경안을 미리 보여 준다. "
+        "한 번의 요청에 포함된 변경을 모두 한 호출에 넣는다. 레시피에서 재료를 빼거나 바꾸는 요청에는 쓰지 않는다. "
+        "추가할 수량이나 단위를 모르면 먼저 물어본다. 사용자가 이미 확인한다고 말해도 도구는 미리보기만 만든다.",
+        {"changes": {"type": "array", "minItems": 1, "items": {
+            "type": "object", "additionalProperties": False, "required": ["action", "name", "amount", "unit"],
+            "properties": {
+                "action": {"type": "string", "enum": ["add", "update", "delete"], "description":
+                           "add는 지정량을 더함, update는 보유량을 지정량으로 설정, delete는 해당 항목 전체를 삭제."},
+                "name": {**TEXT, "description": "냉장고 재료 이름."},
+                "amount": {"type": ["number", "null"], "description": "추가량 또는 수정 후 수량. 전체 삭제면 null."},
+                "unit": {"type": ["string", "null"], "description": "kg, g, ml, L, 개 중 하나. 삭제하거나 기존 단위를 유지하면 null."},
+            },
+        }}},
+    ),
 ]
 
 
@@ -128,13 +144,23 @@ def validate_tool_args(name, args, fields):
         kind = field.get("type")
         kinds = kind if isinstance(kind, list) else [kind]
         if kind == "array":
-            valid = isinstance(value, list) and all(isinstance(item, str) and item.strip() for item in value)
+            item_fields = field["items"].get("properties")
+            valid = isinstance(value, list) and len(value) >= field.get("minItems", 0)
+            if valid and item_fields is not None:
+                for item in value:
+                    validate_tool_args(name, item, item_fields)
+            elif valid:
+                valid = all(isinstance(item, str) and item.strip() for item in value)
         elif value is None:
             valid = "null" in kinds
         elif "integer" in kinds:
             valid = type(value) is int and value > 0
+        elif "number" in kinds:
+            valid = type(value) in (int, float) and value > 0
         else:
             valid = isinstance(value, str) and bool(value.strip())
+        if valid and "enum" in field:
+            valid = value in field["enum"]
         if not valid:
             raise ValueError(f"도구 인자 형식이 올바르지 않습니다 ({key}).")
     return args

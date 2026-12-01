@@ -5,7 +5,8 @@ import time
 
 from . import user_store
 from .diet import DEFAULT, DietFilter
-from .fridge import DEFAULT_FRIDGE
+from .errors import InputError
+from .fridge import DEFAULT_FRIDGE, list_fridge_items, preview_stock_changes
 from .user_store import UserStoreError
 
 
@@ -17,13 +18,14 @@ class Session:
     def __init__(self):
         self.fridge = dict(DEFAULT_FRIDGE)
         self.fridge_revision = 0
-        self.fridge_lock = threading.Lock()
+        self.fridge_lock = threading.RLock()
+        self.fridge_request_id = None
+        self.fridge_change = None
         self.turns = {}          # context → [[messages of one turn], ...]
         self.exclusions = {}     # context → set(재료)
         self.candidates = {}     # context → [{recipe_id, recipe_name}, ...]
         self.touched = time.monotonic()
         self.auth = None         # 로그인하면 Supabase 토큰 {access, refresh, expires_at}
-        self.auth_lock = threading.Lock()
         self.auth_changed = False  # 로그인 유지 쿠키(refresh 토큰)를 다시 보내야 하는지
         self.profile = {}        # username, preferred_foods, disliked_ingredients
         self.preferences = {}    # 요리 유형 → 1~5점
@@ -35,19 +37,21 @@ class Session:
 
     def switch_user(self, auth):
         """로그인·로그아웃. 이전 사용자의 냉장고와 대화가 남지 않게 비운 뒤 계정을 바꿉니다."""
-        self.fridge = dict(DEFAULT_FRIDGE)
-        self.fridge_revision = 0
-        self.turns, self.exclusions, self.candidates, self.profile = {}, {}, {}, {}
-        self.preferences, self.recipes, self.design, self.layout = {}, {}, {}, {}
-        self.user_profile, self._diet = dict(DEFAULT), None
-        self.auth = auth
-        self.auth_changed = True
-        if auth:
-            self.load()
+        with self.fridge_lock:
+            self.fridge = dict(DEFAULT_FRIDGE)
+            self.fridge_revision = 0
+            self.fridge_request_id = self.fridge_change = None
+            self.turns, self.exclusions, self.candidates, self.profile = {}, {}, {}, {}
+            self.preferences, self.recipes, self.design, self.layout = {}, {}, {}, {}
+            self.user_profile, self._diet = dict(DEFAULT), None
+            self.auth = auth
+            self.auth_changed = True
+            if auth:
+                self.load()
 
     def token(self):
         """만료가 가까우면 refresh 토큰으로 새 토큰을 받습니다. 로그인이 끊겼으면 로그아웃 상태로 바꿉니다."""
-        with self.auth_lock:
+        with self.fridge_lock:
             if self.auth and self.auth["expires_at"] - 60 < time.time():
                 try:
                     self.auth = user_store.refresh(self.auth["refresh"])
@@ -60,9 +64,9 @@ class Session:
 
     def load(self):
         """로그인한 사용자의 냉장고·선호를 DB에서 읽습니다. 다른 기기에서 바꾼 내용도 반영됩니다."""
-        if not self.auth:
-            return
-        self.apply_state(user_store.rpc(self.token(), "my_state", {}))
+        with self.fridge_lock:
+            if self.auth:
+                self.apply_state(user_store.rpc(self.token(), "my_state", {}))
 
     def apply_state(self, state):
         self.fridge = {item["name"]: (item["amount"], item["unit"]) for item in state["fridge"]}
@@ -84,10 +88,11 @@ class Session:
         return self._diet
 
     def save_profile(self, profile, preferred, disliked, cuisines):
-        self.apply_state(user_store.rpc(self.token(), "set_profile", {
-            "p_profile": profile, "p_preferred_foods": preferred,
-            "p_disliked_ingredients": disliked, "p_cuisines": cuisines,
-        }))
+        with self.fridge_lock:
+            self.apply_state(user_store.rpc(self.token(), "set_profile", {
+                "p_profile": profile, "p_preferred_foods": preferred,
+                "p_disliked_ingredients": disliked, "p_cuisines": cuisines,
+            }))
 
     def save_design(self, design):
         if self.auth:
@@ -118,7 +123,8 @@ class Session:
         return state["ask_favorite"]
 
     def mark_recipe(self, recipe_id, action):
-        self.apply_state(user_store.rpc(self.token(), "recipe_mark", {"p_recipe_id": recipe_id, "p_action": action}))
+        with self.fridge_lock:
+            self.apply_state(user_store.rpc(self.token(), "recipe_mark", {"p_recipe_id": recipe_id, "p_action": action}))
 
     def save_preferences(self, scores):
         """요리 유형 선호도. 로그인했으면 DB에, 아니면 이 세션에만 저장합니다."""
@@ -139,6 +145,42 @@ class Session:
         else:
             self.fridge_revision += 1
         self.fridge = updated
+
+    def begin_fridge_request(self):
+        # 새 채팅이 시작되면 이전 변경안은 폐기합니다. 늦게 끝난 모델 응답도 다시 만들 수 없습니다.
+        with self.fridge_lock:
+            self.fridge_change = None
+            self.fridge_request_id = secrets.token_urlsafe(16)
+            return self.fridge_request_id
+
+    def propose_fridge_changes(self, request_id, context, changes):
+        with self.fridge_lock:
+            if request_id != self.fridge_request_id:
+                raise InputError("이 요청은 만료됐어요. 냉장고 변경을 다시 요청해 주세요.")
+            updated, lines = preview_stock_changes(self.fridge, changes)
+            if not lines:
+                raise InputError("현재 냉장고와 같아요. 바꿀 내용이 없어요.")
+            self.fridge_change = (self.fridge_revision, updated, context)
+            return "냉장고를 이렇게 바꿀까요?\n\n" + "\n".join(lines)
+
+    def resolve_fridge_changes(self, request_id, decision):
+        if not isinstance(request_id, str) or decision not in ("apply", "cancel"):
+            raise InputError("냉장고 변경 확인 요청을 다시 확인해 주세요.")
+        with self.fridge_lock:
+            if request_id != self.fridge_request_id or self.fridge_change is None:
+                raise UserStoreError("확인할 변경안이 없어요. 냉장고 변경을 다시 요청해 주세요.", 409)
+            revision, updated, context = self.fridge_change
+            if decision == "apply":
+                if revision != self.fridge_revision:
+                    self.fridge_change = None
+                    raise UserStoreError("냉장고 재고가 바뀌었어요. 변경을 다시 요청해 주세요.", 409)
+                self.commit_fridge(updated)
+            self.fridge_change = None
+            answer = "냉장고 변경을 적용했어요." if decision == "apply" else "냉장고 변경을 취소했어요."
+            self.record(context, [{"role": "user", "content": "적용" if decision == "apply" else "취소"},
+                                  {"role": "assistant", "content": answer}], (), ())
+            return {"answer": answer, "items": list_fridge_items(fridge=self.fridge),
+                    "layout": {name: place for name, place in self.layout.items() if name in self.fridge}}
 
     def history(self, context):
         return [message for turn in self.turns.get(context, []) for message in turn]

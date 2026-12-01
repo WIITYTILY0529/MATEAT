@@ -1,5 +1,6 @@
 """냉장고 재고와 레시피 필요량 비교."""
 import math
+from decimal import Decimal
 
 from .errors import InputError
 from .preferences import cuisine_score
@@ -176,3 +177,47 @@ def edit_stock(fridge, data):
     updated = fridge.copy()
     updated[matching_name] = (amount, unit)
     return updated
+
+
+def preview_stock_changes(fridge, changes):
+    """채팅에서 요청한 변경을 사본에 계산하고, 실제 재고 차이를 보여 줍니다."""
+    updated = fridge
+    for change in changes:
+        action, name = change["action"], change["name"].strip()
+        matches = [item for item in updated if exclusion_key(item) == exclusion_key(name)]
+        if name not in updated and len(matches) > 1:
+            raise InputError(f"'{name}'과 비슷한 이름이 여러 개 있어요. 냉장고에 표시된 이름을 알려 주세요.")
+        name = name if name in updated or not matches else matches[0]
+        old = updated.get(name)
+        if action in ("delete", "update") and old is None:
+            raise InputError(f"냉장고에서 '{name}'을(를) 찾지 못했어요. 재료 이름을 다시 확인해 주세요.")
+        if action == "delete":
+            if change["amount"] is not None or change["unit"] is not None:
+                raise InputError(f"'{name}'을(를) 일부만 뺄 거라면 변경 후 수량을 알려 주세요.")
+            updated = edit_stock(updated, {"action": "delete", "name": name})
+            continue
+
+        amount, unit = change["amount"], change["unit"]
+        if action == "update" and unit is None:
+            unit = old[1]
+        updated_stock = edit_stock({}, {"action": "save", "name": name, "amount": amount, "unit": unit})
+        if action == "add" and old:
+            before, before_unit = base_amount(Decimal(str(old[0])), old[1])
+            extra, extra_unit = base_amount(Decimal(str(amount)), unit)
+            if before_unit != extra_unit:
+                raise InputError(f"'{name}'의 현재 단위는 {old[1]}예요. 서로 바꿀 수 있는 단위로 알려 주세요.")
+            unit = old[1]
+            amount = float((before + extra) / base_amount(1, unit)[0])
+            updated_stock = edit_stock({}, {"action": "save", "name": name, "amount": amount, "unit": unit})
+        updated = {**updated, **updated_stock}
+
+    def display(stock):
+        return f"{str(stock[0]).removesuffix('.0')}{stock[1]}" if stock else "없음"
+
+    lines = []
+    for name in dict.fromkeys([*fridge, *updated]):
+        before, after = fridge.get(name), updated.get(name)
+        if before != after:
+            action = "추가" if before is None else "삭제" if after is None else "수정"
+            lines.append(f"- {action} · {name} · {display(before)} → {display(after)}")
+    return updated, lines

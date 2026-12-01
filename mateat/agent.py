@@ -121,6 +121,7 @@ def recommendation_answer(rows):
 
 def run_agent(request, use_fridge=False, selected_recipe=None, step=None, session=None):
     session = session or Session()
+    fridge_request_id = session.begin_fridge_request()
     api_config()
     selected_id = selected_recipe["recipe_id"] if selected_recipe else None
     tools = [SEARCH_TOOL, *FRIDGE_TOOLS, DETAIL_TOOL]
@@ -134,6 +135,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
 도구 선택
 - 메뉴 검색·추천: search_recipes (My Fridge가 OFF이고 사용자가 냉장고를 말하지 않으면 이 도구를 쓰세요)
 - 냉장고 재고 질문: list_fridge_items
+- 냉장고 재료 추가·삭제·수정 요청: propose_fridge_changes. 냉장고 사용 토글이나 조리 중 여부와 관계없이 사용합니다. 레시피의 재료를 바꾸는 요청과 구분하세요.
 - 냉장고 재료로 만들 메뉴: find_recipes_by_fridge (My Fridge 설정과 관계없이 사용자가 요청하면 사용)
 - 특정 레시피에 무엇이 부족한지: compare_recipe_to_fridge
 - 재료를 무엇으로 대신할 수 있는지: lookup_substitution
@@ -147,6 +149,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
 - include_ingredients에는 사용자가 꼭 쓰라고 한 재료만, exclude_ingredients에는 빼 달라고 한 재료만 넣으세요.
 - 조리 시간 상한은 max_minutes, 쓸 수 있는 가열 도구 제한은 cooking_tools에 넣으세요.
 - recipe_id는 검색 결과에 나온 값만 사용하세요.
+- 냉장고에 더 넣을 양은 add, 바꾼 뒤의 총량은 update, 항목 전체 삭제는 delete입니다. 일부만 뺄 때는 총량을 확인하고 update를 쓰세요. 수량을 추측하지 마세요. 변경안은 사용자의 확인을 받아야 반영되므로 저장됐다고 답하지 마세요.
 
 답변 규칙
 - 레시피의 재료·조리 단계는 앱이 조리 카드로 보여 줍니다. 조리법, 조리 순서, 조리 시작을 요청하면 이전 대화에 내용이 있어도 get_recipe_details를 호출하고, 재료 목록과 단계를 글로 옮기지 말고 한두 문장으로만 안내하세요.
@@ -274,6 +277,19 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
             except (ValueError, TypeError) as error:
                 # 잘못된 호출은 요청 전체를 실패시키지 않고 모델에 돌려 다시 시도하게 합니다.
                 tool_error(messages, results, call, error)
+        proposals = [args for _, name, args in pending if name == "propose_fridge_changes"]
+        if proposals:
+            try:
+                if len(proposals) != 1:
+                    raise InputError("여러 변경을 한 번에 확인할 수 있도록 냉장고 변경 내용을 다시 알려 주세요.")
+                proposal = proposals[0]
+                answer = session.propose_fridge_changes(fridge_request_id, context, proposal["changes"])
+                results = [("propose_fridge_changes", proposal, {"confirmation_id": fridge_request_id})]
+                status = "fridge_confirmation"
+            except InputError as error:
+                answer, results, status = str(error), [], "answered"
+            return answer, results, status, [
+                {"role": "user", "content": request}, {"role": "assistant", "content": answer}]
         for _, name, args in pending:
             if name in ("search_recipes", "find_recipes_by_fridge"):
                 exclusions.update(args["exclude_ingredients"])
@@ -504,6 +520,9 @@ def chat_result(data, session=None):
         turn[-1] = {**turn[-1], "content": answer}  # 다음 답변이 글로 된 조리법을 따라 하지 않게 합니다.
     session.record(selected or "main", compact_turn(turn, answer, shown),
                    excluded, shown)
-    return {"status": "results_only" if status == "recommended" else status,
-            "answer": answer, "results": results, "candidates": list(candidates.values()),
-            "ranked": ranked, "cards": cards}
+    response = {"status": "results_only" if status == "recommended" else status,
+                "answer": answer, "results": results, "candidates": list(candidates.values()),
+                "ranked": ranked, "cards": cards}
+    if status == "fridge_confirmation":
+        response["fridge_confirmation_id"] = results[0][2]["confirmation_id"]
+    return response

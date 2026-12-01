@@ -197,6 +197,7 @@ function turnHTML(t, i) {
     const d = t.res, parts = [];
     const notice = { max_steps: '도구 호출 한도에 도달해 지금까지 찾은 결과로 답했어요.', timeout: '응답이 길어져 중간 결과만 보여 드려요. 다시 물어봐 주세요.' }[d.status];
     if (d.answer) parts.push(`<div class="am">${fmt(d.answer)}</div>`);
+    if (d.fridge_confirmation_id) parts.push(`<div class="rowb"><button class="btn pri sm2" data-act="confirmFridge" data-i="${i}" data-d="apply">변경 적용</button><button class="btn sm2" data-act="confirmFridge" data-i="${i}" data-d="cancel">취소</button></div>`);
     if (notice) parts.push(`<div class="am">${notice}</div>`);
     let empty = false;
     for (const [name, , r] of d.results) {
@@ -440,16 +441,33 @@ async function busy(fn) { if (S.busy) return; S.busy = true; try { await fn(); }
 /* ---------- 대화 ---------- */
 async function ask(q) {
   q = q.trim(); if (!q || S.busy) return;
-  if (S.user) setSearches([{ q, t: Date.now() }, ...searches().filter(s => s.q !== q)]);
   await send(S.chat, q, null, 'A3');
 }
-async function send(list, q, recipe, screen) {
-  const t = { q, wait: true, fridge: S.fridgeOn }; list.push(t); S.busy = true;
+async function send(list, q, recipe, screen, confirmation) {
+  if (S.busy) return;
+  const previous = list.at(-1)?.res;
+  if (previous?.fridge_confirmation_id) {
+    const text = q.replace(/[.!?\s]+$/g, '');
+    const decision = /^(?:네|예|응|확인|(?:(?:네|예|응)[,\s]+)?(?:변경\s*)?적용(?:해\s*(?:줘|주세요))?)$/.test(text) ? 'apply'
+      : /^(아니|아니요|취소(?:해\s*(?:줘|주세요))?)$/.test(text) ? 'cancel' : null;
+    if (!confirmation && decision) confirmation = { confirmation_id: previous.fridge_confirmation_id, decision };
+    delete previous.fridge_confirmation_id;
+  }
+  if (!confirmation && list === S.chat && S.user) setSearches([{ q, t: Date.now() }, ...searches().filter(s => s.q !== q)]);
+  const t = { q, wait: true, fridge: S.fridgeOn, confirmation }; list.push(t); S.busy = true;
   if (S.cur !== screen) go(screen); else render(screen !== 'A3');
   const box = () => $('[data-sc]', app);
   if (screen === 'A6') showLastQuestion(box());
   try {
-    const d = t.res = await api('/api/chat', { request: q, use_fridge: S.fridgeOn, recipe_id: recipe ? recipe.recipe_id : null, step_index: recipe ? S.cook.step : 0 });
+    if (confirmation) {
+      const d = await api('/api/fridge/confirm', confirmation);
+      setItems(d.items, d.layout); S.home = null;
+      if (S.sel && !itemOf(S.sel)) S.sel = null;
+      t.res = { answer: d.answer, results: [], cards: [] };
+    } else {
+      t.res = await api('/api/chat', { request: q, use_fridge: S.fridgeOn, recipe_id: recipe ? recipe.recipe_id : null, step_index: recipe ? S.cook.step : 0 });
+    }
+    const d = t.res;
     for (const [, , r] of d.results) for (const row of [].concat(r)) { noteMissing(row); noteMissing(row && row.fridge); }
     d.cards.forEach(c => noteMissing(c.fridge));
   } catch (e) { t.err = e.message; }
@@ -491,7 +509,12 @@ const A = {
   toggleFridge() { S.fridgeOn = !S.fridgeOn; render(true); },
   askRecipe(d) { ask(`${d.name} 만드는 법 알려줘`); },
   reloadHome() { S.home = null; loadHome(); render(); },
-  retry(d) { const list = String(d.i).startsWith('qa') ? S.cook.qa : S.chat, t = turnOf(d.i); list.splice(list.indexOf(t), 1); list === S.chat ? ask(t.q) : send(S.cook.qa, t.q, S.cook.r, 'A6'); },
+  retry(d) { const cooking = String(d.i).startsWith('qa'), list = cooking ? S.cook.qa : S.chat, t = turnOf(d.i);
+    if (S.busy) return; list.splice(list.indexOf(t), 1); send(list, t.q, cooking ? S.cook.r : null, cooking ? 'A6' : 'A3', t.confirmation); },
+  confirmFridge(d) { const cooking = String(d.i).startsWith('qa'), list = cooking ? S.cook.qa : S.chat;
+    const confirmation_id = turnOf(d.i)?.res?.fridge_confirmation_id;
+    if (confirmation_id) send(list, d.d === 'apply' ? '변경 적용' : '취소', cooking ? S.cook.r : null,
+      cooking ? 'A6' : 'A3', { confirmation_id, decision: d.d }); },
   openCard(d) { cardOf(d).open = true; render(true); },
   select(d) { if (S.cook && S.cur === 'A6' && S.cook.r.recipe_id === d.r) return toast('지금 만들고 있는 레시피예요.'); select(d.r, 'A3'); },
   selectId(d) { select(d.r, d.from || S.cur); },

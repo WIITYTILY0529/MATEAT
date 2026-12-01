@@ -152,7 +152,7 @@ class DemoHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         self._session = None
-        if self.path not in ("/api/chat", "/api/fridge/complete", "/api/fridge",
+        if self.path not in ("/api/chat", "/api/fridge/complete", "/api/fridge", "/api/fridge/confirm",
                              "/api/login", "/api/signup", "/api/logout", "/api/preferences", "/api/cuisines", "/api/book",
                              "/api/profile", "/api/fridge/design", "/api/fridge/layout"):
             return self.respond(404, {"error": "없는 경로입니다."})
@@ -188,6 +188,11 @@ class DemoHandler(BaseHTTPRequestHandler):
             if self.path == "/api/fridge/complete":
                 with recipe_catalog():
                     return self.complete_cooking(data)
+            if self.path == "/api/fridge/confirm":
+                if not isinstance(data, dict):
+                    raise InputError("냉장고 변경 확인 요청을 다시 확인해 주세요.")
+                return self.respond(200, self.session().resolve_fridge_changes(
+                    data.get("confirmation_id"), data.get("decision")))
             if self.path == "/api/fridge":
                 session = self.session()
                 with session.fridge_lock:
