@@ -2,6 +2,7 @@
 import json
 import random
 import re
+import secrets
 import time
 from functools import partial
 
@@ -25,7 +26,8 @@ CALL_TIMEOUT = 20.0
 REQUEST_BUDGET = 45.0
 
 MAX_STEPS = 4
-MAX_ROWS = 12  # 모델과 화면에 넘기는 검색 결과 수
+MAX_ROWS = 12  # 모델에 넘기는 도구별 검색 결과 수
+SEARCH_PAGE_SIZE = 5
 TIME_PATTERN = re.compile(r"\d+\s*(분|시간)|[한두세]\s*시간|반\s*시간")
 MORE_MENUS = re.compile(r"다른|새로운|더\s*(?:추천|보여|알려|찾아|골라)|(?:메뉴|요리|후보)\s*(?:를\s*)?더")
 MENU_RECOMMENDATION = re.compile(r"추천|골라|(?:뭐|뭘)\s*먹")
@@ -119,6 +121,23 @@ def recommendation_answer(rows):
     return "\n\n".join(lines)
 
 
+def search_result_rank(row, args, session, fridge_match):
+    recipe = get_recipe(row["recipe_id"])
+    dish = strip_suffixes(normalize(args["dish_name"] or ""))
+    title = normalize(recipe["recipe_name"])
+    exact = bool(dish and dish not in CATEGORY_ALIASES and
+                 (dish == title or any(dish == normalize(alias) for alias in recipe.get("aliases") or ())))
+    time_confirmed = args["max_minutes"] is not None and row["time_known"]
+    if fridge_match is not None:
+        total = fridge_match["total"] or 1
+        personal = (fridge_match["covered"] / total, fridge_match["present"] / total)
+    else:
+        favorite = bool(session.recipes.get(row["recipe_id"], {}).get("favorite"))
+        personal = (cuisine_score(row["cuisine"], session.preferences) / 5, favorite)
+    engagement = recipe.get("engagement") or {}
+    return (exact, time_confirmed, *personal, engagement.get("likes") or 0, engagement.get("comments") or 0)
+
+
 def run_agent(request, use_fridge=False, selected_recipe=None, step=None, session=None):
     session = session or Session()
     fridge_request_id = session.begin_fridge_request()
@@ -208,6 +227,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
     ]
     turn_start = 1 + len(session.history(context))
     results = []
+    search_rows = []
     exclusions = set()
     seen_calls = set()
     fridge = session.fridge
@@ -221,7 +241,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
     }
 
     def finish(answer, status):
-        return answer, results, status, messages[turn_start:]
+        return answer, results, status, messages[turn_start:], search_rows
 
     deadline = time.monotonic() + REQUEST_BUDGET
 
@@ -289,7 +309,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
             except InputError as error:
                 answer, results, status = str(error), [], "answered"
             return answer, results, status, [
-                {"role": "user", "content": request}, {"role": "assistant", "content": answer}]
+                {"role": "user", "content": request}, {"role": "assistant", "content": answer}], []
         for _, name, args in pending:
             if name in ("search_recipes", "find_recipes_by_fridge"):
                 exclusions.update(args["exclude_ingredients"])
@@ -397,8 +417,19 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
             if name in ("search_recipes", "find_recipes_by_fridge"):
                 data = [item for item in data if item["recipe_id"] != selected_id]
                 total = len(data)
+                if not selected_id and not recommend:
+                    ordered = []
+                    for row in data:
+                        match = row.get("fridge")
+                        if use_fridge and match is None:
+                            match = compare_recipe_to_fridge(row["recipe_id"], fridge=fridge)
+                            row = {**row, "fridge": match}
+                        ordered.append((search_result_rank(row, args, session, match), row))
+                    ordered.sort(key=lambda item: item[0], reverse=True)
+                    search_rows.extend(ordered)
+                    data = [row for _, row in ordered]
                 if total > MAX_ROWS:
-                    if use_fridge and name == "search_recipes":
+                    if selected_id and use_fridge and name == "search_recipes":
                         # 냉장고 기준으로도 보여 주므로, 자르기 전에 충족도가 높은 순으로 둡니다.
                         order = {row["recipe_id"]: i for i, row in enumerate(ranked_fridge_matches(
                             data, fridge=fridge, preferences=session.preferences, favorites=session.favorites))}
@@ -496,23 +527,48 @@ def chat_result(data, session=None):
         # 대화 기록은 서버 세션에서 관리합니다. 클라이언트가 보낸 history는 쓰지 않습니다.
         log.debug("클라이언트 history 무시 (%d개)", len(data["history"]) if isinstance(data["history"], list) else -1)
     use_fridge = data.get("use_fridge") is True
-    answer, results, status, turn = run_agent(request, use_fridge, recipe, step, session)
+    search_profile = (session.profile.get("username"), session.user_profile)
+    answer, results, status, turn, search_rows = run_agent(request, use_fridge, recipe, step, session)
     excluded = {exclusion_key(item) for name, args, _ in results
                 if name in ("search_recipes", "find_recipes_by_fridge") for item in args.get("exclude_ingredients", [])}
     candidates = {}
     general = {}
+    search_page = None
+    if search_rows and status != "recommended":
+        ordered = {}
+        for _, row in sorted(search_rows, key=lambda item: item[0], reverse=True):
+            rid = row["recipe_id"]
+            if not excluded & exclusion_names(get_recipe(rid)):
+                ordered.setdefault(rid, row)
+        # 별도로 상세 조회한 검색 후보도 첫 페이지에 포함해 다음 페이지에서 중복되지 않게 합니다.
+        detailed = [data["recipe_id"] for name, _, data in results
+                    if name == "get_recipe_details" and data.get("recipe_id") in ordered]
+        ids = tuple(dict.fromkeys([*detailed, *ordered]))
+        candidates = {rid: ordered[rid] for rid in ids[:SEARCH_PAGE_SIZE]}
+        search_page = {"total": len(ids), "shown": len(candidates)}
+        if len(ids) > SEARCH_PAGE_SIZE:
+            search_id = secrets.token_urlsafe(16)
+            entries = tuple((rid, ordered[rid].get("fridge") is not None) for rid in ids)
+            session.recipe_search = (search_id, entries, search_profile)
+            search_page["id"] = search_id
     for name, _, rows in results:
         if name in ("search_recipes", "find_recipes_by_fridge") and isinstance(rows, list):
             for row in rows:
                 rid = row["recipe_id"]
+                if search_page is not None and rid not in candidates:
+                    continue
                 if rid != selected and not excluded & exclusion_names(get_recipe(rid)):
                     candidates.setdefault(rid, row)
                     if name == "search_recipes":
                         general[rid] = row
-    ranked = ranked_fridge_matches(
-        general.values(), fridge=session.fridge, preferences=session.preferences, favorites=session.favorites
-    ) if use_fridge else []
-    shown = ranked or list(candidates.values())
+    ranked = []
+    if use_fridge:
+        if search_page is not None:
+            ranked = [row["fridge"] for row in candidates.values() if row.get("fridge")]
+        else:
+            ranked = ranked_fridge_matches(general.values(), fridge=session.fridge,
+                                          preferences=session.preferences, favorites=session.favorites)
+    shown = list(candidates.values()) if search_page else ranked or list(candidates.values())
     written = answer
     answer, cards = recipe_cards(request, answer, results, selected, ranked, list(candidates.values()),
                                  recommendation=status == "recommended", session=session, use_fridge=use_fridge)
@@ -525,4 +581,34 @@ def chat_result(data, session=None):
                 "ranked": ranked, "cards": cards}
     if status == "fridge_confirmation":
         response["fridge_confirmation_id"] = results[0][2]["confirmation_id"]
+    if search_page is not None:
+        response["search_page"] = search_page
+        response["results"] = [(name, args, [row for row in rows if row["recipe_id"] in candidates])
+                               if name in ("search_recipes", "find_recipes_by_fridge") and isinstance(rows, list)
+                               else (name, args, rows) for name, args, rows in results]
     return response
+
+
+def more_search_results(data, session):
+    if not isinstance(data, dict) or not isinstance(data.get("id"), str):
+        raise InputError("검색 결과를 다시 요청해 주세요.")
+    offset = data.get("offset")
+    if type(offset) is not int or offset < SEARCH_PAGE_SIZE or offset % SEARCH_PAGE_SIZE:
+        raise InputError("검색 결과 위치를 다시 확인해 주세요.")
+    search = session.recipe_search
+    if search is None or search[0] != data["id"]:
+        raise InputError("이 검색 결과는 만료됐어요. 다시 검색해 주세요.")
+    _, entries, profile = search
+    if profile != (session.profile.get("username"), session.user_profile):
+        raise InputError("프로필 조건이 바뀌었어요. 다시 검색해 주세요.")
+    if offset >= len(entries):
+        raise InputError("더 보여드릴 레시피가 없어요.")
+    end = offset + SEARCH_PAGE_SIZE
+    shown = entries[:end]
+    if not all(has_recipe(rid) for rid, _ in shown):
+        raise InputError("레시피 목록이 바뀌었어요. 다시 검색해 주세요.")
+    cards = [{**recipe_card(rid, session, use_fridge=use_fridge), "open": False}
+             for rid, use_fridge in entries[offset:end]]
+    session.candidates["main"] = [{"recipe_id": rid, "recipe_name": get_recipe(rid)["recipe_name"]}
+                                  for rid, _ in shown]
+    return {"cards": cards, "total": len(entries)}

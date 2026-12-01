@@ -142,15 +142,16 @@ class RecommendationTest(unittest.TestCase):
         self.chat("양파 들어간 음식 보여줘", model_search(args))
         result = self.chat("다른 메뉴 보여줘", model_search(args))
 
-        self.assertEqual(len(result["cards"]), 6)
+        self.assertEqual(len(result["cards"]), 5)
+        self.assertEqual(result["search_page"]["total"], 6)
         self.assertTrue(result["cards"][0]["open"])
         self.assertEqual(result["results"][0][1]["include_ingredients"], ["양파"])
 
     def test_other_search_flows_keep_their_cards(self):
         for args, kwargs, count in [
             ({"dish_name": "김치찌개"}, {}, 2),
-            ({"include_ingredients": ["양파"]}, {}, 6),
-            ({}, {"use_fridge": True}, 6),
+            ({"include_ingredients": ["양파"]}, {}, 5),
+            ({}, {"use_fridge": True}, 5),
         ]:
             with self.subTest(args=args, kwargs=kwargs):
                 result = self.chat("요리 추천해줘", model_search(args), **kwargs)
@@ -160,13 +161,66 @@ class RecommendationTest(unittest.TestCase):
 
         fridge = self.chat("냉장고 재료로 요리 추천해줘", model_search({}, name="find_recipes_by_fridge"),
                            {"content": "냉장고에서 만들 수 있는 메뉴입니다."})
-        self.assertEqual(len(fridge["cards"]), 6)
+        self.assertEqual(len(fridge["cards"]), 5)
         self.assertTrue(fridge["cards"][0]["open"])
 
         cooking = self.chat("조리하면서 다른 메뉴도 추천해줘", model_search({}), {"content": "다른 메뉴입니다."},
                             recipe_id="kimchi")
         self.assertEqual(len(cooking["cards"]), 5)
         self.assertNotIn("kimchi", ids(cooking["cards"]))
+
+    def test_search_ranks_all_candidates_before_paging_and_more_needs_no_model(self):
+        rows = [recipe(f"r{i}", f"묵은지 김치찌개 {i}", "한식", "찌개") for i in range(11)]
+        exact = recipe("exact", "김치찌개", "기타", "찌개")
+        popular = recipe("popular", "돼지고기 김치찌개", "한식", "찌개")
+        popular["engagement"] = {"likes": 10, "comments": 5}
+        popular_tie = recipe("popular-tie", "참치 김치찌개", "한식", "찌개")
+        popular_tie["engagement"] = {"likes": 10, "comments": 1}
+        rows.extend([popular_tie, popular, exact])
+        self.session.preferences = {"한식": 5}
+        with patch.object(catalog, "list_recipes", return_value=rows), catalog.recipe_catalog():
+            result = self.chat("김치찌개 찾아줘", model_search({"dish_name": "김치찌개"}))
+            page = result["search_page"]
+            self.assertEqual((page["shown"], page["total"]), (5, 14))
+            self.assertEqual(ids(result["cards"])[:3], ["exact", "popular", "popular-tie"])
+            with patch.object(agent, "completion_message", side_effect=AssertionError("unexpected model call")):
+                next_page = agent.more_search_results({"id": page["id"], "offset": 5}, self.session)
+                last_page = agent.more_search_results({"id": page["id"], "offset": 10}, self.session)
+        all_ids = ids(result["cards"] + next_page["cards"] + last_page["cards"])
+        self.assertEqual(len(all_ids), 14)
+        self.assertEqual(set(all_ids), set(ids(rows)))
+
+    def test_fridge_coverage_or_preference_outranks_popularity(self):
+        preferred = recipe("preferred", "양파 비빔밥", "한식", "비빔밥/한그릇")
+        preferred["ingredients"] = [
+            {"name": "양파", "normalized_name": "양파", "amount_value": 1, "unit": "개"},
+            {"name": "당근", "normalized_name": "당근", "amount_value": 1, "unit": "개"},
+        ]
+        ready = recipe("ready", "양파 수프", "양식", "국/탕")
+        ready["ingredients"] = preferred["ingredients"][:1]
+        ready["engagement"] = {"likes": 1, "comments": 0}
+        popular = recipe("popular", "양파 샐러드", "양식", "샐러드")
+        popular["ingredients"] = preferred["ingredients"]
+        popular["engagement"] = {"likes": 1000, "comments": 20}
+        self.session.preferences = {"한식": 5}
+        args = {"include_ingredients": ["양파"]}
+        with patch.object(catalog, "list_recipes", return_value=[popular, preferred, ready]), catalog.recipe_catalog():
+            off = self.chat("양파 요리 찾아줘", model_search(args))
+            on = self.chat("양파 요리 찾아줘", model_search(args), use_fridge=True)
+        self.assertEqual(off["cards"][0]["recipe_id"], "preferred")
+        self.assertEqual(on["cards"][0]["recipe_id"], "ready")
+
+    def test_multiple_tool_searches_share_one_page_and_unique_total(self):
+        rows = [recipe(f"r{i}", f"양파 요리 {i}", "한식", "볶음") for i in range(7)]
+        rows.extend(recipe(f"b{i}", f"두부 요리 {i}", "한식", "볶음") for i in range(7))
+        for row in rows[6:]:
+            row["ingredients"].append({"name": "두부", "normalized_name": "두부"})
+        with patch.object(catalog, "list_recipes", return_value=rows), catalog.recipe_catalog():
+            result = self.chat("양파나 두부 요리 찾아줘", model_search({"include_ingredients": ["양파"]},
+                                                                     {"include_ingredients": ["두부"]}),
+                               {"content": "검색 결과를 보여 드려요."})
+        self.assertEqual(len(result["cards"]), 5)
+        self.assertEqual(result["search_page"]["total"], 14)
 
 
 if __name__ == "__main__":

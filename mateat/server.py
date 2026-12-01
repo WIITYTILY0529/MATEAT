@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 from .answer_api import AnswerAPIError
 from .recipe_store import RecipeStoreError
 
-from .agent import chat_result
+from .agent import chat_result, more_search_results
 from .cards import home, recipe_card, summary
 from .catalog import ASSETS_DIR, get_recipe, has_recipe, recipe_catalog
 from .diet import validate_profile
@@ -152,7 +152,7 @@ class DemoHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         self._session = None
-        if self.path not in ("/api/chat", "/api/fridge/complete", "/api/fridge", "/api/fridge/confirm",
+        if self.path not in ("/api/chat", "/api/chat/search-more", "/api/fridge/complete", "/api/fridge", "/api/fridge/confirm",
                              "/api/login", "/api/signup", "/api/logout", "/api/preferences", "/api/cuisines", "/api/book",
                              "/api/profile", "/api/fridge/design", "/api/fridge/layout"):
             return self.respond(404, {"error": "없는 경로입니다."})
@@ -202,6 +202,8 @@ class DemoHandler(BaseHTTPRequestHandler):
                     items = list_fridge_items(fridge=session.fridge)
                 return self.respond(200, {"items": items})
             with recipe_catalog():
+                if self.path == "/api/chat/search-more":
+                    return self.respond(200, more_search_results(data, self.session()))
                 self.respond(200, chat_result(data, self.session()))
         except UserStoreError as error:
             self.respond(error.status, {"error": str(error)})

@@ -210,7 +210,10 @@ function turnHTML(t, i) {
       }
       if (['search_recipes', 'find_recipes_by_fridge'].includes(name) && !r.length) empty = true;
     }
+    const page = d.search_page;
+    if (page && page.shown < page.total) parts.push(`<div class="am">조건에 맞는 레시피 ${page.total}개 중 ${page.shown}개를 보여드려요.</div>`);
     parts.push(...d.cards.map(c => recipeCard(c, i)));
+    if (page?.id && page.shown < page.total) parts.push(`<div class="rowb"><button class="btn sm2" data-act="moreSearch" data-i="${i}">검색 결과 더 보기</button></div>`);
     if (empty && !d.cards.length && !d.answer) parts.push('<div class="am">조건에 맞는 레시피를 찾지 못했어요.</div>');
     ai = parts.join('') || '<div class="am">결과를 찾지 못했어요. 다르게 물어봐 주세요.</div>';
   }
@@ -468,6 +471,11 @@ async function send(list, q, recipe, screen, confirmation) {
       t.res = await api('/api/chat', { request: q, use_fridge: S.fridgeOn, recipe_id: recipe ? recipe.recipe_id : null, step_index: recipe ? S.cook.step : 0 });
     }
     const d = t.res;
+    if (d.search_page?.id) {
+      for (const older of list.slice(0, -1)) {
+        if (older.res?.search_page) delete older.res.search_page.id;
+      }
+    }
     for (const [, , r] of d.results) for (const row of [].concat(r)) { noteMissing(row); noteMissing(row && row.fridge); }
     d.cards.forEach(c => noteMissing(c.fridge));
   } catch (e) { t.err = e.message; }
@@ -515,6 +523,16 @@ const A = {
     const confirmation_id = turnOf(d.i)?.res?.fridge_confirmation_id;
     if (confirmation_id) send(list, d.d === 'apply' ? '변경 적용' : '취소', cooking ? S.cook.r : null,
       cooking ? 'A6' : 'A3', { confirmation_id, decision: d.d }); },
+  moreSearch(d) { const result = turnOf(d.i)?.res, page = result?.search_page;
+    if (!page?.id || page.shown >= page.total) return;
+    return busy(async () => {
+      const next = await api('/api/chat/search-more', { id: page.id, offset: page.shown });
+      next.cards.forEach(card => noteMissing(card.fridge));
+      result.cards.push(...next.cards);
+      page.shown += next.cards.length;
+      render(true);
+    });
+  },
   openCard(d) { cardOf(d).open = true; render(true); },
   select(d) { if (S.cook && S.cur === 'A6' && S.cook.r.recipe_id === d.r) return toast('지금 만들고 있는 레시피예요.'); select(d.r, 'A3'); },
   selectId(d) { select(d.r, d.from || S.cur); },
