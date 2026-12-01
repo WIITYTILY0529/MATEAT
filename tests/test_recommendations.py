@@ -94,6 +94,49 @@ class RecommendationTest(unittest.TestCase):
         self.assertFalse(set(ids(first["cards"])) & set(ids(second["cards"])))
         self.assertNotIn("pork-kimchi", ids(first["cards"]))
 
+    def test_category_matches_category_and_named_search_matches_title_or_alias(self):
+        noodle = recipe("noodle", "잔치국수", "한식", "면요리")
+        noodle["aliases"] = ["온국수"]
+        rows = [recipe("soup", "호박잎 된장국", "한식", "국/찌개"),
+                recipe("broth", "코인육수 어묵탕", "한식", "국/탕"),
+                recipe("stew", "김치찌개", "한식", "찌개"),
+                noodle, recipe("dumpling", "중국식 만두", "중식", "만두")]
+        with patch.object(catalog, "list_recipes", return_value=rows), catalog.recipe_catalog():
+            self.assertEqual(ids(catalog.search_recipes(dish_name="국")), ["soup", "broth"])
+            self.assertEqual(ids(catalog.search_recipes(dish_name="국 요리 추천해줘")), ["soup", "broth"])
+            self.assertEqual(ids(catalog.search_recipes(dish_name="국물")), ["soup", "broth", "stew"])
+            for name in ("잔치국수", "온국수"):
+                self.assertEqual(ids(catalog.search_recipes(dish_name=name)), ["noodle"])
+
+    def test_warm_recommendation_uses_broth_categories_and_caps_cards(self):
+        rows = [recipe("noodle", "잔치국수", "한식", "면요리"),
+                recipe("dumpling", "중국식 만두", "중식", "만두"),
+                recipe("stew", "김치찌개", "한식", "찌개"),
+                recipe("soup", "호박잎 된장국", "한식", "국/찌개"),
+                recipe("broth", "코인육수 어묵탕", "한식", "국/탕"),
+                recipe("miso", "미소된장국", "일식", "국/탕")]
+        with patch.object(catalog, "list_recipes", return_value=rows), catalog.recipe_catalog():
+            for queries in (({},), ({"dish_name": "국"},), ({"dish_name": "국물"},), ({}, {"dish_name": "국"})):
+                with self.subTest(queries=queries):
+                    result = self.chat("밖이 춥네. 따뜻한 요리 추천해줘.", model_search(*queries))
+                    self.assertEqual(len(result["results"]), 1)
+                    self.assertEqual(result["results"][0][1]["dish_name"], "국물")
+                    self.assertEqual(len(result["cards"]), 3)
+                    self.assertEqual(ids(result["cards"]), ids(result["results"][0][2]))
+                    self.assertTrue(set(ids(result["cards"])) <= {"stew", "soup", "broth", "miso"})
+                    self.assertTrue(result["answer"].startswith("따뜻한 국물 요리로 골라봤어요."))
+            exact = self.chat("따뜻한 요리로 잔치국수 추천해줘", model_search({"dish_name": "잔치국수"}))
+            self.assertEqual(ids(exact["cards"]), ["noodle"])
+
+            category = self.chat("국물 요리 추천해줘", model_search({"dish_name": "국물"}))
+            self.assertEqual(len(category["cards"]), 3)
+            filtered = self.chat("양파가 들어간 따뜻한 요리 추천해줘",
+                                 model_search({"dish_name": "국", "include_ingredients": ["양파"]}))
+            self.assertEqual(filtered["results"][0][1]["include_ingredients"], ["양파"])
+            self.assertEqual(len(filtered["cards"]), 3)
+            listed = self.chat("국물 요리 목록 보여줘", model_search({"dish_name": "국물"}))
+            self.assertEqual(len(listed["cards"]), 4)
+
     def test_follow_up_with_an_active_filter_keeps_search_behavior(self):
         args = {"include_ingredients": ["양파"]}
         self.chat("양파 들어간 음식 보여줘", model_search(args))

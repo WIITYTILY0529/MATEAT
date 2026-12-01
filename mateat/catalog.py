@@ -194,11 +194,12 @@ def fits_tools(row, cooking_tools):
 
 
 def dish_matches(recipe, dish):
-    """메뉴 이름·별칭 부분 일치, 또는 '밥'·'국물' 같은 분류어가 레시피 분류(category)와 맞는지."""
+    """등록된 분류어로 검색하면 분류만 비교하고, 메뉴명으로 검색하면 이름·별칭을 비교합니다."""
+    categories = CATEGORY_ALIASES.get(strip_suffixes(dish))
+    if categories is not None:
+        return recipe.get("category") in categories
     names = [recipe["recipe_name"], *(recipe.get("aliases") or [])]
-    if any(dish in normalize(name) for name in names):
-        return True
-    return recipe.get("category") in CATEGORY_ALIASES.get(strip_suffixes(dish), ())
+    return any(dish in normalize(name) for name in names)
 
 
 def split_dish_name(dish_name):

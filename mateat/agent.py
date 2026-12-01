@@ -7,7 +7,7 @@ from functools import partial
 
 from .answer_api import AnswerAPIError, api_config, completion_message
 
-from .catalog import (MEAL_WORDS, exclusion_key, exclusion_names, get_recipe, has_recipe,
+from .catalog import (CATEGORY_ALIASES, MEAL_WORDS, exclusion_key, exclusion_names, get_recipe, has_recipe,
                       recipe_details, resolve_recipe_id, split_dish_name, menu_names, normalize, resolve_substitution, search_recipes,
                       strip_suffixes, substitution_answer)
 from .errors import InputError, ToolError
@@ -26,6 +26,8 @@ REQUEST_BUDGET = 45.0
 MAX_STEPS = 4
 TIME_PATTERN = re.compile(r"\d+\s*(분|시간)|[한두세]\s*시간|반\s*시간")
 MORE_MENUS = re.compile(r"다른|새로운|더\s*(?:추천|보여|알려|찾아|골라)|(?:메뉴|요리|후보)\s*(?:를\s*)?더")
+MENU_RECOMMENDATION = re.compile(r"추천|골라|(?:뭐|뭘)\s*먹")
+WARM_MENU = re.compile(r"따뜻한\s*(?:요리|음식|메뉴|거|것)(?:을|를)?\s*(?:좀\s*)?(?:추천|골라)")
 RECOMMENDATION_OCCASIONS = (
     ({"국", "탕", "찌개", "수프", "전골"}, "따뜻한 국물이 당길 때"),
     ({"한그릇", "비빔밥", "덮밥", "볶음밥"}, "한 그릇으로 식사를 챙기고 싶을 때"),
@@ -139,6 +141,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
 인자 규칙
 - dish_name에는 메뉴 이름만 넣고, 메뉴 이름에서 재료 조건을 추론하지 마세요.
 - '저녁 메뉴 추천해줘'나 '다른 메뉴 보여줘'처럼 메뉴를 정하지 않은 추천에는 dish_name을 넣지 마세요. 다른 후보를 이어서 요청하면 이전 검색의 유효한 조건을 유지하세요.
+- '따뜻한 요리 추천해줘'처럼 따뜻한 메뉴를 넓게 찾으면 search_recipes의 dish_name에 '국물'을 사용하세요. 사용자가 특정 메뉴나 분류를 말하면 그 값을 유지하세요.
 - include_ingredients에는 사용자가 꼭 쓰라고 한 재료만, exclude_ingredients에는 빼 달라고 한 재료만 넣으세요.
 - 조리 시간 상한은 max_minutes, 쓸 수 있는 가열 도구 제한은 cooking_tools에 넣으세요.
 - recipe_id는 검색 결과에 나온 값만 사용하세요.
@@ -262,13 +265,24 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
         for _, name, args in pending:
             if name in ("search_recipes", "find_recipes_by_fridge"):
                 exclusions.update(args["exclude_ingredients"])
-        # 메인 채팅에서 끼니 표현만 붙은 검색도 조건 없는 검색과 같은 요청입니다.
-        recommend = (not selected_id and not use_fridge and not exclusions and not CARD_REQUEST.search(request)
+        dish_queries = {strip_suffixes(normalize(args["dish_name"] or "")) for _, name, args in pending
+                        if name == "search_recipes"}
+        category = next(iter(dish_queries)) if len(dish_queries) == 1 else ""
+        warm_soup = bool(WARM_MENU.search(request) and dish_queries and dish_queries <= {"", "국", "국물"})
+        recommendation_dish = None
+        if warm_soup:
+            recommendation_dish = "국물"
+        elif category in CATEGORY_ALIASES and (MENU_RECOMMENDATION.search(request) or MORE_MENUS.search(request)):
+            recommendation_dish = category
+        no_other_filters = not exclusions and all(
+            not args["include_ingredients"] and not args["cooking_tools"]
+            and (args["max_minutes"] is None or not TIME_PATTERN.search(request))
+            for _, name, args in pending if name == "search_recipes")
+        recommend = (not selected_id and not use_fridge and bool(pending) and not CARD_REQUEST.search(request)
                      and not any(not isinstance(data, dict) or "error" not in data for _, _, data in results)
-                     and all(name == "search_recipes" and not args["include_ingredients"] and not args["cooking_tools"]
-                             and (args["max_minutes"] is None or not TIME_PATTERN.search(request))
-                             and strip_suffixes(normalize(args["dish_name"] or "")) in MEAL_WORDS | {""}
-                             for _, name, args in pending))
+                     and all(name == "search_recipes" for _, name, _ in pending)
+                     and ((recommendation_dish is not None and (len(pending) == 1 or no_other_filters))
+                          or (no_other_filters and dish_queries <= MEAL_WORDS | {""})))
         # 조회부터 실행하여 같은 응답에 포함된 대안 검색에도 대체 불가 재료를 반영합니다.
         pending.sort(key=lambda row: row[1] in ("search_recipes", "find_recipes_by_fridge"))
         recommendations = []
@@ -286,7 +300,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
                         log.warning("인자 보정 %s: 요청에 없는 max_minutes=%s 제거", name, args["max_minutes"])
                         args["max_minutes"] = None
                     if recommend:
-                        args["dish_name"] = None
+                        args["dish_name"] = recommendation_dish
                     moved, rest = split_dish_name(args["dish_name"])
                     if moved:
                         # '김치', '두부 국'처럼 재료가 메뉴 이름에 섞여 들어온 경우: 재료는 포함 조건으로 옮기고
@@ -349,6 +363,8 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
 
         if recommendations:
             answer = recommendation_answer(recommendations)
+            if warm_soup:
+                answer = "따뜻한 국물 요리로 골라봤어요.\n\n" + answer
             messages.append({"role": "assistant", "content": answer})
             return finish(answer, "recommended")
 
