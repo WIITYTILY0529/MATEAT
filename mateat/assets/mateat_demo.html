@@ -97,12 +97,18 @@ aside li{padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
 #account input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
 #account .note{font-size:14px;color:var(--muted);margin:0}
 #accountError{color:var(--warn);font-size:14px;margin:8px 0 0}
+#preferencesDialog{width:min(520px,calc(100% - 32px));max-height:85dvh;border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--paper);color:var(--ink)}
+#preferencesDialog::backdrop{background:#0005}
+#preferencesError{color:var(--warn)}
+#preferenceFields{display:grid;gap:8px;margin-bottom:14px}
+#preferenceFields label{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#preferenceFields select{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
 #fridgeNote{font-size:13px;color:var(--muted);margin:0 0 6px}
 .head-tools button{white-space:nowrap}
 #accountBtn{max-width:160px;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:760px){
   header{padding:8px 10px}
-  .head-tools{gap:6px}
+  .head-tools{gap:6px;flex-wrap:wrap;justify-content:flex-end}
   .switch{font-size:14px;gap:5px}
   .head-tools button{padding:5px 8px;font-size:14px}
   #accountBtn{max-width:80px}
@@ -112,6 +118,7 @@ aside li{padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
   <span class="brand">MATEat</span>
   <div class="head-tools">
     <label class="switch"><input type="checkbox" id="toggle"> 냉장고 사용</label>
+    <button id="preferencesBtn" type="button">요리 선호도</button>
     <button id="fridgeBtn" type="button">내 냉장고</button>
     <button id="accountBtn" type="button">로그인</button>
   </div>
@@ -159,6 +166,13 @@ aside li{padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
   <ul id="completionItems"></ul>
   <p id="completionError" role="alert"></p>
   <div class="actions"><button id="cancelCompletion" type="button">돌아가기</button><button id="saveCompletion" type="button" class="primary">저장 후 완료</button></div>
+</dialog>
+<dialog id="preferencesDialog" aria-labelledby="preferencesTitle">
+  <h2 id="preferencesTitle">요리 선호도</h2>
+  <p>좋아하는 요리에 높은 점수를 주세요.</p>
+  <div id="preferenceFields"></div>
+  <p id="preferencesError" role="alert"></p>
+  <div class="actions"><button id="cancelPreferences" type="button">닫기</button><button id="savePreferences" type="button" class="primary">저장</button></div>
 </dialog>
 <dialog id="account" aria-labelledby="accountTitle">
   <h2 id="accountTitle">계정</h2>
@@ -284,7 +298,7 @@ function atLastStep() {
   return !!recipe && recipe.steps.length > 0 && index === recipe.steps.length - 1;
 }
 function controls() {
-  document.querySelectorAll('button,input').forEach(el => el.disabled = busy);
+  document.querySelectorAll('button,input,select').forEach(el => el.disabled = busy);
   $('completionItems').querySelectorAll('input[data-unavailable]').forEach(el => el.disabled = true);
   $('fridgeBtn').disabled = $('closeFridge').disabled = false;
   $('suggest').disabled = busy || !!recipe;
@@ -298,7 +312,7 @@ async function task(label, action) {
   const wait = typing(label);
   try { await action(); }
   catch (err) { bubble('bot', err.message, 'error'); }
-  finally { wait.remove(); busy = false; controls(); if (!$('completion').open && matchMedia('(min-width:761px)').matches) $('ask').focus(); }
+  finally { wait.remove(); busy = false; controls(); if (!$('completion').open && !$('preferencesDialog').open && matchMedia('(min-width:761px)').matches) $('ask').focus(); }
 }
 
 /* ---------- 조리 단계 ---------- */
@@ -521,6 +535,45 @@ function renderInventory(items) {
     return row;
   }));
 }
+
+$('preferencesBtn').onclick = () => task('요리 선호도를 불러오는 중…', async () => {
+  const {cuisines, preferences} = await api('/api/cuisines');
+  $('preferencesError').textContent = '';
+  $('preferenceFields').replaceChildren(...cuisines.map(cuisine => {
+    const label = node('label', cuisine);
+    const select = node('select');
+    select.name = cuisine;
+    for (const score of [0, 1, 2, 3, 4, 5]) {
+      const option = node('option', score ? score+'점' : '미설정');
+      option.value = score;
+      select.append(option);
+    }
+    select.value = preferences[cuisine] || 0;
+    label.append(select);
+    return label;
+  }));
+  $('preferencesDialog').showModal();
+});
+
+$('cancelPreferences').onclick = () => $('preferencesDialog').close();
+$('preferencesDialog').addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+$('savePreferences').onclick = () => task('요리 선호도를 저장하는 중…', async () => {
+  const scored = Array.from($('preferenceFields').querySelectorAll('select'), select => [select.name, Number(select.value)]);
+  const preferences = Object.fromEntries(scored.filter(([, score]) => score > 0));
+  $('preferencesError').textContent = '';
+  try {
+    await api('/api/cuisines', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({preferences}),
+    });
+  } catch (error) {
+    $('preferencesError').textContent = error.message;
+    return;
+  }
+  $('preferencesDialog').close();
+  bubble('bot', '요리 선호도를 저장했어요. 다음 추천부터 반영할게요.');
+});
 
 if (location.protocol === 'file:') {
   location.replace('http://127.0.0.1:8765/');

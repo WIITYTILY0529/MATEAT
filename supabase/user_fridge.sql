@@ -15,6 +15,10 @@ CREATE TABLE IF NOT EXISTS mateat_mock.user_profiles (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- 요리 유형 선호도: {"한식": 5, "양식": 2}처럼 1~5점. 점수가 없는 유형은 추천에서 3점으로 봅니다.
+ALTER TABLE mateat_mock.user_profiles ADD COLUMN IF NOT EXISTS cuisine_preferences jsonb NOT NULL DEFAULT '{}'
+    CHECK (jsonb_typeof(cuisine_preferences) = 'object');
+
 CREATE TABLE IF NOT EXISTS mateat_mock.user_fridge_items (
     user_id uuid NOT NULL REFERENCES mateat_mock.user_profiles (user_id) ON DELETE CASCADE,
     name text NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 100),
@@ -59,6 +63,7 @@ BEGIN
         'username', profile.username,
         'preferred_foods', to_jsonb(profile.preferred_foods),
         'disliked_ingredients', to_jsonb(profile.disliked_ingredients),
+        'cuisine_preferences', profile.cuisine_preferences,
         'revision', profile.fridge_revision,
         'fridge', COALESCE((
             SELECT jsonb_agg(jsonb_build_object('name', i.name, 'amount', i.amount, 'unit', i.unit)
@@ -114,9 +119,20 @@ BEGIN
     WHERE user_id = auth.uid();
 END $$;
 
+CREATE OR REPLACE FUNCTION mateat_mock.set_cuisine_preferences(p_preferences jsonb)
+RETURNS void
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION '로그인이 필요합니다.' USING ERRCODE = 'PT401';
+    END IF;
+    UPDATE mateat_mock.user_profiles SET cuisine_preferences = p_preferences, updated_at = now()
+    WHERE user_id = auth.uid();
+END $$;
+
 REVOKE ALL ON FUNCTION mateat_mock.my_state(), mateat_mock.fridge_apply(integer, jsonb, text[]),
-    mateat_mock.set_preferences(text[], text[]) FROM PUBLIC, anon;
+    mateat_mock.set_preferences(text[], text[]), mateat_mock.set_cuisine_preferences(jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION mateat_mock.my_state(), mateat_mock.fridge_apply(integer, jsonb, text[]),
-    mateat_mock.set_preferences(text[], text[]) TO authenticated;
+    mateat_mock.set_preferences(text[], text[]), mateat_mock.set_cuisine_preferences(jsonb) TO authenticated;
 
 COMMIT;

@@ -2,6 +2,7 @@
 import math
 
 from .errors import InputError
+from .preferences import cuisine_score
 from .catalog import _OMITTED, exclusion_key, get_recipe, search_recipes
 
 # 데모용 기본 냉장고. 실제 사용자별 냉장고는 Session.fridge에 복사되어 따로 관리됩니다.
@@ -66,6 +67,7 @@ def compare_recipe_to_fridge(recipe_id, *, fridge=None):
     return {
         "recipe_id": recipe_id,
         "recipe_name": recipe["recipe_name"],
+        "cuisine": recipe.get("cuisine"),
         "covered": covered,
         "present": present,
         "total": total,
@@ -74,21 +76,22 @@ def compare_recipe_to_fridge(recipe_id, *, fridge=None):
     }
 
 
-def ranked_fridge_matches(matches, *, fridge=None):
+def ranked_fridge_matches(matches, *, fridge=None, preferences=None):
     ranked = [compare_recipe_to_fridge(item["recipe_id"], fridge=fridge) for item in matches]
     ranked = [row for row in ranked if row["present"]]
     ranked.sort(key=lambda row: (row["covered"] / row["total"],
-                                 row["present"] / row["total"]), reverse=True)
+                                 row["present"] / row["total"],
+                                 cuisine_score(row["cuisine"], preferences)), reverse=True)
     return ranked
 
 
 def find_recipes_by_fridge(include_ingredients=_OMITTED, exclude_ingredients=_OMITTED, dish_name=None,
-                           max_minutes=None, cooking_tools=_OMITTED, *, fridge=None):
+                           max_minutes=None, cooking_tools=_OMITTED, *, fridge=None, preferences=None):
     matches = search_recipes(include_ingredients, exclude_ingredients, dish_name, max_minutes, cooking_tools)
     by_id = {item["recipe_id"]: item for item in matches}
     return [
         {**by_id[row["recipe_id"]], "fridge": row}
-        for row in ranked_fridge_matches(matches, fridge=fridge)
+        for row in ranked_fridge_matches(matches, fridge=fridge, preferences=preferences)
     ]
 
 

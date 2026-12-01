@@ -25,12 +25,14 @@ class Session:
         self.auth_lock = threading.Lock()
         self.auth_changed = False  # 로그인 유지 쿠키(refresh 토큰)를 다시 보내야 하는지
         self.profile = {}        # username, preferred_foods, disliked_ingredients
+        self.preferences = {}    # 요리 유형 → 1~5점
 
     def switch_user(self, auth):
         """로그인·로그아웃. 이전 사용자의 냉장고와 대화가 남지 않게 비운 뒤 계정을 바꿉니다."""
         self.fridge = dict(DEFAULT_FRIDGE)
         self.fridge_revision = 0
         self.turns, self.exclusions, self.candidates, self.profile = {}, {}, {}, {}
+        self.preferences = {}
         self.auth = auth
         self.auth_changed = True
         if auth:
@@ -57,6 +59,13 @@ class Session:
         self.fridge = {item["name"]: (item["amount"], item["unit"]) for item in state["fridge"]}
         self.fridge_revision = state["revision"]
         self.profile = {key: state[key] for key in ("username", "preferred_foods", "disliked_ingredients")}
+        self.preferences = state.get("cuisine_preferences") or {}  # SQL을 다시 실행하기 전에는 없습니다.
+
+    def save_preferences(self, scores):
+        """요리 유형 선호도. 로그인했으면 DB에, 아니면 이 세션에만 저장합니다."""
+        if self.auth:
+            user_store.rpc(self.token(), "set_cuisine_preferences", {"p_preferences": scores})
+        self.preferences = scores
 
     def commit_fridge(self, updated):
         """냉장고 변경을 저장합니다. 로그인했으면 DB에 바뀐 항목만 보내고, 아니면 이 세션에만 둡니다."""

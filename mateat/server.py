@@ -12,6 +12,7 @@ from .agent import chat_result
 from .catalog import ASSETS_DIR, get_recipe, has_recipe, recipe_catalog
 from .errors import AgentError, ConfigError, InputError
 from .fridge import compare_recipe_to_fridge, completion_ingredients, edit_stock, list_fridge_items
+from .preferences import CUISINES, validate_preferences
 from .session import sessions
 from . import user_store
 from .user_store import UserStoreError
@@ -95,6 +96,8 @@ class DemoHandler(BaseHTTPRequestHandler):
         try:
             if url.path == "/api/me":
                 return self.respond(200, self.account(self.session()))
+            if url.path == "/api/cuisines":
+                return self.respond(200, {"cuisines": CUISINES, "preferences": self.session().preferences})
             if url.path == "/api/fridge":
                 return self.respond(200, list_fridge_items(fridge=self.session().fridge))
             if url.path in ("/api/recipe", "/api/fridge/complete"):
@@ -122,7 +125,7 @@ class DemoHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         self._session = None
         if self.path not in ("/api/chat", "/api/fridge/complete", "/api/fridge",
-                             "/api/login", "/api/signup", "/api/logout", "/api/preferences"):
+                             "/api/login", "/api/signup", "/api/logout", "/api/preferences", "/api/cuisines"):
             return self.respond(404, {"error": "없는 경로입니다."})
         origin = self.headers.get("Origin")
         hosts = {self.headers.get("Host", ""), self.headers.get("X-Forwarded-Host", "")} - {""}
@@ -140,6 +143,10 @@ class DemoHandler(BaseHTTPRequestHandler):
         try:
             if self.path in ("/api/login", "/api/signup", "/api/logout", "/api/preferences"):
                 return self.respond(200, self.account_change(data))
+            if self.path == "/api/cuisines":
+                scores = validate_preferences(data.get("preferences") if isinstance(data, dict) else None)
+                self.session().save_preferences(scores)
+                return self.respond(200, {"cuisines": CUISINES, "preferences": scores})
             if self.path == "/api/fridge/complete":
                 with recipe_catalog():
                     return self.complete_cooking(data)
