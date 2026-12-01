@@ -3,6 +3,8 @@ from .catalog import _catalog, exclusion_key, get_recipe, lookup_substitution, n
 from .fridge import compare_recipe_to_fridge
 from .preferences import NEUTRAL_SCORE, cuisine_score
 
+HOME_LIMIT = 30
+
 
 def difficulty(recipe):
     """원문에 명시된 난이도만 씁니다."""
@@ -81,4 +83,4 @@ def home(session):
                         [row["category"] or "네이버 블로그 레시피", "sand"])
         rows.append((score, row["likes"] or 0, row))
     rows.sort(key=lambda item: (-item[0], -item[1]))
-    return [row for _, _, row in rows]
+    return [row for _, _, row in rows[:HOME_LIMIT]]

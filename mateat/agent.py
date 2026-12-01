@@ -25,6 +25,7 @@ CALL_TIMEOUT = 20.0
 REQUEST_BUDGET = 45.0
 
 MAX_STEPS = 4
+MAX_ROWS = 12  # 모델과 화면에 넘기는 검색 결과 수
 TIME_PATTERN = re.compile(r"\d+\s*(분|시간)|[한두세]\s*시간|반\s*시간")
 MORE_MENUS = re.compile(r"다른|새로운|더\s*(?:추천|보여|알려|찾아|골라)|(?:메뉴|요리|후보)\s*(?:를\s*)?더")
 MENU_RECOMMENDATION = re.compile(r"추천|골라|(?:뭐|뭘)\s*먹")
@@ -376,8 +377,17 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
             except (ToolError, ValueError, KeyError, TypeError) as error:
                 tool_error(messages, results, call, error, args)
                 continue
-            if selected_id and name in ("search_recipes", "find_recipes_by_fridge"):
+            total = 0
+            if name in ("search_recipes", "find_recipes_by_fridge"):
                 data = [item for item in data if item["recipe_id"] != selected_id]
+                total = len(data)
+                if total > MAX_ROWS:
+                    if use_fridge and name == "search_recipes":
+                        # 냉장고 기준으로도 보여 주므로, 자르기 전에 충족도가 높은 순으로 둡니다.
+                        order = {row["recipe_id"]: i for i, row in enumerate(ranked_fridge_matches(
+                            data, fridge=fridge, preferences=session.preferences, favorites=session.favorites))}
+                        data.sort(key=lambda item: order.get(item["recipe_id"], total))
+                    data = data[:MAX_ROWS]
             results.append((name, args, data))
             payload = data
             if name == "list_fridge_items" and selected_id:
@@ -391,6 +401,9 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
                 payload = {"results": [], "conditions": conditions,
                            "note": "조건에 맞는 레시피가 없습니다. 조건을 임의로 바꿔 다시 검색하지 말고, "
                                    "결과가 없다는 사실과 함께 어떤 조건(포함·제외 재료, 메뉴 이름)을 완화할지 사용자에게 물어보세요."}
+            if total > MAX_ROWS:
+                payload = {"results": data, "total": total,
+                           "note": f"전체 {total}개 중 앞의 {MAX_ROWS}개입니다. 더 좁히려면 조건을 물어보세요."}
             if hidden and isinstance(payload, dict) and "note" in payload:
                 payload["note"] = f"알레르기·식단에 맞지 않는 레시피 {hidden}개를 뺐습니다. " + payload["note"]
             messages.append({

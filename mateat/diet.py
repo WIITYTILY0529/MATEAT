@@ -1,7 +1,7 @@
 """프로필 검증과 알레르기·식단 판단(mateat_mock.ingredient_tags)."""
 from .catalog import exclusion_key, normalize
 from .errors import InputError
-from .recipe_store import RecipeStoreError, query
+from .recipe_store import RecipeStoreError, query_all
 
 ALLERGIES = {"견과류": "nuts", "유제품": "dairy", "계란": "egg", "해산물": "seafood", "글루텐": "gluten"}
 # 저탄수는 재료만으로 판단할 수 없어 거르지 않고 챗봇이 참고만 합니다.
@@ -48,10 +48,15 @@ def validate_profile(value):
 def load_tags():
     """재료 → (확실히 든 것, 들어 있을 수 있는 것). 표가 없으면 모두 미분류로 봅니다."""
     try:
-        rows = query("ingredient_tags", "select=canonical_name,contains,may_contain&limit=1000")
+        rows = query_all("ingredient_tags", "canonical_name,contains,may_contain", "canonical_name")
     except RecipeStoreError:
         return {}
-    return {exclusion_key(row["canonical_name"]): (set(row["contains"]), set(row["may_contain"])) for row in rows}
+    tags = {}
+    for row in rows:  # 띄어쓰기만 다른 이름은 합칩니다.
+        contains, may_contain = tags.setdefault(exclusion_key(row["canonical_name"]), (set(), set()))
+        contains.update(row["contains"])
+        may_contain.update(row["may_contain"])
+    return tags
 
 
 class DietFilter:

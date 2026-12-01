@@ -1,6 +1,7 @@
 """Supabase(mateat_mock 스키마)의 v3 레시피를 REST API로 읽습니다."""
 import json
 import os
+import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -79,14 +80,28 @@ def find_recipes(recipe_name: str) -> list[dict]:
     return [row["original_record"] for row in rows]
 
 
+CACHE_SECONDS = 60
+_cache = {}
+
+
+def query_all(table: str, select: str, order: str) -> list[dict]:
+    """표 전체를 나눠 읽습니다. 요청마다 다시 받지 않도록 60초 동안 재사용합니다."""
+    saved = _cache.get(table)
+    if saved and time.monotonic() - saved[0] < CACHE_SECONDS:
+        return saved[1]
+    rows = []
+    while True:
+        page = query(table, f"select={select}&order={order}&limit=200&offset={len(rows)}")
+        if not page:
+            break
+        rows.extend(page)
+    _cache[table] = (time.monotonic(), rows)
+    return rows
+
+
 def list_recipes() -> list[dict]:
     """모든 레시피의 v3 원본(추천 목록 화면용)."""
-    recipes = []
-    while True:
-        rows = query("recipes", f"select=original_record&order=recipe_id&limit=200&offset={len(recipes)}")
-        if not rows:
-            return recipes
-        recipes.extend(row.get("original_record") for row in rows)
+    return [row.get("original_record") for row in query_all("recipes", "original_record", "recipe_id")]
 
 
 def recipe_vocabulary() -> tuple[list[str], list[str]]:
