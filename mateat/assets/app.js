@@ -369,11 +369,12 @@ function say(text) {
 
 /* 불러서 말하기: 보이스 메이트에서 켜 두면 '메이트잇아'라고 부를 때 명령을 받습니다. 브라우저 음성 인식을 계속 켜 두고,
    안내 음성을 읽거나 답을 기다리는 동안에는 잠시 멈춥니다. 화면을 떠나거나 다른 탭으로 가면 꺼집니다. */
-const hands = { on: false, rec: null, armed: 0, wantArm: false, lock: null, tick: 0 };
+const hands = { on: false, rec: null, armed: 0, wantArm: false, follow: false, lock: null, tick: 0 };
+const FOLLOW_MS = 10000;  // 대화 모드: 답을 읽은 뒤 이 시간 동안은 부르지 않아도 이어서 받습니다.
 // 인식기가 '메이트 잇아', '매이트이야', 'MATEat'처럼 다르게 적어도 받습니다.
 const WAKE = /(?:메|매)\s*이?\s*트\s*(?:잇|있|이|it)?\s*(?:아|야)?|(?:hey\s*)?mate?\s*eat|hey\s*mat(?:e|ey)\b/i;
 const talking = () => canSpeak && speechSynthesis.speaking && !speechSynthesis.paused;
-const hfText = () => !hands.on ? '켜 두면 “메이트잇아, 다음 단계”처럼 불러서 말할 수 있어요.' : hands.armed > Date.now() ? '말씀하세요…'
+const hfText = () => !hands.on ? '켜 두면 “메이트잇아, 다음 단계”처럼 불러서 말할 수 있어요.' : hands.armed > Date.now() ? (hands.follow ? '이어서 말씀하세요…' : '말씀하세요…')
   : hands.rec ? '“메이트잇아”라고 부르면 대답해요' : '읽는 중에는 듣지 않아요';
 function hfStatus() { const el = $('#hfst'); if (el) el.textContent = I18N.t(hfText()); }
 function hfPause() {
@@ -389,7 +390,7 @@ function hfListen() {
   r.onerror = e => { if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) { stopHands(); micNote(e.error); } };
   r.onend = () => { if (hands.rec === r) { hands.rec = null; hfStatus(); } };
   try { r.start(); } catch { hands.rec = null; }
-  if (hands.rec && hands.wantArm) { hands.wantArm = false; hands.armed = Date.now() + 8000; }  // '네, 말씀하세요' 뒤 8초 동안 다음 말을 받습니다.
+  if (hands.rec && hands.wantArm) { hands.follow = hands.wantArm === 'follow'; hands.wantArm = false; hands.armed = Date.now() + FOLLOW_MS; }
   hfStatus();
 }
 function hfHeard(said) {
@@ -399,7 +400,8 @@ function hfHeard(said) {
   hands.armed = 0;
   const rest = m ? said.slice(m.index + m[0].length).replace(/^[\s,.!?~]+/, '').trim() : said;
   hfPause();
-  if (!rest) { hands.wantArm = true; return say(I18N.t('네, 말씀하세요')); }
+  if (!rest) { hands.wantArm = 'call'; return say(I18N.t('네, 말씀하세요')); }
+  hands.wantArm = 'follow';  // 답을 읽고 나면 호출어 없이 이어서 받습니다('그만 들어'면 stopHands가 지웁니다).
   voiceCommand(rest);
 }
 async function startHands() {
