@@ -373,7 +373,7 @@ function say(text) {
    켠 뒤 3초가 지나도 소리를 받지 못하면 멈춘 것으로 보고 '다시 듣기 시작' 버튼을 보여 줍니다. */
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const hands = { on: false, rec: null, armed: 0, wantArm: false, follow: false, lock: null, tick: 0,
-  quietAt: 0, lastSaid: '', startedAt: 0, audio: false, stuck: false };
+  quietAt: 0, lastSaid: '', startedAt: 0, audio: false, stuck: false, talkAt: 0 };
 const FOLLOW_MS = 10000;  // 대화 모드: 답을 읽은 뒤 이 시간 동안은 부르지 않아도 이어서 받습니다.
 // 인식기가 '메이트 잇아', '매이트이야', 'MATEat'처럼 다르게 적어도 받습니다.
 const WAKE = /(?:메|매)\s*이?\s*트\s*(?:잇|있|이|it)?\s*(?:아|야)?|(?:hey\s*)?mate?\s*eat|hey\s*mat(?:e|ey)\b/i;
@@ -401,6 +401,13 @@ function hfListen() {
   hfStatus();
 }
 function hfTick() {
+  // 아이폰은 마이크가 켜진 동안 소리를 내지 않으면서 '읽는 중'으로만 남을 때가 있습니다. 너무 오래 끝나지 않으면 끊고 다시 듣습니다.
+  if (talking()) {
+    if (!hands.talkAt) hands.talkAt = Date.now();
+    if (Date.now() - hands.talkAt > 6000 + ((S.voice.u && S.voice.u.text.length) || 0) * 250) {
+      speechSynthesis.cancel(); hands.talkAt = 0; S.voice.speaking = false; syncVoice(); toast('안내 음성이 나오지 않아 멈췄어요. 자막을 봐 주세요.');
+    }
+  } else hands.talkAt = 0;
   const busy = S.busy || talking();
   if (busy) {
     hands.quietAt = 0;
