@@ -57,6 +57,7 @@ def home(session):
     limit = {"15분 이내": 15, "30분 이내": 30}.get(profile.get("time"))
     liked = [normalize(item) for item in session.profile.get("preferred_foods") or []]
     disliked = {exclusion_key(item) for item in session.profile.get("disliked_ingredients") or []}
+    available = {exclusion_key(item) for item in profile.get("available_ingredients", [])}
     rows = []
     for recipe in _catalog.get().values():
         if not diet.allows_recommendation(recipe):
@@ -73,8 +74,10 @@ def home(session):
         share = match["present"] / match["total"] if match and match["total"] else 0
         fits_time = bool(limit and known and minutes <= limit)
         favorite = recipe["recipe_id"] in session.favorites
-        hated = bool(disliked & {exclusion_key(name) for name in row["art"]})
-        score = 2 * likes_food + (taste - NEUTRAL_SCORE) + favorite + 2 * share + fits_time - 2 * hated
+        meal_ingredients = {exclusion_key(name) for name in row["art"]}
+        hated = bool(disliked & meal_ingredients)
+        uses_available = bool(available & meal_ingredients)
+        score = 2 * likes_food + (taste - NEUTRAL_SCORE) + favorite + 2 * share + fits_time - 2 * hated + 0.5 * uses_available
         if limit and known and minutes > limit:
             score -= 1
         row["badge"] = (["내 냉장고 재료 %d/%d" % (match["present"], match["total"]), "olive"] if share >= 0.5 else

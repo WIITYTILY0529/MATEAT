@@ -89,13 +89,16 @@ def _session(payload):
     if not isinstance(payload, dict) or not payload.get("access_token"):
         # 이메일 확인이 켜져 있으면 가입 응답에 토큰이 없습니다.
         raise UserStoreError(*AUTH_MESSAGES["email_not_confirmed"])
+    metadata = (payload.get("user") or {}).get("user_metadata") or {}
     return {"access": payload["access_token"], "refresh": payload["refresh_token"],
+            "new_profile_setup": metadata.get("mateat_new_profile_setup") is True,
             "expires_at": time.time() + int(payload.get("expires_in") or 3600)}
 
 
 def sign_up(username, password):
     username, password = check_credentials(username, password)
-    return _session(_post("/auth/v1/signup", {"email": f"{username}@{EMAIL_DOMAIN}", "password": password}))
+    return _session(_post("/auth/v1/signup", {"email": f"{username}@{EMAIL_DOMAIN}", "password": password,
+                                             "data": {"mateat_new_profile_setup": True}}))
 
 
 def sign_in(username, password):

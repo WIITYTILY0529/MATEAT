@@ -15,6 +15,7 @@ from .diet import validate_profile
 from .errors import AgentError, ConfigError, InputError
 from .fridge import (compare_recipe_to_fridge, completion_ingredients, edit_stock, list_fridge_items, suggest_used,
                      use_stock)
+from .onboarding import KEY as ONBOARDING_KEY, pending_setup, save_setup
 from .preferences import CUISINES, validate_preferences
 from .session import sessions
 from .translate import answer_to_english, to_korean, translate_texts
@@ -89,7 +90,9 @@ class DemoHandler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def account(self, session):
-        user = {**session.profile, "profile": session.user_profile, "cuisines": session.preferences} if session.profile else None
+        profile = {key: value for key, value in session.user_profile.items() if key != ONBOARDING_KEY}
+        user = {**session.profile, "profile": profile, "cuisines": session.preferences,
+                "onboarding": pending_setup(session)} if session.profile else None
         return {"user": user, "items": list_fridge_items(fridge=session.fridge),
                 "design": session.design, "layout": session.layout, "cuisines": CUISINES,
                 "language": session.language}
@@ -158,7 +161,7 @@ class DemoHandler(BaseHTTPRequestHandler):
         if self.path not in ("/api/chat", "/api/chat/search-more", "/api/fridge/complete", "/api/fridge", "/api/fridge/confirm",
                              "/api/login", "/api/signup", "/api/logout", "/api/preferences", "/api/cuisines", "/api/book",
                              "/api/profile", "/api/fridge/design", "/api/fridge/layout", "/api/translate",
-                             "/api/language"):
+                             "/api/language", "/api/onboarding"):
             return self.respond(404, {"error": "없는 경로입니다."})
         origin = self.headers.get("Origin")
         hosts = {self.headers.get("Host", ""), self.headers.get("X-Forwarded-Host", "")} - {""}
@@ -191,6 +194,10 @@ class DemoHandler(BaseHTTPRequestHandler):
                 return self.respond(200, self.account_change(data))
             if self.path == "/api/profile":
                 return self.respond(200, self.save_profile(data))
+            if self.path == "/api/onboarding":
+                session = self.session()
+                save_setup(session, data)
+                return self.respond(200, self.account(session))
             if self.path == "/api/fridge/design":
                 return self.respond(200, self.save_design(data))
             if self.path == "/api/fridge/layout":
@@ -278,8 +285,12 @@ class DemoHandler(BaseHTTPRequestHandler):
         session = self.session()
         if not session.auth:
             raise UserStoreError("로그인한 뒤 저장할 수 있어요.", 401)
+        submitted = data.get("profile")
+        profile = {**session.user_profile, **validate_profile(submitted)}
+        if "available_ingredients" in submitted:
+            profile["available_ingredients"] = user_store.preference_list(submitted["available_ingredients"], "보유 재료")
         session.save_profile(
-            validate_profile(data.get("profile")),
+            profile,
             user_store.preference_list(data.get("preferred_foods"), "좋아하는 음식"),
             user_store.preference_list(data.get("disliked_ingredients"), "싫어하는 재료"),
             validate_preferences(data.get("cuisines")))
