@@ -258,6 +258,8 @@ ${progress()}
 <div class="spk"><span class="aib">${svg(P.mic, 13)} 보이스 메이트</span><span id="vst">${voiceText()}</span></div>
 <div class="orb ${v.paused || !v.speaking ? 'paused' : ''}" id="orb" style="margin-top:30px"><b></b><b></b><b></b><b></b><b></b></div>
 <div class="cap" id="cap"><small>자막</small>${esc(c.r.steps[c.step].text)}</div>
+${canListen ? `<div class="hf">${S.hfAsk ? `<div class="opt hfask"><p>켜 두는 동안 주변 소리가 음성 인식을 위해 브라우저의 음성 인식 서버(Chrome은 Google)로 전송돼요. 그동안 화면은 꺼지지 않아요.</p><div class="rowb"><button class="btn pri sm2" data-act="hfYes">켜기</button><button class="btn sm2" data-act="hfNo">취소</button></div></div>`
+  : `<button class="btn ${hands.on ? 'pri' : ''} hfb" data-act="handsfree" aria-pressed="${hands.on}">${svg(P.mic, 18)} ${hands.on ? '불러서 말하기 끄기' : '불러서 말하기 켜기'}</button>`}<p class="vhint" id="hfst" aria-live="polite">${hfText()}</p></div>` : ''}
 ${canListen ? `<div style="padding:16px 20px 0"><button class="btn ai micbig" data-act="mic" data-w="voice" ${S.busy ? 'disabled' : ''}>${svg(P.mic, 20)} <span id="micl">말로 하기</span></button><p class="vhint">“다음 단계”, “이전 단계”, “다시 들려줘”라고 말하거나 궁금한 점을 물어보세요.</p></div>` : ''}
 ${c.heard ? `<div class="cap vqa"><small>내가 한 말</small><span translate="no">${esc(c.heard.q)}</span>${c.heard.a === undefined ? '' : `<small>답</small>${c.heard.a === null ? '답을 찾고 있어요…' : fmt(c.heard.a)}`}</div>` : ''}
 <div class="two" style="padding-top:16px"><button class="btn" data-act="vpause" id="vp" ${v.ok ? '' : 'disabled'}>${svg(P.pause, 18)} ${v.paused ? '계속' : '일시정지'}</button><button class="btn" data-act="vreplay" ${v.ok ? '' : 'disabled'}>${svg(P.replay, 18)} 다시 듣기</button></div>
@@ -295,6 +297,7 @@ const micB = w => canListen ? `<button type="button" class="micb" data-act="mic"
 let rec = null;
 function listen(done) {
   if (rec) { rec.stop(); return; }  // 듣는 중에 다시 누르면 멈춥니다.
+  hfPause();
   if (document.featurePolicy && !document.featurePolicy.allowsFeature('microphone')) return micNote('not-allowed');  // 포털 iframe이 마이크를 막은 경우(Chrome)
   if (canSpeak) { speechSynthesis.cancel(); if (S.voice.speaking) { S.voice.speaking = false; syncVoice(); } }  // 안내 음성을 내 말로 듣지 않게
   const r = rec = new SpeechRec(); r.lang = I18N.lang === 'en' ? 'en-US' : 'ko-KR'; r.interimResults = false; r.maxAlternatives = 1;
@@ -324,7 +327,11 @@ function micNote(err) {
 // 공백·문장부호를 뺀 말에 맞춥니다. '전자레인지…', '다시 끓여?' 같은 질문은 명령이 아닙니다.
 const VOICE_CMDS = [['prev', /^이전(단계|$)|^(앞|전)단계|이전단계|^previous|^goback|^back$/], ['next', /^다음(단계|$)|다음단계|^next/],
   ['again', /^(다시|한번더)(들려|말해|읽어|알려)?(줘|주세요|줄래)?$|^repeat|again$/],
-  ['pause', /^(멈춰|정지|그만|일시정지|잠깐)|^stop|^pause/], ['resume', /^계속(해|해줘|읽어|읽어줘)?$|^resume|^continue/]];
+  ['hfoff', /^(이제)?(그만들어|듣지마|호출꺼)|^stoplistening/],
+  ['pause', /^(멈춰|정지|그만|일시정지|잠깐)|^stop|^pause/], ['resume', /^계속(해|해줘|읽어|읽어줘)?$|^resume|^continue/],
+  ['ingredients', /^재료(알려|읽어|뭐|말해|가뭐|$)|^ingredients|^whataretheingredients/], ['where', /^(지금)?몇(번째)?단계|어디까지|^whatstep|^whichstep/],
+  ['first', /^처음부터|^첫단계|^맨처음|^startover|^fromthebeginning|^fromthetop/],
+  ['finish', /^(요리)?(끝났어|끝났어요|다했어|다만들었어|완료)$|^요리끝|^(im)?done$|^finished$/]];
 function voiceCommand(said) {
   const n = said.toLowerCase().replace(/[\s.,!?~]+/g, ''), c = S.cook, last = c.r.steps.length - 1;
   const cmd = n.length <= 16 && (VOICE_CMDS.find(([, re]) => re.test(n)) || [])[0];
@@ -336,6 +343,12 @@ function voiceCommand(said) {
     c.step = to; return speakStep();
   }
   if (cmd === 'again') return speakStep();
+  if (cmd === 'first') { c.step = 0; return speakStep(); }
+  if (cmd === 'where') return say(I18N.t(`전체 ${last + 1}단계 중 ${c.step + 1}단계예요.`));
+  if (cmd === 'ingredients') return say(`${I18N.t('재료')}: ${c.r.ingredients.map((g, k) => { const m = modsOf(c.r.recipe_id)[k];
+    return m && m.skip ? '' : `${I18N.t(m ? m.sub : g.name)} ${I18N.t(g.amount || '')}`.trim(); }).filter(Boolean).join(', ')}`);
+  if (cmd === 'finish') return A.finish();
+  if (cmd === 'hfoff') { stopHands(); return say(I18N.t('불러서 말하기를 껐어요.')); }
   if (cmd === 'pause') { if (S.voice.speaking && !S.voice.paused) pauseVoice(); return render(true); }
   if (S.voice.paused) pauseVoice(); else speakStep();
 }
@@ -353,6 +366,57 @@ function say(text) {
     speechSynthesis.speak(u); }
   syncVoice();
 }
+
+/* 불러서 말하기: 보이스 메이트에서 켜 두면 '메이트잇아'라고 부를 때 명령을 받습니다. 브라우저 음성 인식을 계속 켜 두고,
+   안내 음성을 읽거나 답을 기다리는 동안에는 잠시 멈춥니다. 화면을 떠나거나 다른 탭으로 가면 꺼집니다. */
+const hands = { on: false, rec: null, armed: 0, wantArm: false, lock: null, tick: 0 };
+// 인식기가 '메이트 잇아', '매이트이야', 'MATEat'처럼 다르게 적어도 받습니다.
+const WAKE = /(?:메|매)\s*이?\s*트\s*(?:잇|있|이|it)?\s*(?:아|야)?|(?:hey\s*)?mate?\s*eat|hey\s*mat(?:e|ey)\b/i;
+const talking = () => canSpeak && speechSynthesis.speaking && !speechSynthesis.paused;
+const hfText = () => !hands.on ? '켜 두면 “메이트잇아, 다음 단계”처럼 불러서 말할 수 있어요.' : hands.armed > Date.now() ? '말씀하세요…'
+  : hands.rec ? '“메이트잇아”라고 부르면 대답해요' : '읽는 중에는 듣지 않아요';
+function hfStatus() { const el = $('#hfst'); if (el) el.textContent = I18N.t(hfText()); }
+function hfPause() {
+  const r = hands.rec; hands.rec = null;
+  if (r) { r.onend = r.onresult = r.onerror = null; try { r.abort(); } catch { /* 이미 멈춤 */ } }
+  hfStatus();
+}
+function hfListen() {
+  if (!hands.on || hands.rec || rec || S.cur !== 'A7' || S.busy || talking()) return;
+  const r = hands.rec = new SpeechRec(); r.lang = I18N.lang === 'en' ? 'en-US' : 'ko-KR'; r.interimResults = false; r.maxAlternatives = 1;
+  r.continuous = !/Android/.test(navigator.userAgent);  // 안드로이드는 연속 듣기가 불안정해 한 마디씩 다시 켭니다.
+  r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) hfHeard((e.results[i][0].transcript || '').trim()); };
+  r.onerror = e => { if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) { stopHands(); micNote(e.error); } };
+  r.onend = () => { if (hands.rec === r) { hands.rec = null; hfStatus(); } };
+  try { r.start(); } catch { hands.rec = null; }
+  if (hands.rec && hands.wantArm) { hands.wantArm = false; hands.armed = Date.now() + 8000; }  // '네, 말씀하세요' 뒤 8초 동안 다음 말을 받습니다.
+  hfStatus();
+}
+function hfHeard(said) {
+  if (!said || !hands.on) return;
+  const m = WAKE.exec(said), armed = hands.armed > Date.now();
+  if (!m && !armed) return;  // 부르지 않은 말에는 반응하지 않습니다.
+  hands.armed = 0;
+  const rest = m ? said.slice(m.index + m[0].length).replace(/^[\s,.!?~]+/, '').trim() : said;
+  hfPause();
+  if (!rest) { hands.wantArm = true; return say(I18N.t('네, 말씀하세요')); }
+  voiceCommand(rest);
+}
+async function startHands() {
+  if (document.featurePolicy && !document.featurePolicy.allowsFeature('microphone')) return micNote('not-allowed');
+  hands.on = true; hands.armed = 0; hands.wantArm = false; render(true);
+  clearInterval(hands.tick);
+  hands.tick = setInterval(() => { if (!hands.rec) hfListen(); else if (S.busy || talking()) hfPause(); hfStatus(); }, 400);
+  hfListen();
+  try { if ('wakeLock' in navigator) hands.lock = await navigator.wakeLock.request('screen'); } catch { /* 화면 꺼짐 방지를 못 쓰는 브라우저 */ }
+}
+function stopHands() {
+  if (!hands.on) return;
+  hands.on = false; clearInterval(hands.tick); hfPause(); hands.armed = 0; hands.wantArm = false;
+  if (hands.lock) { hands.lock.release().catch(() => {}); hands.lock = null; }
+  if (S.cur === 'A7') render(true);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopHands(); });
 
 /* A8 요리 완료 */
 // 재고와 환산할 수 있는 단위. 예전에 저장한 단위(모, 대 등)는 그 단위로만 뺍니다.
@@ -495,6 +559,7 @@ function go(id) {
   if (['C2', 'C3'].includes(id) && !S.user) id = 'C1';
   if (S.cur === 'A7' && id !== 'A7') stopVoice();
   if (rec && id !== S.cur) rec.abort();
+  if (id !== 'A7') { stopHands(); S.hfAsk = false; }
   if (id === 'C2') { const p = S.user.profile; S.draft = clone({ ...p, name: myName(), liked: S.user.preferred_foods, disliked: S.user.disliked_ingredients, cuisines: S.user.cuisines }); }
   if (S.cur === 'B6' && id !== 'B6') applyFridge();
   if (id !== 'B2') { S.banner = null; S.newItem = null; }
@@ -585,7 +650,7 @@ async function login(path) {
 
 /* ---------- 동작 ---------- */
 const A = {
-  lang(d) { const v = d.v || (I18N.lang === 'ko' ? 'en' : 'ko'); if (v === I18N.lang) return; I18N.set(v); stopVoice(); if (S.user) api('/api/language', { language: v }).catch(() => toast('언어를 계정에 저장하지 못했어요. 이 기기에는 저장됐어요.')); },
+  lang(d) { const v = d.v || (I18N.lang === 'ko' ? 'en' : 'ko'); if (v === I18N.lang) return; I18N.set(v); stopVoice(); hfPause(); if (S.user) api('/api/language', { language: v }).catch(() => toast('언어를 계정에 저장하지 못했어요. 이 기기에는 저장됐어요.')); },
   toggleFridge() { S.fridgeOn = !S.fridgeOn; render(true); },
   askRecipe(d) { ask(`${d.name} 만드는 법 알려줘`); },
   reloadHome() { S.home = null; loadHome(); render(); },
@@ -618,6 +683,9 @@ const A = {
     listen(said => { if (d.w === 'voice') return S.cur === 'A7' && voiceCommand(said);
       if (d.w === 'cook') return send(S.cook.qa, said, S.cook.r, 'A6');
       ask(said); }); },
+  handsfree() { if (hands.on) return stopHands(); S.hfAsk = true; render(true); },
+  hfYes() { S.hfAsk = false; startHands(); },
+  hfNo() { S.hfAsk = false; render(true); },
   vpause() { pauseVoice(); }, vreplay() { speakStep(); },
   finish() { finish(); },
   star(d) { S.cook.rating = +d.n; S.cook.save = true; S.cook.note = $('#fb').value; render(true); },
