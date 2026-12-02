@@ -44,9 +44,16 @@ const patCss = (base, ink, p) => { const i = ink.replace('#', '%23');
 const DESIGN = { logo: true, ext: { c: 0, p: 'solid' }, int: { c: 1, p: 'solid' } };
 
 /* ---------- 상태 ---------- */
+const RECENT_ACCOUNT_KEY = 'mateat.recentAccounts';
+function readRecentAccounts() {
+  try {
+    const accounts = JSON.parse(sessionStorage.getItem(RECENT_ACCOUNT_KEY) || '[]');
+    return Array.isArray(accounts) ? accounts.filter(account => account && typeof account.name === 'string' && /^[a-z0-9_]{3,20}$/.test(account.username)).slice(-2) : [];
+  } catch { return []; }
+}
 const S = { cur: 'S0', fridgeOn: false, user: null, items: [], shelves: [[], [], [], []], design: clone(DESIGN), draftDesign: null, target: 'ext', cuisines: [],
   home: null, homeErr: null, chat: [], busy: false, selected: null, from: 'A3', cook: null, mods: {}, voice: { paused: false, speaking: false },
-  cat: '채소', add: null, sel: null, banner: null, newItem: null, book: null, bookTab: 'saved', draft: null, history: null, histTab: 'search', authErr: '', authName: '', authBusy: false, recentAccounts: [] };
+  cat: '채소', add: null, sel: null, banner: null, newItem: null, book: null, bookTab: 'saved', draft: null, history: null, histTab: 'search', authErr: '', authName: '', authBusy: false, recentAccounts: readRecentAccounts() };
 
 async function api(path, data) {
   let res;
@@ -57,7 +64,7 @@ async function api(path, data) {
   if (!res.ok) throw Object.assign(Error(body.error || '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'), {status: res.status});
   return body;
 }
-function applyAccount(d) { if (d.language) I18N.set(d.language); S.user = d.user; S.previewAccounts = d.preview_accounts; S.cuisines = d.cuisines; S.design = { ...clone(DESIGN), ...d.design }; setItems(d.items, d.layout); applyFridge(); S.home = null; S.history = null; S.book = null; }
+function applyAccount(d) { if (d.language) I18N.set(d.language); S.user = d.user; S.cuisines = d.cuisines; S.design = { ...clone(DESIGN), ...d.design }; setItems(d.items, d.layout); applyFridge(); S.home = null; S.history = null; S.book = null; }
 async function loadMe() { applyAccount(await api('/api/me')); }
 /* 저장된 선반 배치를 쓰고, 배치가 없는 재료는 가장 빈 선반에 둡니다. */
 function setItems(items, layout) {
@@ -541,33 +548,14 @@ const pills = a => a.length ? a.map(x => `<span class="pill">${esc(x)}</span>`).
 const LOGO = '/logo.png';
 const signupStatus = () => '<div class="sb" aria-hidden="true"><b>9:41</b><span class="sbi"><i></i><i></i><i></i><i></i><u></u></span></div>';
 const byLanguage = (ko, en) => I18N.lang === 'ko' ? ko : en;
-function previewAuth(signup) {
-  const t = byLanguage;
-  const {existing, member} = S.previewAccounts;
-  const card = (name, email, key) => key
-    ? `<button type="button" class="auth-card" data-act="preview-select" data-kind="${key}" aria-pressed="${S.previewSelection === key}"><b>${esc(name)}</b><span>${esc(email)}</span></button>`
-    : `<div class="auth-card"><b>${esc(name)}</b><p>${esc(email)}</p></div>`;
-  const contents = signup
-    ? card(t('신규 데모 회원', 'New demo member'), 'new-member@example.com')
-    : `<div class="auth-accounts" role="group" aria-label="${t('로그인할 계정','Account to log in with')}">${card(existing.name, existing.email, 'existing')}${member ? card(member.name || t('신규 데모 회원', 'New demo member'), 'new-member@example.com', 'resume') : ''}</div>`;
-  const buttons = signup
-    ? `<button class="btn pri" data-act="preview-account" data-kind="signup">${t('데모 계정 만들기', 'Create demo account')}</button><button class="text-btn" data-go="C1">${t('로그인으로 돌아가기','Back to log in')}</button>`
-    : `<button class="btn pri" data-act="preview-account" data-kind="${S.previewSelection || ''}" ${S.previewSelection ? '' : 'disabled'}>${t('로그인', 'Log in')}</button>
-      <p class="auth-divider">${t('MATEAT가 처음이세요?','New to MATEAT?')}</p><button class="btn" data-go="L2">${t('회원가입','Sign up')}</button>`;
-  return `${signupStatus()}${signup ? `<div class="hd auth-heading"><button class="ib" data-go="C1" aria-label="${t('로그인으로 돌아가기','Back to login')}">${svg(P.back)}</button><h4>${t('회원가입','Sign up')}</h4>${languageButton()}</div>` : `<div class="setup-pause-language">${languageButton()}</div>`}
-    <div class="sc" data-sc><div class="onbody auth"><img class="auth-logo" src="${LOGO}" alt="MATEAT">
-    <h2>${signup ? t('새 계정을 만들어요.', 'Create your account.') : t('다시 오셨네요.', 'Welcome back.')}</h2>
-    <p class="lead">${signup ? t('가입 후 요리 프로필을 설정할 수 있어요.', 'After you sign up, set up your cooking profile.') : t('계정을 선택한 뒤 로그인하세요.', 'Select an account, then log in.')}</p>${contents}</div></div>
-    <div class="dock">${buttons}</div>`;
-}
 function rememberAccount(user) {
-  const account = {username: user.username, name: user.onboarding?.draft?.name || user.profile.name || user.username, pending: Boolean(user.onboarding)};
+  const account = {username: user.username, name: user.onboarding?.draft?.name || user.profile.name || user.username};
   const index = S.recentAccounts.findIndex(item => item.username === account.username);
   if (index >= 0) S.recentAccounts[index] = account;
   else S.recentAccounts = [...S.recentAccounts, account].slice(-2);
+  try { sessionStorage.setItem(RECENT_ACCOUNT_KEY, JSON.stringify(S.recentAccounts)); } catch { /* account cards remain available in this page */ }
 }
 function accountForm(signup) {
-  if (S.previewAccounts) return previewAuth(signup);
   const text = byLanguage;
   const action = signup ? text('회원가입', 'Sign up') : text('로그인', 'Log in');
   const useForm = signup || S.authChoice === 'member';
@@ -934,17 +922,6 @@ async function login(path) {
 /* ---------- 동작 ---------- */
 let pendingLanguage = Promise.resolve();
 const A = {
-  'preview-select'({kind}) {
-    S.previewSelection = kind;
-    render(true);
-    $('[data-act="preview-select"][aria-pressed="true"]')?.focus({preventScroll:true});
-  },
-  'preview-account'({kind}) { busy(async () => {
-    applyAccount(await api('/preview/account', {kind}));
-    S.previewSelection = null;
-    S.chat = []; S.cook = null; S.mods = {}; S.fridgeOn = false;
-    openAfterSignIn(kind === 'signup');
-  }); },
   'settings-save'() {
     const {pref, avail, none, ...profile} = setupPayload();
     if (!profile.name.trim()) { S.setupError = true; render(true); $('#setup-name')?.focus(); return; }
@@ -979,8 +956,7 @@ const A = {
     const v = d.v || (I18N.lang === 'ko' ? 'en' : 'ko');
     if (v === I18N.lang || S.setupBusy) return;
     const setup = ['O1', 'O5', 'C2'].includes(S.cur);
-    const previewLogin = S.previewAccounts && !S.user && ['C1', 'L2'].includes(S.cur);
-    const account = !previewLogin && !S.user && ['C1', 'L2'].includes(S.cur);
+    const account = !S.user && ['C1', 'L2'].includes(S.cur);
     const username = account ? $('#lu')?.value : undefined;
     const password = account ? $('#lp')?.value : undefined;
     const pending = setup ? $$('[data-custom]', app).map(el => [el.dataset.custom, el.value]) : [];
@@ -996,7 +972,6 @@ const A = {
       if (password !== undefined && $('#lp')) $('#lp').value = password;
       $('.setup-language')?.focus({preventScroll:true});
     }
-    if (previewLogin) render(true);
     if (S.user) pendingLanguage = pendingLanguage.then(() => api('/api/language', { language: v })).catch(() => toast('언어를 계정에 저장하지 못했어요. 이 기기에는 저장됐어요.'));
   },
   'setup-next'() { saveSetup('next'); },
@@ -1157,6 +1132,6 @@ addEventListener('resize', fit); if (window.visualViewport) visualViewport.addEv
 fit(); applyFridge(); render();
 loadMe().catch(e => toast(e.message)).then(() => {
   if (S.cur !== 'S0') return;
-  if (S.previewAccounts && S.user?.onboarding && new URLSearchParams(location.search).get('setup') === '1') displaySetup();
-  else go(S.user ? 'A1' : 'C1');
+  const signup = new URLSearchParams(location.search).get('signup') === '1';
+  go(S.user ? 'A1' : signup ? 'L2' : 'C1');
 });
