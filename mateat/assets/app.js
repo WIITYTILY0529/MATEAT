@@ -245,13 +245,15 @@ const progress = () => `<div class="prog">${S.cook.r.steps.map((_, k) => `<i cla
 F.A6 = () => { const c = S.cook, r = c.r, n = r.steps.length, s = r.steps[c.step];
   return `${hd(r.recipe_name, 'A5')}
 ${progress()}
-<div class="sc" data-sc>
+<div class="sc" data-sc role="region" aria-labelledby="cook-step-title" tabindex="0">
 <details class="box prep" ${c.prepOpen ? 'open' : ''}><summary class="sec">재료 준비</summary>${r.ingredients.map((g, k) => { const m = modsOf(r.recipe_id)[k]; if (m && m.skip) return '';
     return `<button class="chk ${c.prep[k] ? 'on' : ''}" data-act="prep" data-i="${k}" aria-pressed="${!!c.prep[k]}"><span class="cb">${svg(P.check, 16)}</span><span class="t">${esc(m ? m.sub : g.name)}<!----> ${esc(g.amount || '')}${g.note ? ` · ${esc(g.note)}` : ''}</span></button>`; }).join('')}</details>
-<div class="cur"><small>현재 단계 · STEP ${c.step + 1}${s.phase ? ` · ${esc(s.phase)}` : ''}</small><p>${esc(s.text)}</p></div>
-<div class="two"><button class="btn" data-act="step" data-d="-1" ${c.step === 0 ? 'disabled' : ''}>이전</button>${c.step < n - 1 ? '<button class="btn pri" data-act="step" data-d="1">다음 단계</button>' : '<button class="btn pri" data-act="finish">요리 완료</button>'}</div>
-<div style="padding:12px 20px 0"><button class="btn ai" style="width:100%" data-go="A7">${svg(P.mic, 20)} 보이스 메이트 켜기</button></div>
+<div class="cur"><small id="cook-step-title">현재 단계 · STEP ${c.step + 1}${s.phase ? ` · ${esc(s.phase)}` : ''}</small><p>${esc(s.text)}</p></div>
 ${c.qa.length ? `<div class="chat qa">${c.qa.map((t, i) => turnHTML(t, 'qa' + i)).join('')}</div>` : ''}<div class="gap"></div>
+</div>
+<div class="cook-controls">
+<div class="two"><button class="btn" data-act="step" data-d="-1" ${c.step === 0 ? 'disabled' : ''}>이전</button>${c.step < n - 1 ? '<button class="btn pri" data-act="step" data-d="1">다음 단계</button>' : '<button class="btn pri" data-act="finish">요리 완료</button>'}</div>
+<button class="btn ai" data-go="A7">${svg(P.mic, 20)} 보이스 메이트 켜기</button>
 </div>
 <div class="dock">${askBar('cq', 'cook', '조리 중 궁금한 점을 물어보세요')}</div>`; };
 
