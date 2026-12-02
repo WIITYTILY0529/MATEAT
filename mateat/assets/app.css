@@ -41,6 +41,7 @@
 :where(.phone) button:focus-visible,:where(.phone) input:focus-visible,:where(.phone) textarea:focus-visible{outline:3px solid var(--f-ink);outline-offset:2px}
 .topbar{position:relative;display:flex;align-items:center;height:58px;padding:4px 16px 0}
 .topbar .sp{flex:0 0 42px;width:42px}
+.ask button.micb,.search button.micb{background:var(--f-card);color:var(--f-ink);box-shadow:0 0 0 1px var(--f-line)}.search button.micb{width:40px;height:40px;flex:0 0 40px}button.micb.on,.btn.micbig.on{background:var(--red);color:#fff;animation:micp 1.2s ease-in-out infinite}@keyframes micp{50%{opacity:.6}}@media (prefers-reduced-motion:reduce){button.micb.on,.btn.micbig.on{animation:none}}.btn.micbig{width:100%}.vhint{margin:10px 2px 0;text-align:center;font-size:12.5px;line-height:1.5;color:var(--f-sub)}.cap.vqa{text-align:left;font-size:15px;font-weight:500}.cap.vqa small{margin-top:6px}
 .langb{height:34px;border:1px solid var(--f-line);border-radius:999px;background:var(--f-surface);color:var(--f-ink);font-size:13px;font-weight:700}
 html[lang=ko] .langb .en,html[lang=en] .langb .ko,html[lang=ko] .mtn{display:none}
 .langs{margin:0 20px 14px}

@@ -122,7 +122,7 @@ const emp = (t, s, extra = '') => `<div class="emp"><b>${t}</b>${s}${extra}</div
 const myName = () => S.user ? S.user.profile.name || S.user.username : '';
 const ini = () => esc((myName()[0] || 'M').toUpperCase());
 const loginHint = what => emp('로그인이 필요해요', what, '<br><br><button class="btn pri sm2" data-go="C1">로그인하러 가기</button>');
-const askBar = (id, form, ph) => `<form class="ask" data-form="${form}"><input id="${id}" type="text" placeholder="${ph}" aria-label="${ph}" maxlength="1200" autocomplete="off" enterkeyhint="send" ${S.busy ? 'disabled' : ''}><button type="submit" aria-label="보내기" ${S.busy ? 'disabled' : ''}>${svg(P.send, 18)}</button></form>`;
+const askBar = (id, form, ph) => `<form class="ask" data-form="${form}"><input id="${id}" type="text" placeholder="${ph}" aria-label="${ph}" maxlength="1200" autocomplete="off" enterkeyhint="send" ${S.busy ? 'disabled' : ''}>${micB(form)}<button type="submit" aria-label="보내기" ${S.busy ? 'disabled' : ''}>${svg(P.send, 18)}</button></form>`;
 
 /* ---------- 화면 ---------- */
 const F = {};
@@ -130,7 +130,7 @@ F.S0 = () => '<div class="splash"><img src="/logo_ivory.png" alt="MATEat"></div>
 F.A1 = () => `${tabs('A')}
 <div class="a1">
   <img class="logo" src="/logo.png" alt="MATEat">
-  <form class="search" data-form="home"><input id="q" type="text" placeholder="레시피를 검색하거나 무엇이든 물어보세요" aria-label="검색" maxlength="1200" autocomplete="off" enterkeyhint="search"><button type="submit" aria-label="검색">${svg(P.search)}</button></form>
+  <form class="search" data-form="home"><input id="q" type="text" placeholder="레시피를 검색하거나 무엇이든 물어보세요" aria-label="검색" maxlength="1200" autocomplete="off" enterkeyhint="search">${micB('home')}<button type="submit" aria-label="검색">${svg(P.search)}</button></form>
   <p class="sub">네이버 메이트 레시피 데이터로 맞춤 답변을 받아 보세요.</p>
   <div class="tgrow">${svg(P.fridge, 20)}<span>내 냉장고 사용</span><button class="tg ${S.fridgeOn ? 'on' : ''}" role="switch" aria-checked="${S.fridgeOn}" data-act="toggleFridge" aria-label="내 냉장고 사용"><i></i></button><em class="tgs">${S.fridgeOn ? 'ON' : 'OFF'}</em></div>
   ${S.chat.length ? '<button class="btn sm2 soft" data-go="A3">이전 대화 이어 보기</button>' : ''}
@@ -258,6 +258,8 @@ ${progress()}
 <div class="spk"><span class="aib">${svg(P.mic, 13)} 보이스 메이트</span><span id="vst">${voiceText()}</span></div>
 <div class="orb ${v.paused || !v.speaking ? 'paused' : ''}" id="orb" style="margin-top:30px"><b></b><b></b><b></b><b></b><b></b></div>
 <div class="cap" id="cap"><small>자막</small>${esc(c.r.steps[c.step].text)}</div>
+${canListen ? `<div style="padding:16px 20px 0"><button class="btn ai micbig" data-act="mic" data-w="voice" ${S.busy ? 'disabled' : ''}>${svg(P.mic, 20)} <span id="micl">말로 하기</span></button><p class="vhint">“다음 단계”, “이전 단계”, “다시 들려줘”라고 말하거나 궁금한 점을 물어보세요.</p></div>` : ''}
+${c.heard ? `<div class="cap vqa"><small>내가 한 말</small><span translate="no">${esc(c.heard.q)}</span>${c.heard.a === undefined ? '' : `<small>답</small>${c.heard.a === null ? '답을 찾고 있어요…' : fmt(c.heard.a)}`}</div>` : ''}
 <div class="two" style="padding-top:16px"><button class="btn" data-act="vpause" id="vp" ${v.ok ? '' : 'disabled'}>${svg(P.pause, 18)} ${v.paused ? '계속' : '일시정지'}</button><button class="btn" data-act="vreplay" ${v.ok ? '' : 'disabled'}>${svg(P.replay, 18)} 다시 듣기</button></div>
 <div class="two" style="padding-top:12px"><button class="btn" data-act="vstep" data-d="-1" ${c.step === 0 ? 'disabled' : ''}>이전 단계</button><button class="btn" data-act="vstep" data-d="1" ${c.step >= n - 1 ? 'disabled' : ''}>다음 단계</button></div>
 <div style="padding:16px 20px 0"><button class="btn pri" style="width:100%" data-act="finish">요리 완료</button></div><div class="gap"></div>
@@ -286,6 +288,55 @@ function pauseVoice() { const v = S.voice, android = /Android/.test(navigator.us
   else return speakStep();
   syncVoice(); }
 if (canSpeak) speechSynthesis.onvoiceschanged = () => { if (S.cur === 'A7' && !S.voice.ok && koVoice()) speakStep(); };
+
+/* 음성 입력: 누를 때마다 한 마디를 듣고 바로 보냅니다. Chrome·Edge·Safari에서만 됩니다. */
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition, canListen = !!SpeechRec;
+const micB = w => canListen ? `<button type="button" class="micb" data-act="mic" data-w="${w}" aria-label="음성으로 입력" ${S.busy ? 'disabled' : ''}>${svg(P.mic, 18)}</button>` : '';
+let rec = null;
+function listen(done) {
+  if (rec) { rec.stop(); return; }  // 듣는 중에 다시 누르면 멈춥니다.
+  if (canSpeak) { speechSynthesis.cancel(); if (S.voice.speaking) { S.voice.speaking = false; syncVoice(); } }  // 안내 음성을 내 말로 듣지 않게
+  const r = rec = new SpeechRec(); r.lang = I18N.lang === 'en' ? 'en-US' : 'ko-KR'; r.interimResults = false; r.maxAlternatives = 1;
+  const mark = on => { $$('[data-act="mic"]').forEach(b => b.classList.toggle('on', on)); const l = $('#micl'); if (l) l.textContent = I18N.t(on ? '듣고 있어요… 말해 주세요' : '말로 하기'); };
+  r.onresult = e => { const said = (e.results[0][0].transcript || '').trim(); if (said) done(said); };
+  r.onerror = e => { if (e.error !== 'aborted') toast(['not-allowed', 'service-not-allowed'].includes(e.error) ? '마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용하거나 글로 입력해 주세요.'
+    : e.error === 'no-speech' ? '말소리를 듣지 못했어요. 다시 눌러 말해 주세요.' : '음성을 알아듣지 못했어요. 다시 눌러 말해 주세요.'); };
+  r.onend = () => { if (rec === r) rec = null; mark(false); };
+  try { r.start(); mark(true); } catch { rec = null; toast('음성을 알아듣지 못했어요. 다시 눌러 말해 주세요.'); }
+}
+// 보이스 메이트의 짧은 명령. 길거나 맞지 않으면 조리 질문으로 봅니다.
+// 공백·문장부호를 뺀 말에 맞춥니다. '전자레인지…', '다시 끓여?' 같은 질문은 명령이 아닙니다.
+const VOICE_CMDS = [['prev', /^이전(단계|$)|^(앞|전)단계|이전단계|^previous|^goback|^back$/], ['next', /^다음(단계|$)|다음단계|^next/],
+  ['again', /^(다시|한번더)(들려|말해|읽어|알려)?(줘|주세요|줄래)?$|^repeat|again$/],
+  ['pause', /^(멈춰|정지|그만|일시정지|잠깐)|^stop|^pause/], ['resume', /^계속(해|해줘|읽어|읽어줘)?$|^resume|^continue/]];
+function voiceCommand(said) {
+  const n = said.toLowerCase().replace(/[\s.,!?~]+/g, ''), c = S.cook, last = c.r.steps.length - 1;
+  const cmd = n.length <= 16 && (VOICE_CMDS.find(([, re]) => re.test(n)) || [])[0];
+  if (!cmd) return voiceAsk(said);
+  c.heard = null;
+  if (cmd === 'next' || cmd === 'prev') {
+    const to = c.step + (cmd === 'next' ? 1 : -1);
+    if (to < 0 || to > last) return say(I18N.t(cmd === 'next' ? '마지막 단계예요. 다 만들었으면 요리 완료를 눌러 주세요.' : '첫 번째 단계예요.'));
+    c.step = to; return speakStep();
+  }
+  if (cmd === 'again') return speakStep();
+  if (cmd === 'pause') { if (S.voice.speaking && !S.voice.paused) pauseVoice(); return render(true); }
+  if (S.voice.paused) pauseVoice(); else speakStep();
+}
+async function voiceAsk(said) {
+  const c = S.cook; c.heard = { q: said, a: null }; render(true);
+  await send(c.qa, I18N.back(said), c.r, 'A7');
+  const t = c.qa.at(-1), a = t.err || (t.res && t.res.answer) || (t.res && t.res.cards.length ? '조리 화면에 레시피 카드를 보여 드렸어요.' : '답을 찾지 못했어요. 다르게 물어봐 주세요.');
+  if (c.heard && c.heard.q === said) { c.heard.a = a; if (S.cur === 'A7') { render(true); say(I18N.t(a).replace(/\*\*/g, '')); } }
+}
+function say(text) {
+  S.voice = { ok: canSpeak && !!koVoice(), paused: false, speaking: false };
+  if (S.voice.ok) { speechSynthesis.cancel(); const mine = S.voice, u = new SpeechSynthesisUtterance(text);
+    u.voice = koVoice(); u.lang = u.voice.lang; u.rate = .95; mine.speaking = true; mine.u = u;
+    u.onend = u.onerror = () => { if (S.voice !== mine || mine.paused) return; mine.speaking = false; syncVoice(); };
+    speechSynthesis.speak(u); }
+  syncVoice();
+}
 
 /* A8 요리 완료 */
 // 재고와 환산할 수 있는 단위. 예전에 저장한 단위(모, 대 등)는 그 단위로만 뺍니다.
@@ -427,6 +478,7 @@ function loadHome() { S.homeErr = null; load('/api/home', 'home', 'A2').catch(e 
 function go(id) {
   if (['C2', 'C3'].includes(id) && !S.user) id = 'C1';
   if (S.cur === 'A7' && id !== 'A7') stopVoice();
+  if (rec && id !== S.cur) rec.abort();
   if (id === 'C2') { const p = S.user.profile; S.draft = clone({ ...p, name: myName(), liked: S.user.preferred_foods, disliked: S.user.disliked_ingredients, cuisines: S.user.cuisines }); }
   if (S.cur === 'B6' && id !== 'B6') applyFridge();
   if (id !== 'B2') { S.banner = null; S.newItem = null; }
@@ -542,10 +594,14 @@ const A = {
   selectId(d) { select(d.r, d.from || S.cur); },
   sub(d) { modsOf(d.r)[+d.i] = { sub: d.s }; render(true); toast(`${josa(d.s, '으로', '로')} 바꿨어요`); },
   skip(d) { modsOf(d.r)[+d.i] = { skip: true }; render(true); },
-  startCook() { S.cook = { r: S.selected, step: 0, prep: [], prepOpen: true, qa: [] }; go('A6'); },
+  startCook() { S.cook = { r: S.selected, step: 0, prep: [], prepOpen: true, qa: [], heard: null }; go('A6'); },
   prep(d, t) { const p = S.cook.prep; p[+d.i] = !p[+d.i]; t.classList.toggle('on', p[+d.i]); t.setAttribute('aria-pressed', p[+d.i]); },
   step(d) { S.cook.step += +d.d; S.cook.prepOpen = false; render(); },
-  vstep(d) { S.cook.step += +d.d; speakStep(); },
+  vstep(d) { S.cook.step += +d.d; S.cook.heard = null; speakStep(); },
+  mic(d) { if (S.busy && !rec) return;
+    listen(said => { if (d.w === 'voice') return S.cur === 'A7' && voiceCommand(said);
+      if (d.w === 'cook') return send(S.cook.qa, said, S.cook.r, 'A6');
+      ask(said); }); },
   vpause() { pauseVoice(); }, vreplay() { speakStep(); },
   finish() { finish(); },
   star(d) { S.cook.rating = +d.n; S.cook.save = true; S.cook.note = $('#fb').value; render(true); },
