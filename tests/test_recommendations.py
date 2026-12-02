@@ -3,7 +3,7 @@ import unittest
 from contextlib import ExitStack
 from unittest.mock import patch
 
-from mateat import agent, cards, catalog, diet
+from mateat import agent, cards, catalog, diet, recipe_store
 from mateat.errors import InputError
 from mateat.session import Session
 
@@ -57,6 +57,16 @@ class RecommendationTest(unittest.TestCase):
             result = agent.chat_result({"request": request, **kwargs}, self.session)
         self.assertEqual(completion.call_count, len(messages))
         return result
+
+    def test_home_reads_compact_table_and_uses_originals_only_when_table_is_missing(self):
+        compact = {"recipe_name": "김치찌개", "ingredients": []}
+        expected = [{"recipe_id": "kimchi", **compact}]
+        with patch.object(recipe_store, "query_all", return_value=[{"recipe_id": "kimchi", "recipe": compact}]) as query:
+            self.assertEqual(recipe_store.list_home_recipes(), expected)
+            query.assert_called_once_with("home_recommendation_recipes", "recipe_id,recipe", "recipe_id", page_size=500)
+        with patch.object(recipe_store, "query_all", side_effect=[recipe_store.RecipeTableUnavailable(), expected]) as query:
+            self.assertEqual(recipe_store.list_home_recipes(), expected)
+            self.assertEqual(query.call_args.args, ("recipes", recipe_store.HOME_SELECT, "recipe_id"))
 
     def test_open_recommendation_caps_results_and_keeps_cards_in_answer_order(self):
         self.session.preferences = {"한식": 5}

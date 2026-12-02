@@ -15,6 +15,10 @@ class RecipeStoreError(Exception):
     """Supabase에서 레시피를 읽을 수 없는 경우."""
 
 
+class RecipeTableUnavailable(RecipeStoreError):
+    """배포 전후에 Data API에서 전용 테이블을 아직 찾을 수 없는 경우."""
+
+
 def store_config() -> tuple[str, str]:
     url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/").removesuffix("/rest/v1")
     key = os.environ.get("SUPABASE_KEY", "").strip()
@@ -35,10 +39,12 @@ def query(table: str, params: str) -> list[dict]:
             rows = json.load(response)
     except HTTPError as error:
         try:
-            detail = json.load(error).get("message", "")
+            info = json.load(error)
+            detail, code = info.get("message", ""), info.get("code")
         except (ValueError, AttributeError):
-            detail = ""
-        raise RecipeStoreError(f"Supabase 조회가 실패했습니다 (HTTP {error.code}) {detail}".strip()) from None
+            detail, code = "", None
+        kind = RecipeTableUnavailable if error.code == 404 and code in {"PGRST205", "42P01"} else RecipeStoreError
+        raise kind(f"Supabase 조회가 실패했습니다 (HTTP {error.code}) {detail}".strip()) from None
     except (URLError, OSError):
         raise RecipeStoreError("Supabase에 연결하지 못했습니다.") from None
     except ValueError:
@@ -116,7 +122,11 @@ def list_recipes() -> list[dict]:
 
 def list_home_recipes() -> list[dict]:
     """홈 순위와 카드에 필요한 필드만 읽습니다."""
-    return query_all("recipes", HOME_SELECT, "recipe_id", page_size=500)
+    try:
+        rows = query_all("home_recommendation_recipes", "recipe_id,recipe", "recipe_id", page_size=500)
+    except RecipeTableUnavailable:
+        return query_all("recipes", HOME_SELECT, "recipe_id", page_size=500)
+    return [{**row["recipe"], "recipe_id": row["recipe_id"]} for row in rows]
 
 
 def list_recipe_titles() -> list[dict]:
