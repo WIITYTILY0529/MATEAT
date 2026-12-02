@@ -15,7 +15,7 @@ from .diet import validate_profile
 from .errors import AgentError, ConfigError, InputError
 from .fridge import (compare_recipe_to_fridge, completion_ingredients, edit_stock, list_fridge_items, suggest_used,
                      use_stock)
-from .onboarding import KEY as ONBOARDING_KEY, pending_setup, save_setup
+from .onboarding import KEY as ONBOARDING_KEY, pending_setup, restriction_choices, save_setup
 from .preferences import CUISINES, validate_preferences
 from .session import sessions
 from .translate import answer_to_english, to_korean, translate_texts
@@ -289,6 +289,10 @@ class DemoHandler(BaseHTTPRequestHandler):
         profile = {**session.user_profile, **validate_profile(submitted)}
         if "available_ingredients" in submitted:
             profile["available_ingredients"] = user_store.preference_list(submitted["available_ingredients"], "보유 재료")
+        if "custom_diet" in submitted:
+            profile["custom_diet"] = user_store.preference_list(submitted["custom_diet"], "직접 추가한 식단 제한")
+        if "restriction_choices" in submitted:
+            profile["restriction_choices"] = restriction_choices(submitted["restriction_choices"])
         session.save_profile(
             profile,
             user_store.preference_list(data.get("preferred_foods"), "좋아하는 음식"),

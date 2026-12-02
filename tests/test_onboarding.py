@@ -37,20 +37,42 @@ class OnboardingTest(unittest.TestCase):
 
     def test_pause_resume_and_commit_preferences(self):
         self.assertEqual(self.save(1, "next"), 1)
+        self.assertFalse(pending_setup(self.session)["resume_on_login"])
         self.assertEqual(self.save(2, "pause"), 1)
         self.assertEqual(pending_setup(self.session)["step"], 2)
+        self.assertTrue(pending_setup(self.session)["resume_on_login"])
         self.assertEqual(pending_setup(self.session)["draft"]["name"], "미나")
         self.assertEqual(self.session.user_profile["name"], "")
         for step in (2, 3, 4):
             self.assertEqual(self.save(step, "next"), 1)
+            if step < 4:
+                self.assertFalse(pending_setup(self.session)["resume_on_login"])
         self.assertIsNone(pending_setup(self.session))
         self.assertEqual(self.session.user_profile["available_ingredients"], ["두부"])
         self.assertEqual(self.session.user_profile["allergy"], ["견과류"])
         self.assertEqual(self.session.profile["preferred_foods"], ["한식"])
 
-    def test_skip_does_not_require_name_and_does_not_prompt_again(self):
+    def test_skip_advances_only_one_step_and_preserves_saved_fields(self):
         with self.assertRaises(InputError):
             self.save(1, "next", {})
-        self.assertEqual(self.save(1, "skip", {}), 1)
+        self.assertEqual(self.save(1, "skip", {'name': 'Unsaved'}), 1)
+        self.assertEqual(pending_setup(self.session)["step"], 2)
+        self.assertEqual(pending_setup(self.session)["draft"]["name"], '')
+        self.save(2, 'next', {'pref': ['한식']})
+        self.save(3, 'skip', {'allergy': ['견과류']})
+        self.assertEqual(pending_setup(self.session)["step"], 4)
+        self.save(4, 'skip', {'avail': ['두부']})
         self.assertIsNone(pending_setup(self.session))
         self.assertEqual(self.session.user_profile["name"], "newcook")
+        self.assertEqual(self.session.profile['preferred_foods'], ['한식'])
+        self.assertEqual(self.session.user_profile['allergy'], [])
+        self.assertEqual(self.session.user_profile['available_ingredients'], [])
+
+    def test_custom_diet_survives_resume_without_becoming_an_automatic_filter(self):
+        draft = {**self.draft, 'diet': ['채식', '저염식']}
+        for step in (1, 2, 3):
+            self.save(step, 'next', draft)
+        self.assertEqual(pending_setup(self.session)['draft']['diet'], ['채식', '저염식'])
+        self.save(4, 'next', draft)
+        self.assertEqual(self.session.user_profile['diet'], ['채식'])
+        self.assertEqual(self.session.user_profile['custom_diet'], ['저염식'])

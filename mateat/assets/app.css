@@ -596,7 +596,12 @@ a.tag{text-decoration:none}
 .signup-screen .signup-head{padding:3px 20px 14px;display:flex;align-items:center;gap:12px}
 .signup-screen .signup-head img{width:66px;height:48px;object-fit:contain}
 .signup-screen .signup-head .ib{width:38px;height:38px;flex-basis:38px}
-.signup-screen .signup-head .step-label{margin-left:auto;font-size:13px;font-weight:600;color:var(--f-sub)}
+.signup-screen .signup-head-actions{display:flex;align-items:center;gap:8px;margin-left:auto;white-space:nowrap}
+.signup-screen .signup-title-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:10px;margin:0 0 9px}
+.signup-screen .signup-title-row .eyebrow{margin:0}
+.signup-screen .signup-title-row .step-label{font-size:13px;font-weight:600;color:var(--f-sub);white-space:nowrap}
+.signup-screen .success .signup-title-row{position:relative;display:block;padding-inline:66px}
+.signup-screen .success .signup-title-row .step-label{position:absolute;top:0;right:0}
 .signup-screen .progress{display:flex;gap:6px;padding:0 20px 0}
 .signup-screen .progress span{height:4px;flex:1;background:var(--f-line);border-radius:5px}
 .signup-screen .progress span.done{background:var(--red)}
@@ -611,6 +616,7 @@ a.tag{text-decoration:none}
 .signup-screen .chs{gap:8px}
 .signup-screen .ch{padding:10px 14px;font-size:14px;min-height:40px}
 .signup-screen .ch.on{color:var(--f-bg)}
+.signup-screen .ch.warn.on{color:#fff}
 .signup-screen .ch svg{flex:none}
 .signup-screen .nonechip{background:transparent;box-shadow:inset 0 0 0 1px var(--f-line)}
 .signup-screen .nonechip.on{background:var(--sage-soft);color:var(--sage-deep);box-shadow:none}
@@ -646,12 +652,9 @@ a.tag{text-decoration:none}
 .signup-screen .mini-overview{text-align:left;background:var(--f-surface);padding:16px;border-radius:16px}
 .signup-screen .mini-overview h3{font:600 19px var(--disp);margin:0 0 8px}
 .signup-screen .mini-overview p{font-size:14px;line-height:1.6;margin:0;color:var(--f-sub)}
-.signup-screen .play .intro{display:none}
-.signup-screen .play .to{min-height:0}
-.signup-screen .play .grp .phone h2{display:block}
-.signup-screen .phone input, .signup-screen .phone textarea{scroll-margin:20px}
-.signup-screen .phone{isolation:isolate}
-.signup-screen .phone .btn:focus-visible, .signup-screen .phone .ch:focus-visible, .signup-screen .phone .text-btn:focus-visible, .signup-screen .phone .exp-card:focus-visible, .signup-screen .phone .segf button:focus-visible{outline:3px solid var(--f-ink);outline-offset:3px}
+.signup-screen input, .signup-screen textarea{scroll-margin:20px}
+.signup-screen{isolation:isolate}
+.signup-screen :is(.btn, .ch, .text-btn, .exp-card, .segf button):focus-visible{outline:3px solid var(--f-ink);outline-offset:3px}
 .signup-screen .resume-setup{align-self:center;min-height:44px;width:auto;padding-inline:12px;font-size:13px;text-decoration:underline;text-underline-offset:3px}
 .signup-screen .dock .skip-setup{height:44px;font-size:14px}
 .signup-screen .dock .skip-step{align-self:center;min-height:40px;font-size:13px}
@@ -664,21 +667,17 @@ a.tag{text-decoration:none}
 .signup-screen .auth-card b{display:block;margin-bottom:4px}
 .signup-screen .auth-card p{margin:0;color:var(--f-sub);font-size:14px;overflow-wrap:anywhere}
 .signup-screen .auth-divider{margin:4px 0;text-align:center;color:var(--f-sub);font-size:13px}
-.signup-screen .exit-setup{margin-left:auto}
-.signup-screen .signup-head .exit-setup+.step-label{margin-left:0}
 .signup-screen .home-head{padding:0 20px;justify-content:space-between}
 .signup-screen .home-head h4{color:var(--red-deep)}
 .signup-screen .home-head .text-btn{flex:none}
 .signup-screen .home-aeo{padding-bottom:12px}
 .signup-screen .home-aeo .logo{width:160px}
-.signup-screen .sc{overscroll-behavior:contain}.signup-screen .dock{border-top:0;background:var(--f-bg);padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
-@media (min-width:560px) and (min-height:760px){.phone.signup-screen{max-width:390px;height:min(var(--app-height,100dvh) - 40px,844px)}}
-.signup-screen .signup-head{gap:7px}.signup-screen .signup-head .step-label{margin-left:0;white-space:nowrap}
+.signup-screen .sc{display:block;overscroll-behavior:contain}.signup-screen .dock{border-top:0;background:var(--f-bg);padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
 .signup-screen .setup-language{padding-inline:6px;font-size:12px;color:var(--red-deep);white-space:nowrap}
-.signup-screen .signup-head .setup-language:first-of-type{margin-left:auto}
 .signup-screen .setup-pause-language{display:flex;justify-content:flex-end}
 .signup-screen .setup-pause-language{padding:0 20px}
 .signup-screen .auth-heading{padding-inline:20px}
 .signup-screen .auth-accounts{margin-bottom:20px}
 .signup-screen .auth-card{text-align:left;color:var(--f-ink)}
+.signup-screen .auth-card[aria-pressed="true"]{border-color:var(--red);background:var(--red-soft)}
 .signup-screen .auth-card span{display:block;color:var(--f-sub);font-size:14px;overflow-wrap:anywhere}
