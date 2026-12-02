@@ -1221,7 +1221,8 @@ document.addEventListener('pointercancel', e => endDrag(e, false));
 const fit = () => document.documentElement.style.setProperty('--app-height', `${window.visualViewport ? visualViewport.height : innerHeight}px`);
 addEventListener('resize', fit); if (window.visualViewport) visualViewport.addEventListener('resize', fit);
 fit(); applyFridge(); render();
-loadMe().catch(e => toast(e.message)).then(() => {
+const splashReady = new Promise(resolve => setTimeout(resolve, 2000));
+Promise.all([splashReady, loadMe().catch(e => toast(e.message))]).then(() => {
   if (S.cur !== 'S0') return;
   const signup = new URLSearchParams(location.search).get('signup') === '1';
   go(S.user ? 'A1' : signup ? 'L2' : 'C1');
