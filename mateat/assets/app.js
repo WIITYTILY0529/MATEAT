@@ -259,7 +259,7 @@ ${progress()}
 <div class="orb ${v.paused || !v.speaking ? 'paused' : ''}" id="orb" style="margin-top:30px"><b></b><b></b><b></b><b></b><b></b></div>
 <div class="cap" id="cap"><small>자막</small>${esc(c.r.steps[c.step].text)}</div>
 ${canListen ? `<div class="hf">${S.hfAsk ? `<div class="opt hfask"><p>켜 두는 동안 주변 소리가 음성 인식을 위해 브라우저의 음성 인식 서버(Chrome은 Google)로 전송돼요. 그동안 화면은 꺼지지 않아요.</p><div class="rowb"><button class="btn pri sm2" data-act="hfYes">켜기</button><button class="btn sm2" data-act="hfNo">취소</button></div></div>`
-  : `<button class="btn ${hands.on ? 'pri' : ''} hfb" data-act="handsfree" aria-pressed="${hands.on}">${svg(P.mic, 18)} ${hands.on ? '불러서 말하기 끄기' : '불러서 말하기 켜기'}</button>`}<p class="vhint" id="hfst" aria-live="polite">${hfText()}</p></div>` : ''}
+  : `<button class="btn ${hands.on ? 'pri' : ''} hfb" data-act="handsfree" aria-pressed="${hands.on}">${svg(P.mic, 18)} ${hands.on ? '불러서 말하기 끄기' : '불러서 말하기 켜기'}</button>${hands.stuck ? `<button class="btn sm2 hfre" data-act="hfRestart">다시 듣기 시작</button>` : ''}`}<p class="vhint" id="hfst" aria-live="polite">${hfText()}</p></div>` : ''}
 ${canListen ? `<div style="padding:16px 20px 0"><button class="btn ai micbig" data-act="mic" data-w="voice" ${S.busy ? 'disabled' : ''}>${svg(P.mic, 20)} <span id="micl">말로 하기</span></button><p class="vhint">“다음 단계”, “이전 단계”, “다시 들려줘”라고 말하거나 궁금한 점을 물어보세요.</p></div>` : ''}
 ${c.heard ? `<div class="cap vqa"><small>내가 한 말</small><span translate="no">${esc(c.heard.q)}</span>${c.heard.a === undefined ? '' : `<small>답</small>${c.heard.a === null ? '답을 찾고 있어요…' : fmt(c.heard.a)}`}</div>` : ''}
 <div class="two" style="padding-top:16px"><button class="btn" data-act="vpause" id="vp" ${v.ok ? '' : 'disabled'}>${svg(P.pause, 18)} ${v.paused ? '계속' : '일시정지'}</button><button class="btn" data-act="vreplay" ${v.ok ? '' : 'disabled'}>${svg(P.replay, 18)} 다시 듣기</button></div>
@@ -368,53 +368,79 @@ function say(text) {
 }
 
 /* 불러서 말하기: 보이스 메이트에서 켜 두면 '메이트잇아'라고 부를 때 명령을 받습니다. 브라우저 음성 인식을 계속 켜 두고,
-   안내 음성을 읽거나 답을 기다리는 동안에는 잠시 멈춥니다. 화면을 떠나거나 다른 탭으로 가면 꺼집니다. */
-const hands = { on: false, rec: null, armed: 0, wantArm: false, follow: false, lock: null, tick: 0 };
+   안내 음성을 읽거나 답을 기다리는 동안 들은 말은 쓰지 않습니다. 화면을 떠나거나 다른 탭으로 가면 꺼집니다.
+   아이폰(Safari 엔진)은 화면을 누르지 않고 다시 켠 듣기가 소리를 받지 못할 때가 있어, 처음 켠 듣기를 끊지 않고 유지합니다.
+   켠 뒤 3초가 지나도 소리를 받지 못하면 멈춘 것으로 보고 '다시 듣기 시작' 버튼을 보여 줍니다. */
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const hands = { on: false, rec: null, armed: 0, wantArm: false, follow: false, lock: null, tick: 0,
+  quietAt: 0, lastSaid: '', startedAt: 0, audio: false, stuck: false };
 const FOLLOW_MS = 10000;  // 대화 모드: 답을 읽은 뒤 이 시간 동안은 부르지 않아도 이어서 받습니다.
 // 인식기가 '메이트 잇아', '매이트이야', 'MATEat'처럼 다르게 적어도 받습니다.
 const WAKE = /(?:메|매)\s*이?\s*트\s*(?:잇|있|이|it)?\s*(?:아|야)?|(?:hey\s*)?mate?\s*eat|hey\s*mat(?:e|ey)\b/i;
 const talking = () => canSpeak && speechSynthesis.speaking && !speechSynthesis.paused;
-const hfText = () => !hands.on ? '켜 두면 “메이트잇아, 다음 단계”처럼 불러서 말할 수 있어요.' : hands.armed > Date.now() ? (hands.follow ? '이어서 말씀하세요…' : '말씀하세요…')
-  : hands.rec ? '“메이트잇아”라고 부르면 대답해요' : '읽는 중에는 듣지 않아요';
+const hfText = () => !hands.on ? '켜 두면 “메이트잇아, 다음 단계”처럼 불러서 말할 수 있어요.'
+  : hands.stuck ? '듣기가 멈췄어요. 아래 버튼을 눌러 다시 듣게 해 주세요.'
+  : hands.armed > Date.now() ? (hands.follow ? '이어서 말씀하세요…' : '말씀하세요…')
+  : hands.rec && !S.busy && !talking() ? '“메이트잇아”라고 부르면 대답해요' : '읽는 중에는 듣지 않아요';
 function hfStatus() { const el = $('#hfst'); if (el) el.textContent = I18N.t(hfText()); }
 function hfPause() {
   const r = hands.rec; hands.rec = null;
-  if (r) { r.onend = r.onresult = r.onerror = null; try { r.abort(); } catch { /* 이미 멈춤 */ } }
+  if (r) { r.onend = r.onresult = r.onerror = r.onaudiostart = null; try { r.abort(); } catch { /* 이미 멈춤 */ } }
   hfStatus();
 }
 function hfListen() {
-  if (!hands.on || hands.rec || rec || S.cur !== 'A7' || S.busy || talking()) return;
+  if (!hands.on || hands.stuck || hands.rec || rec || S.cur !== 'A7' || (!IOS && (S.busy || talking()))) return;
   const r = hands.rec = new SpeechRec(); r.lang = I18N.lang === 'en' ? 'en-US' : 'ko-KR'; r.interimResults = false; r.maxAlternatives = 1;
   r.continuous = !/Android/.test(navigator.userAgent);  // 안드로이드는 연속 듣기가 불안정해 한 마디씩 다시 켭니다.
+  r.onaudiostart = () => { if (hands.rec === r) hands.audio = true; };
   r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) hfHeard((e.results[i][0].transcript || '').trim()); };
   r.onerror = e => { if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) { stopHands(); micNote(e.error); } };
   r.onend = () => { if (hands.rec === r) { hands.rec = null; hfStatus(); } };
+  hands.audio = false; hands.startedAt = Date.now();
   try { r.start(); } catch { hands.rec = null; }
-  if (hands.rec && hands.wantArm) { hands.follow = hands.wantArm === 'follow'; hands.wantArm = false; hands.armed = Date.now() + FOLLOW_MS; }
+  hfStatus();
+}
+function hfTick() {
+  const busy = S.busy || talking();
+  if (busy) {
+    hands.quietAt = 0;
+    if (S.voice.u) hands.lastSaid = norm(S.voice.u.text);
+    if (!IOS && hands.rec) hfPause();  // 아이폰이 아니면 읽는 동안 듣기를 끊었다가 끝나면 다시 켭니다.
+  } else if (!hands.quietAt) hands.quietAt = Date.now();
+  // 읽기가 끝나고 듣고 있으면 대화 모드 시간을 셉니다.
+  if (!busy && hands.wantArm && hands.rec && Date.now() - hands.quietAt >= 300) {
+    hands.follow = hands.wantArm === 'follow'; hands.wantArm = false; hands.armed = Date.now() + FOLLOW_MS;
+  }
+  if (hands.rec && !hands.audio && Date.now() - hands.startedAt > 3000) { hfPause(); hands.stuck = true; render(true); return; }
+  if (!hands.rec) hfListen();
   hfStatus();
 }
 function hfHeard(said) {
   if (!said || !hands.on) return;
+  // 읽는 중이거나 막 끝났을 때 들은 말은 쓰지 않습니다. 아이폰은 앱이 읽은 문장이 다시 들린 것도 거릅니다.
+  if (S.busy || talking() || !hands.quietAt || Date.now() - hands.quietAt < 500) return;
+  const n = norm(said);
+  if (IOS && n.length > 3 && hands.lastSaid.includes(n)) return;
   const m = WAKE.exec(said), armed = hands.armed > Date.now();
   if (!m && !armed) return;  // 부르지 않은 말에는 반응하지 않습니다.
   hands.armed = 0;
   const rest = m ? said.slice(m.index + m[0].length).replace(/^[\s,.!?~]+/, '').trim() : said;
-  hfPause();
+  if (!IOS) hfPause();
   if (!rest) { hands.wantArm = 'call'; return say(I18N.t('네, 말씀하세요')); }
   hands.wantArm = 'follow';  // 답을 읽고 나면 호출어 없이 이어서 받습니다('그만 들어'면 stopHands가 지웁니다).
   voiceCommand(rest);
 }
 async function startHands() {
   if (document.featurePolicy && !document.featurePolicy.allowsFeature('microphone')) return micNote('not-allowed');
-  hands.on = true; hands.armed = 0; hands.wantArm = false; render(true);
+  hands.on = true; hands.armed = 0; hands.wantArm = false; hands.stuck = false; hands.quietAt = 0; render(true);
   clearInterval(hands.tick);
-  hands.tick = setInterval(() => { if (!hands.rec) hfListen(); else if (S.busy || talking()) hfPause(); hfStatus(); }, 400);
+  hands.tick = setInterval(hfTick, 400);
   hfListen();
   try { if ('wakeLock' in navigator) hands.lock = await navigator.wakeLock.request('screen'); } catch { /* 화면 꺼짐 방지를 못 쓰는 브라우저 */ }
 }
 function stopHands() {
   if (!hands.on) return;
-  hands.on = false; clearInterval(hands.tick); hfPause(); hands.armed = 0; hands.wantArm = false;
+  hands.on = false; clearInterval(hands.tick); hfPause(); hands.armed = 0; hands.wantArm = false; hands.stuck = false;
   if (hands.lock) { hands.lock.release().catch(() => {}); hands.lock = null; }
   if (S.cur === 'A7') render(true);
 }
@@ -688,6 +714,7 @@ const A = {
   handsfree() { if (hands.on) return stopHands(); S.hfAsk = true; render(true); },
   hfYes() { S.hfAsk = false; startHands(); },
   hfNo() { S.hfAsk = false; render(true); },
+  hfRestart() { hands.stuck = false; hfListen(); render(true); },  // 화면을 누른 순간 다시 켜야 아이폰에서 소리를 받습니다.
   vpause() { pauseVoice(); }, vreplay() { speakStep(); },
   finish() { finish(); },
   star(d) { S.cook.rating = +d.n; S.cook.save = true; S.cook.note = $('#fb').value; render(true); },
