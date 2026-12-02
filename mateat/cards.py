@@ -1,5 +1,6 @@
 """화면에 그리는 레시피 자료: 조리 카드와 홈 추천 목록."""
-from .catalog import _catalog, exclusion_key, get_recipe, lookup_substitution, normalize, recipe_details, recipe_time
+from .catalog import (_catalog, exclusion_key, get_recipe_record, lookup_substitution, normalize, recipe_details,
+                      recipe_time)
 from .fridge import compare_recipe_to_fridge
 from .preferences import NEUTRAL_SCORE, cuisine_score
 
@@ -26,7 +27,7 @@ def summary(recipe, diet):
 
 def recipe_card(recipe_id, session, *, use_fridge=False, fridge=None):
     """조리 카드. 냉장고를 쓰면 재료마다 보유 여부와, 원문에 있는 대체재를 붙입니다."""
-    recipe, diet = get_recipe(recipe_id), session.diet
+    recipe, diet = get_recipe_record(recipe_id), session.diet
     if use_fridge and fridge is None:
         fridge = compare_recipe_to_fridge(recipe_id, fridge=session.fridge)
     stock = {exclusion_key(name) for name, (amount, _) in session.fridge.items() if amount > 0}

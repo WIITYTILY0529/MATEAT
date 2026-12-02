@@ -8,8 +8,9 @@ from functools import partial
 
 from .answer_api import AnswerAPIError, api_config, completion_message
 
-from .catalog import (CATEGORY_ALIASES, MEAL_WORDS, exclusion_key, exclusion_names, get_recipe, has_recipe,
-                      recipe_details, resolve_recipe_id, split_dish_name, menu_names, normalize, resolve_substitution, search_recipes,
+from .catalog import (CATEGORY_ALIASES, MEAL_WORDS, exclusion_key, exclusion_names, get_recipe, get_recipe_record,
+                      has_recipe, load_recipe_records, load_recipe_summaries, recipe_details, resolve_recipe_id,
+                      split_dish_name, menu_names, normalize, resolve_substitution, search_recipes,
                       strip_suffixes, substitution_answer)
 from .cards import recipe_card
 from .errors import InputError, ToolError
@@ -515,7 +516,9 @@ def recipe_cards(request, answer, results, selected, ranked, candidates, *, sess
     fridge = {row["recipe_id"]: row for row in ranked}
     fridge.update({row["recipe_id"]: row["fridge"] for row in candidates if row.get("fridge")})
     cards = []
-    for rid in dict.fromkeys([*details, *(row["recipe_id"] for row in [*ranked, *candidates])]):
+    card_ids = list(dict.fromkeys([*details, *(row["recipe_id"] for row in [*ranked, *candidates])]))
+    load_recipe_records(card_ids)
+    for rid in card_ids:
         # 추천·검색 결과는 모두 접고, 조리법을 물은 레시피 하나만 펼칩니다.
         is_open = wanted and len(details) == 1 and rid in details
         cards.append({**recipe_card(rid, session, use_fridge=use_fridge, fridge=fridge.get(rid)), "open": is_open})
@@ -532,9 +535,12 @@ def chat_result(data, session=None):
     if not isinstance(request, str) or not request.strip():
         raise InputError("질문을 입력해 주세요.")
     selected = data.get("recipe_id")
-    if selected is not None and not has_recipe(selected):
+    if selected is not None and not isinstance(selected, str):
         raise InputError("선택한 레시피를 찾을 수 없습니다.")
-    recipe = get_recipe(selected) if selected is not None else None
+    try:
+        recipe = get_recipe_record(selected) if selected is not None else None
+    except KeyError:
+        raise InputError("선택한 레시피를 찾을 수 없습니다.") from None
     step = None
     if recipe:
         steps = sorted(recipe["steps"], key=lambda row: row["order"])
@@ -642,10 +648,12 @@ def more_search_results(data, session):
         raise InputError("더 보여드릴 레시피가 없어요.")
     end = offset + SEARCH_PAGE_SIZE
     shown = entries[:end]
+    load_recipe_summaries([rid for rid, _ in shown])
     if not all(has_recipe(rid) for rid, _ in shown):
         raise InputError("레시피 목록이 바뀌었어요. 다시 검색해 주세요.")
     if not all(session.diet.allows_recommendation(get_recipe(rid)) for rid, _ in entries[offset:end]):
         raise InputError("레시피 목록이 바뀌었어요. 다시 검색해 주세요.")
+    load_recipe_records([rid for rid, _ in entries[offset:end]])
     cards = [{**recipe_card(rid, session, use_fridge=use_fridge), "open": False}
              for rid, use_fridge in entries[offset:end]]
     session.candidates["main"] = [{"recipe_id": rid, "recipe_name": get_recipe(rid)["recipe_name"]}

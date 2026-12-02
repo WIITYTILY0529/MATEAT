@@ -245,6 +245,29 @@ class RecommendationTest(unittest.TestCase):
         self.assertEqual(len(result["cards"]), 5)
         self.assertEqual(result["search_page"]["total"], 14)
 
+    def test_chat_catalog_reads_matching_alias_rows_and_only_visible_originals(self):
+        matching = recipe("one", "잔치국수", "한식", "면요리")
+        matching["aliases"] = ["온 국수"]
+        other = recipe("two", "된장찌개", "한식", "찌개")
+        excluded = recipe("three", "계란 온국수", "한식", "면요리")
+        excluded["ingredients"] = [{"name": "계란", "normalized_name": "계란"}]
+        titles = [{key: row[key] for key in ("recipe_id", "recipe_name", "aliases", "category")}
+                  for row in (matching, other, excluded)]
+        summaries_only = [{key: value for key, value in row.items() if key != "steps"}
+                          for row in (matching, excluded)]
+        self.session.user_profile["allergy"] = ["계란"]
+        tags = {"양파": (set(), set()), "계란": ({"egg"}, set())}
+        with patch.object(catalog, "list_recipe_titles", return_value=titles), \
+                patch.object(diet, "load_tags", return_value=tags), \
+                patch.object(catalog, "list_chat_summaries", return_value=summaries_only) as summaries, \
+                patch.object(catalog, "list_recipe_records", return_value=[matching]) as originals, \
+                catalog.recipe_catalog(chat=True):
+            result = self.chat("온국수 찾아줘", model_search({"dish_name": "온국수"}))
+        summaries.assert_called_once_with(["one", "three"])
+        originals.assert_called_once_with(["one"])
+        self.assertEqual(ids(result["cards"]), ["one"])
+        self.assertEqual(result["cards"][0]["steps"][0]["text"], "양파를 썰어요.")
+
     def test_allergy_exclusions_apply_to_chat_fridge_and_home(self):
         rows = []
         for recipe_id, name, normalized, ingredient, product in [

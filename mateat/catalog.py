@@ -5,7 +5,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 from .preferences import cuisine_score
-from .recipe_store import RecipeStoreError, list_home_recipes, list_recipe, list_recipes
+from .recipe_store import (RecipeStoreError, list_chat_summaries, list_home_recipes, list_recipe,
+                           list_recipe_records, list_recipe_titles, list_recipes)
 
 from .tools import SEARCH_FIELDS, validate_tool_args
 
@@ -18,25 +19,92 @@ _catalog = ContextVar("recipe_catalog")
 
 
 @contextmanager
-def recipe_catalog(*, home=False, recipe_id=None):
-    # 같은 요청의 검색, 상세 조회, 재고 비교 모두 같은 Supabase 스냅샷을 사용합니다.
-    if home:
-        recipes = list_home_recipes()
+def recipe_catalog(*, home=False, recipe_id=None, chat=False):
+    # 같은 요청의 검색, 상세 조회, 재고 비교에서 조회한 레시피를 재사용합니다.
+    if chat:
+        rows = ChatCatalog()
+    elif home:
+        rows = index_recipes(list_home_recipes())
     elif recipe_id is not None:
-        recipes = list_recipe(recipe_id)
+        rows = index_recipes(list_recipe(recipe_id))
     else:
-        recipes = list_recipes()
+        rows = index_recipes(list_recipes())
+    token = _catalog.set(rows)
+    try:
+        yield
+    finally:
+        _catalog.reset(token)
+
+
+def index_recipes(recipes):
     rows = {}
     for recipe in recipes:
         recipe_id = recipe.get("recipe_id") if isinstance(recipe, dict) else None
         if not isinstance(recipe_id, str) or not recipe_id or recipe_id in rows:
             raise RecipeStoreError("Supabase 레시피 ID가 없거나 중복됐습니다.")
         rows[recipe_id] = recipe
-    token = _catalog.set(rows)
-    try:
-        yield
-    finally:
-        _catalog.reset(token)
+    return rows
+
+
+class ChatCatalog:
+    """한 채팅 요청 안에서 검색용 행과 조리카드용 원본을 각각 재사용합니다."""
+
+    def __init__(self):
+        self._titles = None
+        self._all = None
+        self._summaries = {}
+        self._records = {}
+
+    def titles(self):
+        if self._titles is None:
+            self._titles = index_recipes(list_recipe_titles())
+        return self._titles.values()
+
+    def values(self):
+        if self._all is None:
+            self._all = index_recipes(list_chat_summaries())
+            self._summaries.update(self._all)
+        return self._all.values()
+
+    def matching(self, dish):
+        if not dish:
+            return self.values()
+        ids = [row["recipe_id"] for row in self.titles() if dish_matches(row, dish)]
+        self.load_summaries(ids)
+        return [self._summaries[rid] for rid in ids if rid in self._summaries]
+
+    def load_summaries(self, ids):
+        if self._all is not None:
+            return
+        missing = [rid for rid in ids if rid not in self._summaries]
+        if missing:
+            self._summaries.update(index_recipes(list_chat_summaries(missing)))
+
+    def load_records(self, ids):
+        missing = list(dict.fromkeys(rid for rid in ids if rid not in self._records))
+        if missing:
+            self._records.update(index_recipes(list_recipe_records(missing)))
+            for rid in missing:
+                self._records.setdefault(rid, None)
+
+    def record(self, rid):
+        self.load_records((rid,))
+        row = self._records[rid]
+        if row is None:
+            raise KeyError(rid)
+        return row
+
+    def __getitem__(self, rid):
+        if rid in self._summaries:
+            return self._summaries[rid]
+        return self.record(rid)
+
+    def __contains__(self, rid):
+        try:
+            self[rid]
+        except KeyError:
+            return False
+        return True
 
 
 def has_recipe(recipe_id):
@@ -136,7 +204,9 @@ def strip_suffixes(dish):
 
 def _match_recipes(required, excluded, dish):
     matches = []
-    for recipe in _catalog.get().values():
+    catalog = _catalog.get()
+    recipes = catalog.matching(dish) if isinstance(catalog, ChatCatalog) else catalog.values()
+    for recipe in recipes:
         ingredients = {
             exclusion_key(item["normalized_name"])
             for item in recipe["ingredients"]
@@ -222,16 +292,23 @@ def split_dish_name(dish_name):
     if not dish_name or any(normalize(w) in normalize(dish_name) for w in CONDITION_WORDS):
         return [], dish_name
     tokens = dish_name.split()
-    if len(tokens) > 1 and any(dish_matches(recipe, normalize(dish_name)) for recipe in _catalog.get().values()):
+    catalog = _catalog.get()
+    titles = catalog.titles() if isinstance(catalog, ChatCatalog) else catalog.values()
+    if len(tokens) > 1 and any(dish_matches(recipe, normalize(dish_name)) for recipe in titles):
         return [], dish_name  # '돼지고기 김치찌개'처럼 그대로 검색되는 메뉴 이름은 나누지 않습니다.
-    rows = _catalog.get().values()
-    menu_keys = {name for recipe in rows for name in menu_names(recipe)}
+    keys = [exclusion_key(strip_suffixes(normalize(token))) for token in tokens]
+    ingredient_candidates = set(keys) - CATEGORY_ALIASES.keys()
+    for recipe in titles:
+        if not ingredient_candidates:
+            break
+        ingredient_candidates.difference_update(menu_names(recipe))
+    if not ingredient_candidates:
+        return [], dish_name
     ingredient_keys = {exclusion_key(item.get("normalized_name") or item["name"])
-                       for recipe in rows for item in recipe["ingredients"]}
+                       for recipe in catalog.values() for item in recipe["ingredients"]}
     ingredients, rest = [], []
-    for token in tokens:
-        key = exclusion_key(strip_suffixes(normalize(token)))
-        if key in ingredient_keys and key not in menu_keys and key not in CATEGORY_ALIASES:
+    for token, key in zip(tokens, keys):
+        if key in ingredient_keys and key in ingredient_candidates:
             ingredients.append(token.strip())
         elif normalize(token) not in FILLER_WORDS:
             rest.append(token)
@@ -242,6 +319,23 @@ def split_dish_name(dish_name):
 
 def get_recipe(recipe_id):
     return _catalog.get()[recipe_id]
+
+
+def load_recipe_records(ids):
+    catalog = _catalog.get(None)
+    if isinstance(catalog, ChatCatalog):
+        catalog.load_records(ids)
+
+
+def load_recipe_summaries(ids):
+    catalog = _catalog.get(None)
+    if isinstance(catalog, ChatCatalog):
+        catalog.load_summaries(ids)
+
+
+def get_recipe_record(recipe_id):
+    catalog = _catalog.get()
+    return catalog.record(recipe_id) if isinstance(catalog, ChatCatalog) else catalog[recipe_id]
 
 
 def exclusion_key(name):
@@ -270,7 +364,7 @@ def exclusion_names(recipe):
 
 
 def lookup_substitution(recipe_id, ingredient):
-    recipe = get_recipe(recipe_id)
+    recipe = get_recipe_record(recipe_id)
     key = exclusion_key(ingredient)
     names = {key}
     for item in recipe["ingredients"]:
@@ -330,6 +424,9 @@ def resolve_substitution(recipe_id, ingredient, exclude_ingredients=(), *, recip
     similar = []
     free = []
     selected_names = exclusion_names(selected)
+    catalog = _catalog.get()
+    if isinstance(catalog, ChatCatalog):
+        load_recipe_records([row['recipe_id'] for row in catalog.titles() if dish & menu_names(row)])
     for other in _catalog.get().values():
         names = exclusion_names(other)
         if other["recipe_id"] == recipe_id or names & excluded:
@@ -372,7 +469,9 @@ def resolve_recipe_id(value):
     if has_recipe(value):
         return value
     key = normalize(value or "")
-    for recipe in _catalog.get().values():
+    catalog = _catalog.get()
+    titles = catalog.titles() if isinstance(catalog, ChatCatalog) else catalog.values()
+    for recipe in titles:
         if key in {normalize(n) for n in [recipe["recipe_name"], *(recipe.get("aliases") or [])]}:
             return recipe["recipe_id"]
     return None
@@ -386,7 +485,7 @@ def recipe_details(recipe_id):
     if resolved != recipe_id:
         log.warning("인자 보정 get_recipe_details: %r → %s", recipe_id, resolved)
     recipe_id = resolved
-    recipe = get_recipe(recipe_id)
+    recipe = get_recipe_record(recipe_id)
     return {
         "recipe_id": recipe_id,
         "recipe_name": recipe["recipe_name"],

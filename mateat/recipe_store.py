@@ -2,6 +2,7 @@
 import json
 import os
 import time
+from functools import lru_cache
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -47,8 +48,10 @@ def query(table: str, params: str) -> list[dict]:
     return rows
 
 
-def in_filter(values: list[str]) -> str:
-    return quote("in.(" + ",".join(f'"{value}"' for value in values) + ")")
+def in_filter(values) -> str:
+    escaped = [value.replace('\\', '\\\\').replace('"', '\\"') for value in values]
+    quoted = ",".join(f'"{value}"' for value in escaped)
+    return quote(f"in.({quoted})", safe="")
 
 
 def normalize(value: str) -> str:
@@ -85,6 +88,8 @@ _cache = {}
 HOME_FIELDS = ("recipe_name", "aliases", "recipe_summary", "category", "cuisine", "time",
                "servings", "difficulty", "engagement", "ingredients", "source")
 HOME_SELECT = "recipe_id," + ",".join(f"{field}:original_record->{field}" for field in HOME_FIELDS)
+CHAT_SELECT = HOME_SELECT + ",cooking_tools:original_record->cooking_tools"
+TITLE_SELECT = "recipe_id,recipe_name:original_record->>recipe_name,aliases:original_record->aliases,category:original_record->category"
 
 
 def query_all(table: str, select: str, key: str, *, page_size: int = 200) -> list[dict]:
@@ -112,6 +117,37 @@ def list_recipes() -> list[dict]:
 def list_home_recipes() -> list[dict]:
     """홈 순위와 카드에 필요한 필드만 읽습니다."""
     return query_all("recipes", HOME_SELECT, "recipe_id", page_size=500)
+
+
+def list_recipe_titles() -> list[dict]:
+    return query_all("recipes", TITLE_SELECT, "recipe_id", page_size=1000)
+
+
+@lru_cache(maxsize=128)
+def query_recipe_batch(select, ids, cache_window):
+    # The current time bucket bounds how long a repeated search reuses these public recipe rows.
+    params = f"select={quote(select, safe=',:')}&order=recipe_id&recipe_id={in_filter(ids)}"
+    return query("recipes", params)
+
+
+def recipes_by_id(ids, select):
+    ids = sorted(set(ids))
+    cache_window = int(time.monotonic() // CACHE_SECONDS)
+    rows = []
+    for start in range(0, len(ids), 50):
+        batch = tuple(ids[start:start + 50])
+        rows.extend(query_recipe_batch(select, batch, cache_window))
+    return rows
+
+
+def list_chat_summaries(ids=None) -> list[dict]:
+    if ids is None:
+        return query_all("recipes", CHAT_SELECT, "recipe_id", page_size=500)
+    return recipes_by_id(ids, CHAT_SELECT)
+
+
+def list_recipe_records(ids) -> list[dict]:
+    return [row.get("original_record") for row in recipes_by_id(ids, "original_record")]
 
 
 def list_recipe(recipe_id: str) -> list[dict]:

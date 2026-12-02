@@ -235,7 +235,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                         session.commit_fridge(updated)
                     items = list_fridge_items(fridge=session.fridge)
                 return self.respond(200, {"items": items})
-            with recipe_catalog():
+            with recipe_catalog(chat=True):
                 if self.path == "/api/chat/search-more":
                     return self.respond(200, more_search_results(data, self.session()))
                 result = chat_result(data, self.session())
