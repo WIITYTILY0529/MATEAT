@@ -292,14 +292,15 @@ def menu_names(recipe):
     return names | {group for group in groups if any(group in name for name in names)}
 
 
-def resolve_substitution(recipe_id, ingredient, exclude_ingredients=()):
+def resolve_substitution(recipe_id, ingredient, exclude_ingredients=(), *, recipe_allowed=None, substitute_allowed=None):
     selected = get_recipe(recipe_id)
     result = lookup_substitution(recipe_id, ingredient)
     excluded = {exclusion_key(name) for name in exclude_ingredients}
     def allowed_entries(entries):
         allowed = []
         for entry in entries:
-            options = [s for s in entry["substitutes"] if exclusion_key(s) not in excluded]
+            options = [s for s in entry["substitutes"]
+                       if exclusion_key(s) not in excluded and (substitute_allowed is None or substitute_allowed(s))]
             if options:
                 allowed.append({**entry, "substitutes": options})
         return allowed
@@ -321,6 +322,8 @@ def resolve_substitution(recipe_id, ingredient, exclude_ingredients=()):
     for other in _catalog.get().values():
         names = exclusion_names(other)
         if other["recipe_id"] == recipe_id or names & excluded:
+            continue
+        if recipe_allowed is not None and not recipe_allowed(other):
             continue
         same = bool(dish & menu_names(other))
         card = {k: other.get(k) for k in ("recipe_id", "recipe_name", "recipe_summary", "source")}

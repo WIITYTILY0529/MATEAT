@@ -44,7 +44,8 @@ def recipe_card(recipe_id, session, *, use_fridge=False, fridge=None):
             "missing" if key in missing else "have" if key in stock else None
         found = lookup_substitution(recipe_id, name)["substitutions"]
         row["substitutes"] = list(dict.fromkeys(
-            s for entry in found for s in entry["substitutes"] if not diet.ingredient(s)[0]))
+            s for entry in found for s in entry["substitutes"]
+            if not diet.ingredient(s)[0] and diet.allows_ingredient_recommendation(s)))
     return {**details, **summary(recipe, diet), "tips": recipe.get("tips") or [],
             "ingredients": details["ingredients"], "fridge": fridge,
             "timed_steps": (recipe.get("time") or {}).get("timed_steps") or []}
@@ -58,6 +59,8 @@ def home(session):
     disliked = {exclusion_key(item) for item in session.profile.get("disliked_ingredients") or []}
     rows = []
     for recipe in _catalog.get().values():
+        if not diet.allows_recommendation(recipe):
+            continue
         row = summary(recipe, diet)
         if row["diet"]["status"] == "blocked":
             continue

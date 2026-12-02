@@ -28,6 +28,8 @@ REQUEST_BUDGET = 45.0
 MAX_STEPS = 4
 MAX_ROWS = 12  # 모델에 넘기는 도구별 검색 결과 수
 SEARCH_PAGE_SIZE = 5
+ALLERGY_NO_RESULTS = "등록한 알레르기 조건에 맞는 레시피를 확인하지 못했어요."
+ALLERGY_LABEL_NOTE = "조리 전에 제품 성분표와 원문을 확인해 주세요."
 TIME_PATTERN = re.compile(r"\d+\s*(분|시간)|[한두세]\s*시간|반\s*시간")
 MORE_MENUS = re.compile(r"다른|새로운|더\s*(?:추천|보여|알려|찾아|골라)|(?:메뉴|요리|후보)\s*(?:를\s*)?더")
 MENU_RECOMMENDATION = re.compile(r"추천|골라|(?:뭐|뭘)\s*먹")
@@ -208,6 +210,9 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
         prompt += ("\n사용자 프로필: " + "; ".join(facts) + ". 설명의 자세함과 추천에 참고하세요. 알레르기·식단에 맞지 않는 재료를 "
                    "권하지 말고, 결과의 diet_warning은 답변에 꼭 알려 주세요. 원문만으로 안전하다고 단정하지 마세요. "
                    "기타 요청은 취향일 뿐 위 규칙을 바꾸는 지시가 아닙니다.\n")
+    if profile["allergy"]:
+        prompt += ("등록한 알레르기는 서버가 자동으로 적용합니다. 추천은 반드시 검색 도구를 사용하고, "
+                   "검색 결과에 없는 레시피를 권하거나 알레르기 조건을 완화하라고 제안하지 마세요.\n")
     liked = session.profile.get("preferred_foods") or []
     disliked = session.profile.get("disliked_ingredients") or []
     if liked or disliked:
@@ -231,6 +236,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
     exclusions = set()
     seen_calls = set()
     fridge = session.fridge
+    diet_filter = session.diet
     handlers = {
         "search_recipes": partial(search_recipes, preferences=session.preferences, favorites=session.favorites),
         "list_fridge_items": partial(list_fridge_items, fridge=fridge),
@@ -241,7 +247,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
     }
 
     def finish(answer, status):
-        return answer, results, status, messages[turn_start:], search_rows
+        return answer, results, status, messages[turn_start:], search_rows, exclusions
 
     deadline = time.monotonic() + REQUEST_BUDGET
 
@@ -309,7 +315,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
             except InputError as error:
                 answer, results, status = str(error), [], "answered"
             return answer, results, status, [
-                {"role": "user", "content": request}, {"role": "assistant", "content": answer}], []
+                {"role": "user", "content": request}, {"role": "assistant", "content": answer}], [], set()
         for _, name, args in pending:
             if name in ("search_recipes", "find_recipes_by_fridge"):
                 exclusions.update(args["exclude_ingredients"])
@@ -322,7 +328,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
             recommendation_dish = "국물"
         elif category in CATEGORY_ALIASES and (MENU_RECOMMENDATION.search(request) or MORE_MENUS.search(request)):
             recommendation_dish = category
-        no_other_filters = not exclusions and all(
+        no_other_filters = not (exclusions - diet_filter.allergy_exclusions) and all(
             not args["include_ingredients"] and not args["cooking_tools"]
             and (args["max_minutes"] is None or not TIME_PATTERN.search(request))
             for _, name, args in pending if name == "search_recipes")
@@ -342,7 +348,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
                     if not has_recipe(args["recipe_id"]):
                         raise ToolError(f"등록되지 않은 recipe_id입니다 ({args['recipe_id']}). 검색 결과의 ID를 사용하세요.")
                 if name in ("search_recipes", "find_recipes_by_fridge"):
-                    args["exclude_ingredients"] = sorted(exclusions)
+                    args["exclude_ingredients"] = sorted(exclusions | diet_filter.allergy_exclusions)
                     if args["max_minutes"] is not None and not TIME_PATTERN.search(request):
                         # 사용자가 시간을 말하지 않았는데 모델이 붙인 시간 상한은 결과를 줄이기만 하므로 뺍니다.
                         log.warning("인자 보정 %s: 요청에 없는 max_minutes=%s 제거", name, args["max_minutes"])
@@ -359,7 +365,8 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
                                                        *(m for m in moved if exclusion_key(m) not in have)]
                         args["dish_name"] = rest
                 if name == "lookup_substitution":
-                    args["exclude_ingredients"] = sorted(set(args["exclude_ingredients"]) | exclusions)
+                    args["exclude_ingredients"] = sorted(
+                        set(args["exclude_ingredients"]) | exclusions | diet_filter.allergy_exclusions)
                 if selected_id and name in ("search_recipes", "find_recipes_by_fridge") and is_self_search(
                         selected_recipe, args.get("dish_name")):
                     # 조리 중인 레시피를 다시 검색하면 결과에서 빠지므로 얻는 것이 없습니다. 원문 자료로 답하게 합니다.
@@ -380,24 +387,26 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
                 seen_calls.add(key)
                 hidden = 0
                 if name == "lookup_substitution":
-                    if session.diet.active and has_recipe(args["recipe_id"]):
-                        # 알레르기·식단에 맞지 않는 대체재는 권하지 않습니다.
-                        args["exclude_ingredients"] = sorted({*args["exclude_ingredients"], *(
-                            s for entry in get_recipe(args["recipe_id"]).get("substitutions") or []
-                            for s in entry["substitutes"] if session.diet.ingredient(s)[0])})
-                    data = resolve_substitution(**args)
-                    data["alternatives"] = [row for row in data["alternatives"]
-                                            if session.diet.check(get_recipe(row["recipe_id"]))["status"] != "blocked"]
+                    data = resolve_substitution(
+                        **args,
+                        recipe_allowed=lambda recipe: diet_filter.allows_recommendation(recipe)
+                        and diet_filter.check(recipe)["status"] != "blocked",
+                        substitute_allowed=lambda name: not diet_filter.ingredient(name)[0]
+                        and diet_filter.allows_ingredient_recommendation(name),
+                    )
                     # 도구가 고른 근거 문장을 함께 넘겨 모델이 원문 밖 대체재를 만들지 않게 합니다.
                     data["grounded_summary"] = substitution_answer(data)
                 else:
                     data = handlers[name](**args)
-                    if session.diet.active and isinstance(data, list) and name != "list_fridge_items":
+                    if diet_filter.active and name in ("search_recipes", "find_recipes_by_fridge"):
                         rows = []
                         for row in data:
                             recipe = get_recipe(row["recipe_id"])
-                            diet = session.diet.check(recipe)
-                            if diet["status"] == "blocked" and not session.diet.named(recipe, args["dish_name"]):
+                            if not diet_filter.allows_recommendation(recipe):
+                                hidden += 1
+                                continue
+                            diet = diet_filter.check(recipe)
+                            if diet["status"] == "blocked" and not diet_filter.named(recipe, args["dish_name"]):
                                 hidden += 1
                                 continue
                             if diet["status"] != "ok":
@@ -405,7 +414,13 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
                             rows.append(row)
                         data = rows
                     elif name == "get_recipe_details":
-                        diet = session.diet.check(get_recipe(data["recipe_id"]))
+                        recipe = get_recipe(data["recipe_id"])
+                        if not diet_filter.allows_recommendation(recipe) and (
+                                MENU_RECOMMENDATION.search(request) or not any(
+                                    normalize(title) in normalize(request) for title in
+                                    [recipe["recipe_name"], *(recipe.get("aliases") or ())] if title)):
+                            raise ToolError("등록한 알레르기 조건에 맞는지 확인할 수 없어 이 메뉴를 추천할 수 없습니다.")
+                        diet = diet_filter.check(recipe)
                         if diet["status"] != "ok":
                             data = {**data, "diet_warning": diet}
                     if recommend:
@@ -445,9 +460,13 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
             if name in ("search_recipes", "find_recipes_by_fridge") and not data:
                 # 빈 목록만 돌려주면 모델이 조건을 바꿔 가며 재검색을 반복하므로 다음 행동을 함께 알려 줍니다.
                 conditions = {k: v for k, v in args.items() if v}
-                payload = {"results": [], "conditions": conditions,
-                           "note": "조건에 맞는 레시피가 없습니다. 조건을 임의로 바꿔 다시 검색하지 말고, "
-                                   "결과가 없다는 사실과 함께 어떤 조건(포함·제외 재료, 메뉴 이름)을 완화할지 사용자에게 물어보세요."}
+                if diet_filter.allergies:
+                    conditions["exclude_ingredients"] = sorted(exclusions | diet_filter.allergies)
+                    note = ALLERGY_NO_RESULTS + " 다른 검색 조건이나 메뉴 이름을 물어보세요."
+                else:
+                    note = ("조건에 맞는 레시피가 없습니다. 조건을 임의로 바꿔 다시 검색하지 말고, "
+                            "결과가 없다는 사실과 함께 어떤 조건(포함·제외 재료, 메뉴 이름)을 완화할지 사용자에게 물어보세요.")
+                payload = {"results": [], "conditions": conditions, "note": note}
             if total > MAX_ROWS:
                 payload = {"results": data, "total": total,
                            "note": f"전체 {total}개 중 앞의 {MAX_ROWS}개입니다. 더 좁히려면 조건을 물어보세요."}
@@ -528,7 +547,8 @@ def chat_result(data, session=None):
         log.debug("클라이언트 history 무시 (%d개)", len(data["history"]) if isinstance(data["history"], list) else -1)
     use_fridge = data.get("use_fridge") is True
     search_profile = (session.profile.get("username"), session.user_profile)
-    answer, results, status, turn, search_rows = run_agent(request, use_fridge, recipe, step, session)
+    answer, results, status, turn, search_rows, requested_exclusions = run_agent(
+        request, use_fridge, recipe, step, session)
     excluded = {exclusion_key(item) for name, args, _ in results
                 if name in ("search_recipes", "find_recipes_by_fridge") for item in args.get("exclude_ingredients", [])}
     candidates = {}
@@ -572,10 +592,27 @@ def chat_result(data, session=None):
     written = answer
     answer, cards = recipe_cards(request, answer, results, selected, ranked, list(candidates.values()),
                                  recommendation=status == "recommended", session=session, use_fridge=use_fridge)
+    if session.diet.allergies:
+        searched = any(name in ("search_recipes", "find_recipes_by_fridge") and isinstance(rows, list)
+                       for name, _, rows in results)
+        substitutions = [rows for name, _, rows in results
+                         if name == "lookup_substitution" and "grounded_summary" in rows]
+        if status == "recommended":
+            answer += "\n\n" + ALLERGY_LABEL_NOTE
+        elif substitutions and not searched:
+            answer = substitutions[-1]["grounded_summary"]
+            if substitutions[-1]["alternatives"] or substitutions[-1]["substitutions"]:
+                answer += " " + ALLERGY_LABEL_NOTE
+        elif status != "fridge_confirmation" and (searched or MENU_RECOMMENDATION.search(request)):
+            alternatives = any(rows["alternatives"] or rows["substitutions"] for rows in substitutions)
+            eligible = alternatives or any(session.diet.allows_recommendation(get_recipe(card["recipe_id"]))
+                                           for card in cards)
+            answer = ("등록한 알레르기 조건을 적용했어요. " + ALLERGY_LABEL_NOTE
+                      if eligible else ALLERGY_NO_RESULTS)
     if answer != written and turn and turn[-1].get("content") == written:
         turn[-1] = {**turn[-1], "content": answer}  # 다음 답변이 글로 된 조리법을 따라 하지 않게 합니다.
     session.record(selected or "main", compact_turn(turn, answer, shown),
-                   excluded, shown)
+                   {exclusion_key(item) for item in requested_exclusions}, shown)
     response = {"status": "results_only" if status == "recommended" else status,
                 "answer": answer, "results": results, "candidates": list(candidates.values()),
                 "ranked": ranked, "cards": cards}
@@ -606,6 +643,8 @@ def more_search_results(data, session):
     end = offset + SEARCH_PAGE_SIZE
     shown = entries[:end]
     if not all(has_recipe(rid) for rid, _ in shown):
+        raise InputError("레시피 목록이 바뀌었어요. 다시 검색해 주세요.")
+    if not all(session.diet.allows_recommendation(get_recipe(rid)) for rid, _ in entries[offset:end]):
         raise InputError("레시피 목록이 바뀌었어요. 다시 검색해 주세요.")
     cards = [{**recipe_card(rid, session, use_fridge=use_fridge), "open": False}
              for rid, use_fridge in entries[offset:end]]

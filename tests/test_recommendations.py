@@ -3,7 +3,8 @@ import unittest
 from contextlib import ExitStack
 from unittest.mock import patch
 
-from mateat import agent, catalog
+from mateat import agent, cards, catalog, diet
+from mateat.errors import InputError
 from mateat.session import Session
 
 
@@ -243,6 +244,80 @@ class RecommendationTest(unittest.TestCase):
                                {"content": "검색 결과를 보여 드려요."})
         self.assertEqual(len(result["cards"]), 5)
         self.assertEqual(result["search_page"]["total"], 14)
+
+    def test_allergy_exclusions_apply_to_chat_fridge_and_home(self):
+        rows = []
+        for recipe_id, name, normalized, ingredient, product in [
+            ("safe", "양파 요리", "양파", "양파", None),
+            ("egg", "달걀 요리", "달걀", "달걀", None),
+            ("possible", "어묵 요리", "두부", "어묵", None),
+            ("unknown", "특제 요리", "특제 소스", "특제 소스", None),
+            ("shrimp", "새우젓 요리", "새우젓", "새우젓", None),
+            ("product", "양파 소스 요리", "양파", "양파", "달걀"),
+        ]:
+            row = recipe(recipe_id, name, "한식", "볶음")
+            row["ingredients"] = [{"name": ingredient, "normalized_name": normalized, "product_name": product,
+                                   "amount_value": 1, "unit": "개", "optional": recipe_id == "egg"}]
+            rows.append(row)
+        self.session.user_profile["allergy"] = ["계란", "새우"]
+        tags = {"계란": ({"egg"}, set()), "어묵": (set(), {"egg"}), "두부": (set(), set()),
+                "양파": (set(), set()), "새우젓": ({"seafood"}, set())}
+        with patch.object(diet, "load_tags", return_value=tags), \
+                patch.object(catalog, "list_recipes", return_value=rows), catalog.recipe_catalog():
+            result = self.chat("아무 요리 추천해줘", model_search({}))
+            self.assertEqual(ids(result["cards"]), ["safe"])
+            self.assertEqual(set(result["results"][0][1]["exclude_ingredients"]), {"계란", "어묵", "새우"})
+            self.assertEqual(self.session.exclusions["main"], set())
+            self.assertEqual(ids(cards.home(self.session)), ["safe"])
+            fridge = self.chat("냉장고 재료로 추천해줘", model_search(
+                {"exclude_ingredients": ["대파"]}, name="find_recipes_by_fridge"),
+                {"content": "달걀 요리를 추천해요."})
+            self.assertEqual(ids(fridge["cards"]), ["safe"])
+            self.assertEqual(set(fridge["results"][0][1]["exclude_ingredients"]), {"계란", "어묵", "새우", "대파"})
+            self.assertNotIn("달걀 요리", fridge["answer"])
+
+    def test_missing_allergen_tags_cannot_return_unchecked_recommendations(self):
+        self.session.user_profile["allergy"] = ["유제품"]
+        with patch.object(diet, "load_tags", return_value={}):
+            result = self.chat("아무거나 추천해줘", model_search({}), {"content": "카페라떼를 추천해요."})
+            self.assertEqual(result["cards"], [])
+            self.assertEqual(result["answer"], agent.ALLERGY_NO_RESULTS)
+            self.assertEqual(result["results"][0][1]["exclude_ingredients"], ["유제품"])
+            self.assertEqual(cards.home(self.session), [])
+            result = self.chat("아무거나 추천해줘", {"content": "카페라떼를 추천해요."})
+            self.assertEqual(result["answer"], agent.ALLERGY_NO_RESULTS)
+
+    def test_allergy_exclusions_apply_to_substitutes_and_their_answer(self):
+        row = recipe("onion", "양파 볶음", "한식", "볶음")
+        row["substitutions"] = [{"original_ingredient": "양파", "substitutes": ["버터", "특제 소스", "대파"]}]
+        self.session.user_profile["allergy"] = ["유제품"]
+        tags = {"양파": (set(), set()), "대파": (set(), set()), "버터": ({"dairy"}, set())}
+        with patch.object(diet, "load_tags", return_value=tags), \
+                patch.object(catalog, "list_recipes", return_value=[row]), catalog.recipe_catalog():
+            result = self.chat("양파 대신 뭐 써?", model_search(
+                {"recipe_id": "onion", "ingredient": "양파"}, name="lookup_substitution"),
+                {"content": "버터를 써도 돼요."})
+        self.assertEqual(result["results"][0][2]["substitutions"][0]["substitutes"], ["대파"])
+        self.assertIn("대파", result["answer"])
+        self.assertNotIn("버터", result["answer"])
+
+    def test_allergy_warning_is_kept_for_explicit_recipe_details_only(self):
+        self.session.user_profile["allergy"] = ["양파"]
+        details = model_search({"recipe_id": "kimchi"}, name="get_recipe_details")
+        direct = self.chat("김치찌개 만드는 법 알려줘", details, {"content": "조리 카드로 보여 드릴게요."})
+        self.assertEqual(direct["cards"][0]["diet"]["status"], "blocked")
+        recommended = self.chat("김치찌개 추천해줘", details, {"content": "김치찌개를 추천해요."})
+        self.assertEqual(recommended["cards"], [])
+        self.assertEqual(recommended["answer"], agent.ALLERGY_NO_RESULTS)
+
+    def test_search_continuation_rechecks_updated_recipes_for_allergies(self):
+        rows = [recipe(str(i), f"양파 요리 {i}", "한식", "볶음") for i in range(6)]
+        self.session.user_profile["allergy"] = ["양파가루"]
+        with patch.object(catalog, "list_recipes", return_value=rows), catalog.recipe_catalog():
+            result = self.chat("양파 요리 찾아줘", model_search({"include_ingredients": ["양파"]}))
+            rows[-1]["ingredients"].append({"name": "양파 가루", "normalized_name": "양파가루"})
+            with self.assertRaisesRegex(InputError, "레시피 목록이 바뀌었어요"):
+                agent.more_search_results({"id": result["search_page"]["id"], "offset": 5}, self.session)
 
 
 if __name__ == "__main__":

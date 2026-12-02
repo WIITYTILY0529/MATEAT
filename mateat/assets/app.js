@@ -155,7 +155,7 @@ F.A2 = () => `${tabs('A')}
   ${filterLine()}${S.homeErr ? emp('레시피를 불러오지 못했어요', esc(S.homeErr), '<br><br><button class="btn sm2" data-act="reloadHome">다시 불러오기</button>')
     : !S.home ? emp('불러오는 중', '추천 레시피를 가져오고 있어요.')
     : S.home.length ? `<div class="mag">${S.home.map((r, i) => homeCard(r, i, S.home.length)).join('')}</div>`
-    : emp('조건에 맞는 레시피가 없어요', '식단과 알레르기 설정을 조금 풀어 보세요.', '<br><br><button class="btn sm2" data-go="C2">프로필 설정</button>')}
+    : emp('조건에 맞는 레시피가 없어요', '프로필 조건과 재료 정보에 맞는 추천이 없어요.', '<br><br><button class="btn sm2" data-go="C2">프로필 설정</button>')}
 </div>
 ${nav('A1')}`;
 

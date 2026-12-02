@@ -1,5 +1,5 @@
 """프로필 검증과 알레르기·식단 판단(mateat_mock.ingredient_tags)."""
-from .catalog import exclusion_key, normalize
+from .catalog import exclusion_key, exclusion_names, normalize
 from .errors import InputError
 from .recipe_store import RecipeStoreError, query_all
 
@@ -62,35 +62,62 @@ def load_tags():
 class DietFilter:
     def __init__(self, profile):
         diets, allergies = profile.get("diet") or [], profile.get("allergy") or []
-        self.avoid = set().union(*(DIETS.get(item, set()) for item in diets),
-                                 {ALLERGIES[item] for item in allergies if item in ALLERGIES})
+        self.allergies = frozenset(allergies)
+        self.allergy_tags = {ALLERGIES[item] for item in allergies if item in ALLERGIES}
+        self.avoid = self.allergy_tags.union(*(DIETS.get(item, set()) for item in diets))
         self.words = [exclusion_key(item) for item in allergies if item not in ALLERGIES]
         self.active = bool(self.avoid or self.words)
         self.tags = load_tags() if self.avoid else {}
+        self.allergy_exclusions = self.allergies | {
+            name for name, (contains, possible) in self.tags.items()
+            if self.allergy_tags & (contains | possible)
+        }
 
-    def ingredient(self, *names):
+    def ingredient(self, *names, allergy_only=False):
         """재료 하나가 안 되는 이유와 확인이 필요한 이유."""
         keys = [exclusion_key(name) for name in names if name]
-        blocked = [word for word in self.words if any(word in key for key in keys)]
-        row = next((self.tags[key] for key in keys if key in self.tags), None)
-        if not self.avoid:
+        related = exclusion_names({"ingredients": [{"name": name} for name in names if name]}) if self.words else ()
+        blocked = [word for word in self.words if word in related or any(word in key for key in keys)]
+        avoid = self.allergy_tags if allergy_only else self.avoid
+        if not avoid:
             return blocked, []
-        if row is None:
+        rows = [self.tags[key] for key in keys if key in self.tags]
+        if not rows:
             return blocked, ["분류되지 않은 재료"]
-        return blocked + [LABELS[item] for item in sorted(row[0] & self.avoid)], \
-            [LABELS[item] for item in sorted(row[1] & self.avoid)]
+        contains = set().union(*(row[0] for row in rows))
+        possible = set().union(*(row[1] for row in rows))
+        return blocked + [LABELS[item] for item in sorted(contains & avoid)], \
+            [LABELS[item] for item in sorted(possible & avoid)]
+
+    def allows_ingredient_recommendation(self, name):
+        if not self.allergies:
+            return True
+        names = exclusion_names({"ingredients": [{"name": name}]})
+        return not self.allergy_exclusions & names and not any(self.ingredient(name, allergy_only=True))
+
+    def allows_recommendation(self, recipe):
+        """알레르기 조건이 있으면 가능 성분과 분류 미확인 재료도 추천에서 제외합니다."""
+        if not self.allergies:
+            return True
+        ingredients = recipe.get("ingredients") or ()
+        if not ingredients or self.allergy_exclusions & exclusion_names(recipe):
+            return False
+        return all(not any(self.ingredient(item.get("normalized_name"), item.get("name"),
+                                           item.get("product_name"), allergy_only=True)) for item in ingredients)
 
     def check(self, recipe):
         """{'status': 'ok'|'unknown'|'blocked', 'reasons': ['새우젓(해산물)', …]}"""
         blocked, unknown = [], []
         if self.active:
             for item in recipe["ingredients"]:
-                bad, maybe = self.ingredient(item.get("normalized_name"), item["name"])
+                bad, maybe = self.ingredient(item.get("normalized_name"), item["name"], item.get("product_name"))
                 label = item.get("normalized_name") or item["name"]
                 if bad:
                     blocked.append(f"{label}({', '.join(bad)})")
                 elif maybe:
                     unknown.append(f"{label}({', '.join(maybe)})")
+        if not blocked and not unknown and not self.allows_recommendation(recipe):
+            unknown.append("등록한 알레르기 성분 확인 필요")
         reasons = list(dict.fromkeys(blocked or unknown))
         return {"status": "blocked" if blocked else "unknown" if unknown else "ok", "reasons": reasons}
 
