@@ -677,3 +677,8 @@ a.tag{text-decoration:none}
 .signup-screen .setup-language{padding-inline:6px;font-size:12px;color:var(--red-deep);white-space:nowrap}
 .signup-screen .signup-head .setup-language:first-of-type{margin-left:auto}
 .signup-screen .setup-pause-language{display:flex;justify-content:flex-end}
+.signup-screen .setup-pause-language{padding:0 20px}
+.signup-screen .auth-heading{padding-inline:20px}
+.signup-screen .auth-accounts{margin-bottom:20px}
+.signup-screen .auth-card{text-align:left;color:var(--f-ink)}
+.signup-screen .auth-card span{display:block;color:var(--f-sub);font-size:14px;overflow-wrap:anywhere}

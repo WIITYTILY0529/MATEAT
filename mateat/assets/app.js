@@ -46,7 +46,7 @@ const DESIGN = { logo: true, ext: { c: 0, p: 'solid' }, int: { c: 1, p: 'solid' 
 /* ---------- 상태 ---------- */
 const S = { cur: 'S0', fridgeOn: false, user: null, items: [], shelves: [[], [], [], []], design: clone(DESIGN), draftDesign: null, target: 'ext', cuisines: [],
   home: null, homeErr: null, chat: [], busy: false, selected: null, from: 'A3', cook: null, mods: {}, voice: { paused: false, speaking: false },
-  cat: '채소', add: null, sel: null, banner: null, newItem: null, book: null, bookTab: 'saved', draft: null, history: null, histTab: 'search', authErr: '', authName: '', authBusy: false };
+  cat: '채소', add: null, sel: null, banner: null, newItem: null, book: null, bookTab: 'saved', draft: null, history: null, histTab: 'search', authErr: '', authName: '', authBusy: false, recentAccounts: [] };
 
 async function api(path, data) {
   let res;
@@ -539,20 +539,31 @@ ${nav('B7')}`; };
 /* C 프로필 */
 const pills = a => a.length ? a.map(x => `<span class="pill">${esc(x)}</span>`).join('') : '<span class="nonev">없음</span>';
 const LOGO = '/logo.png';
+const signupStatus = () => '<div class="sb" aria-hidden="true"><b>9:41</b><span class="sbi"><i></i><i></i><i></i><i></i><u></u></span></div>';
+function rememberAccount(user) {
+  const account = {username: user.username, name: user.onboarding?.draft?.name || user.profile.name || user.username, pending: Boolean(user.onboarding)};
+  const index = S.recentAccounts.findIndex(item => item.username === account.username);
+  if (index >= 0) S.recentAccounts[index] = account;
+  else S.recentAccounts = [...S.recentAccounts, account].slice(-2);
+}
 function accountForm(signup) {
   const text = (ko, en) => I18N.lang === 'ko' ? ko : en;
   const action = signup ? text('회원가입', 'Sign up') : text('로그인', 'Log in');
-  return `<div class="sc" data-sc><div class="onbody auth">
-    <div class="setup-pause-language">${languageButton()}</div><img class="auth-logo" src="${LOGO}" alt="MATEAT">
+  const recent = S.recentAccounts.find(account => account.pending && account.username === S.authName);
+  const accounts = !signup && S.recentAccounts.length ? `<div class="auth-accounts" aria-label="${text('최근 사용한 계정','Recent accounts')}">
+    ${S.recentAccounts.map(account => `<button type="button" class="auth-card" data-act="pick-account" data-user="${esc(account.username)}"><b>${esc(account.name)}</b><span>${esc(account.username)}</span></button>`).join('')}</div>` : '';
+  const heading = signup ? `<div class="hd auth-heading"><button class="ib" data-go="C1" aria-label="${text('로그인으로 돌아가기','Back to login')}">${svg(P.back)}</button><h4>${action}</h4>${languageButton()}</div>` : `<div class="setup-pause-language">${languageButton()}</div>`;
+  return `${signupStatus()}${heading}<div class="sc" data-sc><div class="onbody auth">
+    <img class="auth-logo" src="${LOGO}" alt="MATEAT">
     <h2>${signup ? text('새 계정을 만들어요.', 'Create your account.') : text('다시 오셨네요.', 'Welcome back.')}</h2>
     <p class="lead">${signup ? text('가입 후 요리 프로필을 설정할 수 있어요.', 'After you sign up, set up your cooking profile.') : text('MATEAT 계정으로 로그인하세요.', 'Log in to your MATEAT account.')}</p>
-    <form id="account-form" data-form="${signup ? 'signup' : 'login'}">
+    ${accounts}<form id="account-form" data-form="${signup ? 'signup' : 'login'}">
       <section class="fs"><label class="field-label" for="lu">${text('아이디','Username')}</label><input class="inp" id="lu" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" autocomplete="username" autocapitalize="none" placeholder="${text('영문·숫자·_ 3~20자','3–20 letters, numbers, or underscores')}" value="${esc(S.authName)}"></section>
       <section class="fs"><label class="field-label" for="lp">${text('비밀번호','Password')}</label><input class="inp" id="lp" type="password" required minlength="8" maxlength="72" autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="${text('8자 이상','At least 8 characters')}"></section>
       ${S.authErr ? `<p class="errp" role="alert">${esc(I18N.t(S.authErr))}</p>` : ''}
     </form></div></div>
     <div class="dock"><button class="btn pri" type="submit" form="account-form" ${S.authBusy ? 'disabled' : ''}>${action}</button>
-    ${!signup && S.authResume ? `<button class="text-btn red resume-setup" type="submit" form="account-form">${setupText('Log in &amp; resume setup')}</button>` : ''}
+    ${!signup && recent ? `<button class="text-btn red resume-setup" type="submit" form="account-form">${setupText('Log in &amp; resume setup')}</button>` : ''}
     ${signup ? `<button class="text-btn" data-go="C1">${text('로그인으로 돌아가기','Back to log in')}</button>` : `<p class="auth-divider">${text('MATEAT가 처음이세요?','New to MATEAT?')}</p><button class="btn" data-go="L2">${text('회원가입','Sign up')}</button><button class="text-btn" data-go="A1">${text('게스트로 둘러보기','Browse as guest')}</button>`}</div>`;
 }
 F.L2 = () => accountForm(true);
@@ -618,8 +629,7 @@ function renderSetup(step, draft, error) {
   const t = setupText;
   const svg=(path,size=20)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
   const icons={check:'M5 12l4 4L19 6',back:'M14 6l-6 6 6 6',leaf:'M20 4C10 2 3 6 4 14c1 7 10 7 14 1 2-3 2-7 2-11ZM6 18L16 8',pan:'M4 10h12v4a6 6 0 0 1-12 0v-4ZM16 12h6M7 6V3M12 6V3',heart:'M20 5a5 5 0 0 0-8 1 5 5 0 0 0-8-1c-4 4 1 9 8 14 7-5 12-10 8-14Z',info:'M12 11v6M12 7h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z',shield:'M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3ZM8 12l3 3 5-6'};
-  const sb=()=>'<div class="sb"><b>9:41</b><span class="sbi"><i></i><i></i><i></i><i></i><u></u></span></div>';
-  function head(step,back){return `${sb()}<div class="signup-head">${back?`<button class="ib" data-act="setup-back" aria-label="${t('Back')}">${svg(icons.back)}</button>`:`<img src="${LOGO}" alt="MATEAT">`}${step<5?`<button class="text-btn exit-setup" data-act="setup-pause">${t('Save &amp; exit')}</button>`:''}${languageButton()}<span class="step-label">${I18N.lang === 'ko' ? '단계' : 'STEP'} ${step}/5</span></div><div class="progress" aria-label="${I18N.lang === 'ko' ? '전체 5단계 중 ' + step + '단계' : 'Step ' + step + ' of 5'}">${[1,2,3,4,5].map(i=>`<span class="${i<=step?'done':''}"></span>`).join('')}</div>`}
+  function head(step,back){return `${signupStatus()}<div class="signup-head">${back?`<button class="ib" data-act="setup-back" aria-label="${t('Back')}">${svg(icons.back)}</button>`:`<img src="${LOGO}" alt="MATEAT">`}${step<5?`<button class="text-btn exit-setup" data-act="setup-pause">${t('Save &amp; exit')}</button>`:''}${languageButton()}<span class="step-label">${I18N.lang === 'ko' ? '단계' : 'STEP'} ${step}/5</span></div><div class="progress" aria-label="${I18N.lang === 'ko' ? '전체 5단계 중 ' + step + '단계' : 'Step ' + step + ' of 5'}">${[1,2,3,4,5].map(i=>`<span class="${i<=step?'done':''}"></span>`).join('')}</div>`}
   const title=(eyebrow,hint,lead)=>`<p class="eyebrow">${t(eyebrow)}</p><h2>${t(hint)}</h2><p class="lead">${t(lead)}</p>`;
   const setupLinks=next=>`
    <button class="btn skip-setup" data-act="setup-skip">${t('Skip setup')}</button>
@@ -689,6 +699,7 @@ function loadHome() { S.homeErr = null; load('/api/home', 'home', 'A2').catch(e 
 function go(id) {
   if (id === 'O1' && !S.user?.onboarding) id = S.user ? 'A1' : 'C1';
   if (['C2', 'C3'].includes(id) && !S.user) id = 'C1';
+  if (id === 'L2' && S.cur !== 'L2') S.authName = '';
   if (S.cur === 'A7' && id !== 'A7') stopVoice();
   if (rec && id !== S.cur) rec.abort();
   if (id !== 'A7') { stopHands(); S.hfAsk = false; }
@@ -839,9 +850,9 @@ async function saveSetup(action) {
     applyAccount(data);
     if (action === 'pause') {
       const name = S.user.username;
+      rememberAccount(S.user);
       applyAccount(await api('/api/logout', {}));
       S.authName = name;
-      S.authResume = true;
       S.setupDraft = null;
       go('C1');
     } else if (!S.user?.onboarding) {
@@ -862,7 +873,7 @@ async function login(path) {
   const f = $('#account-form'); if (!f?.reportValidity() || S.authBusy) return;
   const body = { username: $('#lu').value.trim().toLowerCase(), password: $('#lp').value };
   S.authName = body.username; S.authBusy = true; S.authErr = ''; $$('button', app).forEach(b => { b.disabled = true; });
-  try { applyAccount(await api(path, body)); S.chat = []; S.cook = null; S.mods = {}; S.authName = ''; S.authResume = false; }
+  try { applyAccount(await api(path, body)); S.chat = []; S.cook = null; S.mods = {}; S.authName = ''; }
   catch (e) { S.authErr = e.message; }
   S.authBusy = false;
   if (S.authErr) render();
@@ -873,6 +884,7 @@ async function login(path) {
 /* ---------- 동작 ---------- */
 let pendingLanguage = Promise.resolve();
 const A = {
+  'pick-account'({user}) { S.authName = user; S.authErr = ''; render(true); $('#lp').focus(); },
   lang(d) {
     const v = d.v || (I18N.lang === 'ko' ? 'en' : 'ko');
     if (v === I18N.lang || S.setupBusy) return;
@@ -978,7 +990,7 @@ const A = {
     a.push(PRESET[d.k].find(x => norm(x) === norm(v) || norm(I18N.t(x)) === norm(v)) || (d.k === 'allergy' ? v : I18N.back(v))); render(true); $(`#add-${d.k}`).focus({ preventScroll: true }); },
   psave() { const { liked, disliked, cuisines, ...profile } = S.draft; if (!profile.name.trim()) { toast('이름을 입력해 주세요'); return $('#pn').focus(); }
     busy(async () => { applyAccount(await api('/api/profile', { profile, preferred_foods: liked, disliked_ingredients: disliked, cuisines })); go('C1'); toast('프로필을 저장했어요. 추천에 반영돼요.'); }); },
-  logout() { busy(async () => { applyAccount(await api('/api/logout', {})); S.chat = []; S.cook = null; S.mods = {}; render(); toast('로그아웃했어요'); }); },
+  logout() { busy(async () => { const user = S.user; applyAccount(await api('/api/logout', {})); if (user) rememberAccount(user); S.chat = []; S.cook = null; S.mods = {}; go('C1'); toast('로그아웃했어요'); }); },
   hopen(d) { S.histTab = d.v; go('C3'); },
   htab(d) { S.histTab = d.v; go('C3'); },
   hdel(d) { const l = searches(); l.splice(+d.i, 1); setSearches(l); render(true); },
@@ -1049,7 +1061,7 @@ document.addEventListener('pointercancel', e => endDrag(e, false));
 const fit = () => document.documentElement.style.setProperty('--app-height', `${window.visualViewport ? visualViewport.height : innerHeight}px`);
 addEventListener('resize', fit); if (window.visualViewport) visualViewport.addEventListener('resize', fit);
 fit(); applyFridge(); render();
-Promise.all([loadMe().catch(e => toast(e.message)), new Promise(resolve => setTimeout(resolve, 2000))]).then(() => {
+loadMe().catch(e => toast(e.message)).then(() => {
   if (S.cur !== 'S0') return;
   if (S.user?.onboarding) displaySetup();
   else go(S.user ? 'A1' : 'C1');
