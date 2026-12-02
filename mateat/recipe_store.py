@@ -123,7 +123,7 @@ def list_recipes() -> list[dict]:
 def list_home_recipes() -> list[dict]:
     """홈 순위와 카드에 필요한 필드만 읽습니다."""
     try:
-        rows = query_all("home_recommendation_recipes", "recipe_id,recipe", "recipe_id", page_size=500)
+        rows = query_all("home_recommendation_recipes", "recipe_id,recipe", "recipe_id", page_size=1000)
     except RecipeTableUnavailable:
         return query_all("recipes", HOME_SELECT, "recipe_id", page_size=500)
     return [{**row["recipe"], "recipe_id": row["recipe_id"]} for row in rows]

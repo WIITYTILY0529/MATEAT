@@ -2,6 +2,7 @@ import json
 import unittest
 from contextlib import ExitStack
 from unittest.mock import patch
+from urllib.parse import parse_qs
 
 from mateat import agent, cards, catalog, diet, recipe_store
 from mateat.errors import InputError
@@ -63,10 +64,26 @@ class RecommendationTest(unittest.TestCase):
         expected = [{"recipe_id": "kimchi", **compact}]
         with patch.object(recipe_store, "query_all", return_value=[{"recipe_id": "kimchi", "recipe": compact}]) as query:
             self.assertEqual(recipe_store.list_home_recipes(), expected)
-            query.assert_called_once_with("home_recommendation_recipes", "recipe_id,recipe", "recipe_id", page_size=500)
+            query.assert_called_once_with("home_recommendation_recipes", "recipe_id,recipe", "recipe_id", page_size=1000)
         with patch.object(recipe_store, "query_all", side_effect=[recipe_store.RecipeTableUnavailable(), expected]) as query:
             self.assertEqual(recipe_store.list_home_recipes(), expected)
             self.assertEqual(query.call_args.args, ("recipes", recipe_store.HOME_SELECT, "recipe_id"))
+
+    def test_home_paginates_all_recipes_even_with_a_lower_api_row_cap(self):
+        data = [{"recipe_id": f"{i:05}", "recipe": {}} for i in range(5624)]
+        for cap, expected_requests in [(1000, 7), (500, 13)]:
+            def page(table, params):
+                query = parse_qs(params)
+                self.assertEqual(table, "home_recommendation_recipes")
+                self.assertEqual(query["limit"], ["1000"])
+                after = query.get("recipe_id", ["gt.-1"])[0]
+                start = int(after.removeprefix("gt.")) + 1
+                return data[start:start + cap]
+
+            with self.subTest(api_cap=cap), patch.object(recipe_store, "_cache", {}), \
+                    patch.object(recipe_store, "query", side_effect=page) as query:
+                self.assertEqual(ids(recipe_store.list_home_recipes()), ids(data))
+                self.assertEqual(query.call_count, expected_requests)
 
     def test_open_recommendation_caps_results_and_keeps_cards_in_answer_order(self):
         self.session.preferences = {"한식": 5}
