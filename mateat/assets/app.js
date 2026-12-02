@@ -295,14 +295,30 @@ const micB = w => canListen ? `<button type="button" class="micb" data-act="mic"
 let rec = null;
 function listen(done) {
   if (rec) { rec.stop(); return; }  // 듣는 중에 다시 누르면 멈춥니다.
+  if (document.featurePolicy && !document.featurePolicy.allowsFeature('microphone')) return micNote('not-allowed');  // 포털 iframe이 마이크를 막은 경우(Chrome)
   if (canSpeak) { speechSynthesis.cancel(); if (S.voice.speaking) { S.voice.speaking = false; syncVoice(); } }  // 안내 음성을 내 말로 듣지 않게
   const r = rec = new SpeechRec(); r.lang = I18N.lang === 'en' ? 'en-US' : 'ko-KR'; r.interimResults = false; r.maxAlternatives = 1;
   const mark = on => { $$('[data-act="mic"]').forEach(b => b.classList.toggle('on', on)); const l = $('#micl'); if (l) l.textContent = I18N.t(on ? '듣고 있어요… 말해 주세요' : '말로 하기'); };
   r.onresult = e => { const said = (e.results[0][0].transcript || '').trim(); if (said) done(said); };
-  r.onerror = e => { if (e.error !== 'aborted') toast(['not-allowed', 'service-not-allowed'].includes(e.error) ? '마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용하거나 글로 입력해 주세요.'
-    : e.error === 'no-speech' ? '말소리를 듣지 못했어요. 다시 눌러 말해 주세요.' : '음성을 알아듣지 못했어요. 다시 눌러 말해 주세요.'); };
+  r.onerror = e => { if (e.error === 'aborted') return; if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) return micNote(e.error);
+    toast(e.error === 'no-speech' ? '말소리를 듣지 못했어요. 다시 눌러 말해 주세요.' : '음성을 알아듣지 못했어요. 다시 눌러 말해 주세요.'); };
   r.onend = () => { if (rec === r) rec = null; mark(false); };
   try { r.start(); mark(true); } catch { rec = null; toast('음성을 알아듣지 못했어요. 다시 눌러 말해 주세요.'); }
+}
+// 마이크를 못 쓸 때 이유와 할 일을 알려 줍니다. VibeHub 포털(iframe) 안에서는 포털이 마이크를 막을 수 있습니다.
+const inFrame = (() => { try { return window.self !== window.top; } catch { return true; } })();
+function micNote(err) {
+  const old = $('.micnote'); if (old) old.remove();
+  const lines = [], box = document.createElement('div'); box.className = 'micnote'; box.setAttribute('role', 'alert');
+  if (inFrame) lines.push('포털 화면 안에서는 마이크가 막힐 수 있어요. 새 창에서 열면 음성 입력을 쓸 수 있어요(처음 화면부터 다시 시작할 수 있어요).');
+  if (/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent)) lines.push('아이폰의 Chrome·Firefox·Edge에서는 음성 인식이 안 될 수 있어요. Safari에서 열어 주세요.');
+  if (!lines.length) lines.push(err === 'not-allowed' ? '마이크가 막혀 있어요. 주소창 왼쪽의 사이트 설정에서 마이크를 허용한 뒤 다시 눌러 주세요.'
+    : err === 'audio-capture' ? '마이크를 찾지 못했어요. 마이크가 연결돼 있는지 확인해 주세요.' : '이 브라우저에서는 음성 인식 서비스를 쓸 수 없어요. 다른 브라우저에서 열거나 글로 입력해 주세요.');
+  for (const l of lines) { const p = document.createElement('p'); p.textContent = I18N.t(l); box.append(p); }
+  const row = document.createElement('div'); row.className = 'rowb';
+  if (inFrame) { const a = document.createElement('a'); a.className = 'btn pri sm2'; a.href = location.origin + '/'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = I18N.t('새 창에서 열기'); row.append(a); }
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'btn sm2'; x.textContent = I18N.t('닫기'); x.onclick = () => box.remove(); row.append(x);
+  box.append(row); document.body.append(box);
 }
 // 보이스 메이트의 짧은 명령. 길거나 맞지 않으면 조리 질문으로 봅니다.
 // 공백·문장부호를 뺀 말에 맞춥니다. '전자레인지…', '다시 끓여?' 같은 질문은 명령이 아닙니다.
