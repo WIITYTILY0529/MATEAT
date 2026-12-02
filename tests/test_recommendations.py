@@ -167,7 +167,7 @@ class RecommendationTest(unittest.TestCase):
 
         self.assertEqual(len(result["cards"]), 5)
         self.assertEqual(result["search_page"]["total"], 6)
-        self.assertTrue(result["cards"][0]["open"])
+        self.assertFalse(any(card["open"] for card in result["cards"]))
         self.assertEqual(result["results"][0][1]["include_ingredients"], ["양파"])
 
     def test_other_search_flows_keep_their_cards(self):
@@ -179,13 +179,13 @@ class RecommendationTest(unittest.TestCase):
             with self.subTest(args=args, kwargs=kwargs):
                 result = self.chat("요리 추천해줘", model_search(args), **kwargs)
                 self.assertEqual(len(result["cards"]), count)
-                self.assertTrue(result["cards"][0]["open"])
+                self.assertFalse(any(card["open"] for card in result["cards"]))
                 self.assertEqual(result["answer"], "")
 
         fridge = self.chat("냉장고 재료로 요리 추천해줘", model_search({}, name="find_recipes_by_fridge"),
                            {"content": "냉장고에서 만들 수 있는 메뉴입니다."})
         self.assertEqual(len(fridge["cards"]), 5)
-        self.assertTrue(fridge["cards"][0]["open"])
+        self.assertFalse(any(card["open"] for card in fridge["cards"]))
 
         cooking = self.chat("조리하면서 다른 메뉴도 추천해줘", model_search({}), {"content": "다른 메뉴입니다."},
                             recipe_id="kimchi")

@@ -504,7 +504,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
 
 
 
-def recipe_cards(request, answer, results, selected, ranked, candidates, *, recommendation=False, session=None, use_fridge=False):
+def recipe_cards(request, answer, results, selected, ranked, candidates, *, session=None, use_fridge=False):
     """화면의 조리 카드. 조회한 레시피가 먼저이고, 나머지 후보는 접어 둡니다."""
     session = session or Session()
     details = list(dict.fromkeys(data["recipe_id"] for name, _, data in results
@@ -516,8 +516,8 @@ def recipe_cards(request, answer, results, selected, ranked, candidates, *, reco
     fridge.update({row["recipe_id"]: row["fridge"] for row in candidates if row.get("fridge")})
     cards = []
     for rid in dict.fromkeys([*details, *(row["recipe_id"] for row in [*ranked, *candidates])]):
-        # 조건 없는 추천은 모두 접고, 검색 결과는 종전처럼 첫 후보를 펼칩니다.
-        is_open = wanted and len(details) == 1 if rid in details else not recommendation and not details and not cards
+        # 추천·검색 결과는 모두 접고, 조리법을 물은 레시피 하나만 펼칩니다.
+        is_open = wanted and len(details) == 1 and rid in details
         cards.append({**recipe_card(rid, session, use_fridge=use_fridge, fridge=fridge.get(rid)), "open": is_open})
     if wanted and len(details) == 1 and is_recipe_text(answer):
         answer = intro_only(answer)
@@ -591,7 +591,7 @@ def chat_result(data, session=None):
     shown = list(candidates.values()) if search_page else ranked or list(candidates.values())
     written = answer
     answer, cards = recipe_cards(request, answer, results, selected, ranked, list(candidates.values()),
-                                 recommendation=status == "recommended", session=session, use_fridge=use_fridge)
+                                 session=session, use_fridge=use_fridge)
     if session.diet.allergies:
         searched = any(name in ("search_recipes", "find_recipes_by_fridge") and isinstance(rows, list)
                        for name, _, rows in results)
