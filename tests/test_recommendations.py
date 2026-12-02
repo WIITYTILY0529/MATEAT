@@ -108,6 +108,28 @@ class RecommendationTest(unittest.TestCase):
             for name in ("잔치국수", "온국수"):
                 self.assertEqual(ids(catalog.search_recipes(dish_name=name)), ["noodle"])
 
+    def test_ingredient_family_excludes_raw_or_normalized_names(self):
+        rows = []
+        for ingredient_id, original, normalized in [
+            ("onion", "양파", "양파"), ("leek", "대파", "대파"),
+            ("scallion", "쪽파", "쪽파"), ("powder", "양파 가루", "분말 양념"),
+            ("paprika", "파프리카", "파프리카"), ("soy", "간장소스", "양념"),
+            ("chili", "고춧가루", "고춧가루"), ("flour", "박력분", "박력분"),
+            ("rice", "찹쌀가루", "찹쌀가루"),
+        ]:
+            row = recipe(ingredient_id, ingredient_id, "한식", "볶음")
+            row["ingredients"] = [{"name": original, "normalized_name": normalized}]
+            rows.append(row)
+        with patch.object(catalog, "list_recipes", return_value=rows), catalog.recipe_catalog():
+            for family, removed in (("파", {"onion", "leek", "scallion", "powder"}),
+                                    ("양파", {"onion"}), ("간장", {"soy"}),
+                                    ("고추", {"chili"}), ("밀가루", {"flour"})):
+                with self.subTest(family=family):
+                    found = catalog.search_recipes(exclude_ingredients=[family])
+                    self.assertEqual(set(ids(rows)) - set(ids(found)), removed)
+            self.assertEqual(ids(catalog.search_recipes(include_ingredients=["양파"])), ["onion"])
+            self.assertEqual(catalog.search_recipes(include_ingredients=["파"]), [])
+
     def test_warm_recommendation_uses_broth_categories_and_caps_cards(self):
         rows = [recipe("noodle", "잔치국수", "한식", "면요리"),
                 recipe("dumpling", "중국식 만두", "중식", "만두"),
