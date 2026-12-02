@@ -143,6 +143,7 @@ $env:ANSWER_API_MODEL = "<제공업체의 모델 ID>"
 | `ANSWER_API_BASE_URL` | `/chat/completions` 바로 앞까지의 주소입니다. 제공업체가 요구하면 `/v1` 같은 경로를 포함합니다. 예시는 OpenAI 주소이므로 다른 제공업체는 해당 문서의 OpenAI 호환 주소로 바꿉니다. |
 | `ANSWER_API_KEY` | 제공업체에서 발급한 API 키입니다. |
 | `ANSWER_API_MODEL` | 제공업체의 모델 ID입니다. 질문 분석, 답변 생성, 레시피 추출에 같은 모델을 씁니다. |
+| `GROQ_API_KEY`, `GOOGLE_TTS_API_KEY` | (선택) 보이스 메이트 음성 키입니다. 둘 다 있으면 안내를 Google Cloud TTS(한국어 WaveNet)로 읽고, 불러서 말하기는 마이크 녹음을 `/api/stt`로 보내 Groq Whisper(`whisper-large-v3-turbo`)로 받아 적습니다. 아이폰에서 손 없이 쓰려면 필요합니다. 없으면 브라우저 음성 인식·음성을 씁니다. Secret 환경변수에 넣고 저장한 뒤 다시 배포해야 반영됩니다. |
 
 - 키는 코드나 저장소 파일에 적지 마세요.
 - **외부 API로 전송되는 데이터:**

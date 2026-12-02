@@ -1,6 +1,7 @@
 """로컬 데모 HTTP 서버."""
 import json
 import logging
+import os
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
@@ -18,6 +19,7 @@ from .fridge import (compare_recipe_to_fridge, completion_ingredients, edit_stoc
 from .onboarding import KEY as ONBOARDING_KEY, pending_setup, restriction_choices, save_setup
 from .preferences import CUISINES, validate_preferences
 from .session import sessions
+from . import speech
 from .translate import answer_to_english, to_korean, translate_texts
 from . import user_store
 from .user_store import UserStoreError
@@ -29,6 +31,7 @@ ASSETS = {"/": ("index.html", "text/html; charset=utf-8"), "/app.css": ("app.css
           "/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"), "/logo.png": ("logo.png", "image/png"),
           "/logo_ivory.png": ("logo_ivory.png", "image/png")}
 SWATCHES, PATTERNS = 8, ("solid", "stripes", "dots", "stars")
+SPEECH_CALLS = 300  # 세션 하나가 외부 음성 서비스(인식·합성)를 부를 수 있는 횟수(무료 사용량 보호)
 
 
 
@@ -95,7 +98,8 @@ class DemoHandler(BaseHTTPRequestHandler):
                 "onboarding": pending_setup(session), "demo": session.demo} if session.profile else None
         return {"user": user, "items": list_fridge_items(fridge=session.fridge),
                 "design": session.design, "layout": session.layout, "cuisines": CUISINES,
-                "language": session.language}
+                "language": session.language,
+                "speech": bool(os.environ.get("GROQ_API_KEY", "").strip() and os.environ.get("GOOGLE_TTS_API_KEY", "").strip())}
 
     def do_GET(self):
         self._session = None
@@ -161,12 +165,14 @@ class DemoHandler(BaseHTTPRequestHandler):
         if self.path not in ("/api/chat", "/api/chat/search-more", "/api/fridge/complete", "/api/fridge", "/api/fridge/confirm",
                              "/api/login", "/api/signup", "/api/logout", "/api/demo", "/api/preferences", "/api/cuisines", "/api/book",
                              "/api/profile", "/api/fridge/design", "/api/fridge/layout", "/api/translate",
-                             "/api/language", "/api/onboarding"):
+                             "/api/language", "/api/onboarding", "/api/stt", "/api/tts"):
             return self.respond(404, {"error": "없는 경로입니다."})
         origin = self.headers.get("Origin")
         hosts = {self.headers.get("Host", ""), self.headers.get("X-Forwarded-Host", "")} - {""}
         if origin and urlsplit(origin).netloc not in hosts:
             return self.respond(403, {"error": "같은 화면에서 요청해 주세요."})
+        if self.path == "/api/stt":
+            return self.speech_to_text()
         if self.headers.get_content_type() != "application/json":
             return self.respond(415, {"error": "JSON 요청이 필요합니다."})
         try:
@@ -188,6 +194,10 @@ class DemoHandler(BaseHTTPRequestHandler):
                     raise InputError("언어를 확인해 주세요.")
                 self.session().save_language(language)
                 return self.respond(200, {"language": language})
+            if self.path == "/api/tts":
+                self.count_speech()
+                return self.respond(200, speech.synthesize(data.get("text") if isinstance(data, dict) else None,
+                                                           "en" if english else "ko"), "audio/mpeg")
             if english and isinstance(data, dict):
                 self.read_english(data)
             if self.path in ("/api/login", "/api/signup", "/api/logout", "/api/demo", "/api/preferences"):
@@ -278,6 +288,32 @@ class DemoHandler(BaseHTTPRequestHandler):
         rows = [row for row in session.recipes.values() if row["cook_count"] and has_recipe(row["recipe_id"])]
         rows.sort(key=lambda row: row["last_cooked_at"], reverse=True)
         return [{**row, **summary(get_recipe(row["recipe_id"]), session.diet)} for row in rows]
+
+    def count_speech(self):
+        session = self.session()
+        if session.speech_calls >= SPEECH_CALLS:
+            raise InputError("음성 요청을 너무 많이 했어요. 잠시 후 다시 시도해 주세요.")
+        session.speech_calls += 1
+
+    def speech_to_text(self):
+        """보이스 메이트의 불러서 말하기: 화면이 녹음한 말소리 구간(WAV)을 글자로 바꿉니다."""
+        try:
+            if self.headers.get_content_type() != "audio/wav":
+                return self.respond(415, {"error": "WAV 음성이 필요합니다."})
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= speech.MAX_AUDIO:
+                return self.respond(413 if size > speech.MAX_AUDIO else 400, {"error": "요청 크기를 확인해 주세요."})
+            audio = self.rfile.read(size)
+            self.count_speech()
+            return self.respond(200, {"text": speech.transcribe(audio, "en" if self.headers.get("X-Lang") == "en" else "ko")})
+        except ValueError:
+            return self.respond(400, {"error": "요청 크기를 확인해 주세요."})
+        except InputError as error:
+            return self.respond(400, {"error": str(error)})
+        except ConfigError as error:
+            return self.respond(503, {"error": str(error)})
+        except AgentError as error:
+            return self.respond(502, {"error": str(error)})
 
     def save_profile(self, data):
         if not isinstance(data, dict):

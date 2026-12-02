@@ -38,6 +38,7 @@ class Session:
         self.language = None     # 계정에 저장한 화면 언어('ko', 'en'). 고른 적이 없으면 None
         self.layout = {}         # 재료 → (선반, 순서)
         self.recipes = {}        # recipe_id → 레시피북 항목(요리 횟수, 저장, 별점, 메모, 즐겨찾기)
+        self.speech_calls = 0     # 외부 음성 서비스(인식·합성)를 부른 횟수
 
     def switch_user(self, auth):
         """로그인·로그아웃. 이전 사용자의 냉장고와 대화가 남지 않게 비운 뒤 계정을 바꿉니다."""

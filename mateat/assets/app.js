@@ -64,7 +64,7 @@ async function api(path, data) {
   if (!res.ok) throw Object.assign(Error(body.error || '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'), {status: res.status});
   return body;
 }
-function applyAccount(d) { if (d.language) I18N.set(d.language); S.user = d.user; S.cuisines = d.cuisines; S.design = { ...clone(DESIGN), ...d.design }; setItems(d.items, d.layout); applyFridge(); S.home = null; S.history = null; S.book = null; }
+function applyAccount(d) { if (d.language) I18N.set(d.language); S.speech = !!d.speech; S.user = d.user; S.cuisines = d.cuisines; S.design = { ...clone(DESIGN), ...d.design }; setItems(d.items, d.layout); applyFridge(); S.home = null; S.history = null; S.book = null; }
 async function loadMe() { applyAccount(await api('/api/me')); }
 /* 저장된 선반 배치를 쓰고, 배치가 없는 재료는 가장 빈 선반에 둡니다. */
 function setItems(items, layout) {
@@ -261,7 +261,41 @@ const canSpeak = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance 
 if (canSpeak) document.addEventListener('click', () => { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); }, { once: true, capture: true });
 // 재생을 멈춘 직후 바로 낸 음성은 무시될 때가 있어 잠깐 쉬었다가 냅니다.
 const speakSoon = u => setTimeout(() => { if (S.voice.u === u) speechSynthesis.speak(u); }, 60);
-const koVoice = () => speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(I18N.lang));
+const koVoice = () => canSpeak && speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(I18N.lang));
+/* 서버 음성: 서버에 음성 키가 있으면(S.speech) 안내를 Google 음성 파일로 읽습니다. 아이폰에서 브라우저 음성은 마이크를 끊기 때문입니다.
+   첫 터치에 소리 없는 파일을 한 번 재생해 두어야 이후 자동으로 재생됩니다. 실패하면 브라우저 음성으로 읽습니다. */
+const player = new Audio(), ttsUrls = new Map();
+const SILENT = (() => { const n = 800, v = new DataView(new ArrayBuffer(44 + n * 2)), w = (p, s) => { for (let i = 0; i < s.length; i++) v.setUint8(p + i, s.charCodeAt(i)); };  // 0.1초 무음 WAV
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true);
+  v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true); return URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' })); })();
+document.addEventListener('click', () => { player.src = SILENT; player.play().catch(() => {}); }, { once: true, capture: true });
+const hasVoice = () => !!S.speech || !!koVoice();
+async function ttsUrl(text) {
+  const key = `${I18N.lang}|${text}`;
+  if (!ttsUrls.has(key)) {
+    const res = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lang': I18N.lang }, body: JSON.stringify({ text: text.slice(0, 600) }) });
+    if (!res.ok) throw Error('tts ' + res.status);
+    if (ttsUrls.size > 60) { const [k, u] = ttsUrls.entries().next().value; URL.revokeObjectURL(u); ttsUrls.delete(k); }
+    ttsUrls.set(key, URL.createObjectURL(await res.blob()));
+  }
+  return ttsUrls.get(key);
+}
+player.onended = () => { const v = S.voice; if (v.audio && !v.paused) { v.speaking = false; syncVoice(); } };
+function browserSpeak(text, mine) {
+  mine.audio = false;
+  if (!koVoice()) { mine.speaking = false; mine.ok = false; if (S.cur === 'A7') render(true); return; }
+  const u = new SpeechSynthesisUtterance(text); u.voice = koVoice(); u.lang = u.voice.lang; u.rate = .95; mine.u = u;
+  u.onend = u.onerror = () => { if (S.voice !== mine || mine.paused) return; mine.speaking = false; syncVoice(); };
+  speechSynthesis.cancel(); speakSoon(u);
+}
+// S.voice(mine)를 정한 뒤 부릅니다. 서버 음성이 있으면 파일로, 없거나 실패하면 브라우저 음성으로 읽습니다.
+function speakText(text, mine) {
+  mine.speaking = true; mine.u = { text }; player.pause(); if (canSpeak) speechSynthesis.cancel();
+  if (!S.speech) return browserSpeak(text, mine);
+  mine.audio = true;
+  ttsUrl(text).then(url => { if (S.voice !== mine) return; player.src = url; if (!mine.paused) return player.play(); })
+    .catch(() => { if (S.voice === mine) browserSpeak(text, mine); });
+}
 F.A7 = () => { const c = S.cook, n = c.r.steps.length, v = S.voice;
   return `${hd(c.r.recipe_name, 'A6')}
 ${progress()}
@@ -269,7 +303,7 @@ ${progress()}
 <div class="spk"><span class="aib">${svg(P.mic, 13)} 보이스 메이트</span><span id="vst">${voiceText()}</span></div>
 <div class="orb ${v.paused || !v.speaking ? 'paused' : ''}" id="orb" style="margin-top:30px"><b></b><b></b><b></b><b></b><b></b></div>
 <div class="cap" id="cap"><small>자막</small>${esc(c.r.steps[c.step].text)}</div>
-${canListen ? `<div class="hf">${S.hfAsk ? `<div class="opt hfask"><p>켜 두는 동안 주변 소리가 음성 인식을 위해 브라우저의 음성 인식 서버(Chrome은 Google)로 전송돼요. 그동안 화면은 꺼지지 않아요.</p><div class="rowb"><button class="btn pri sm2" data-act="hfYes">켜기</button><button class="btn sm2" data-act="hfNo">취소</button></div></div>`
+${canListen ? `<div class="hf">${S.hfAsk ? `<div class="opt hfask"><p>${S.speech ? '켜 두는 동안 말소리가 음성 인식을 위해 MATEat 서버를 거쳐 음성 인식 서비스(Groq)로 전송돼요. 그동안 화면은 꺼지지 않아요.' : '켜 두는 동안 주변 소리가 음성 인식을 위해 브라우저의 음성 인식 서버(Chrome은 Google)로 전송돼요. 그동안 화면은 꺼지지 않아요.'}</p><div class="rowb"><button class="btn pri sm2" data-act="hfYes">켜기</button><button class="btn sm2" data-act="hfNo">취소</button></div></div>`
   : `<button class="btn ${hands.on ? 'pri' : ''} hfb" data-act="handsfree" aria-pressed="${hands.on}">${svg(P.mic, 18)} ${hands.on ? '불러서 말하기 끄기' : '불러서 말하기 켜기'}</button>${hands.stuck ? `<button class="btn pri hftap" data-act="hfRestart">${svg(P.mic, 24)}<b>탭해서 계속 듣기</b><small>아이폰은 대답을 들은 뒤 한 번 눌러야 다시 들을 수 있어요</small></button>` : ''}`}<p class="vhint hfst" id="hfst" aria-live="polite">${hfText()}</p><p class="vhint hfheard" id="hfheard" translate="no"></p></div>` : ''}
 ${canListen ? `<div style="padding:16px 20px 0"><button class="btn ai micbig" data-act="mic" data-w="voice" ${S.busy ? 'disabled' : ''}>${svg(P.mic, 20)} <span id="micl">말로 하기</span></button><p class="vhint">“다음 단계”, “이전 단계”, “다시 들려줘”라고 말하거나 궁금한 점을 물어보세요.</p></div>` : ''}
 ${c.heard ? `<div class="cap vqa"><small>내가 한 말</small><span translate="no">${esc(c.heard.q)}</span>${c.heard.a === undefined ? '' : `<small>답</small>${c.heard.a === null ? '답을 찾고 있어요…' : fmt(c.heard.a)}`}</div>` : ''}
@@ -279,23 +313,21 @@ ${c.heard ? `<div class="cap vqa"><small>내가 한 말</small><span translate="
 </div>`; };
 const voiceText = () => !S.voice.ok ? '이 기기에 맞는 음성이 없어 자막만 보여 드려요' : S.voice.paused ? '일시정지' : S.voice.speaking ? '읽는 중…' : '다 읽었어요';
 function speakStep() {
-  S.voice = { ok: canSpeak && !!koVoice(), paused: false, speaking: false };
+  S.voice = { ok: hasVoice(), paused: false, speaking: false };
   if (S.voice.ok) {
-    speechSynthesis.cancel();
     const said = S.cook.r.steps[S.cook.step].text, mine = S.voice;
     if (!I18N.ready(said)) { I18N.load([said]).then(() => { if (S.voice === mine && S.cur === 'A7') I18N.ready(said) ? speakStep() : (mine.ok = false, render(true)); }); if (S.cur === 'A7') render(true); return; }
-    const u = new SpeechSynthesisUtterance(`${I18N.t(`${S.cook.step + 1}단계`)}. ${I18N.t(said)}`);
-    u.voice = koVoice(); u.lang = u.voice.lang; u.rate = .95;
-    mine.speaking = true; mine.u = u;
-    u.onend = u.onerror = () => { if (S.voice !== mine || mine.paused) return; mine.speaking = false; syncVoice(); };
-    speakSoon(u);
+    speakText(`${I18N.t(`${S.cook.step + 1}단계`)}. ${I18N.t(said)}`, mine);
   }
   if (S.cur === 'A7') render(true);
 }
 function syncVoice() { if (S.cur !== 'A7') return; $('#orb').classList.toggle('paused', S.voice.paused || !S.voice.speaking); $('#vst').textContent = voiceText(); $('#vp').lastChild.textContent = S.voice.paused ? ' 계속' : ' 일시정지'; }
-function stopVoice() { if (canSpeak) speechSynthesis.cancel(); S.voice = { paused: false, speaking: false }; }
+function stopVoice() { if (canSpeak) speechSynthesis.cancel(); player.pause(); S.voice = { paused: false, speaking: false }; }
 // 안드로이드 브라우저는 일시정지가 불안정해 멈춘 단계를 처음부터 다시 읽습니다.
 function pauseVoice() { const v = S.voice, android = /Android/.test(navigator.userAgent);
+  if (v.audio) {  // 서버 음성 파일은 그 자리에서 멈췄다가 이어 읽습니다.
+    if (v.paused) { v.paused = false; player.play().catch(() => {}); } else if (v.speaking) { v.paused = true; player.pause(); } else return speakStep();
+    return syncVoice(); }
   if (v.paused) { if (android) return speakStep(); speechSynthesis.resume(); v.paused = false; }
   else if (v.speaking) { v.paused = true; android ? speechSynthesis.cancel() : speechSynthesis.pause(); }
   else return speakStep();
@@ -310,7 +342,7 @@ function listen(done) {
   if (rec) { rec.stop(); return; }  // 듣는 중에 다시 누르면 멈춥니다.
   hfPause();
   if (document.featurePolicy && !document.featurePolicy.allowsFeature('microphone')) return micNote('not-allowed');  // 포털 iframe이 마이크를 막은 경우(Chrome)
-  if (canSpeak) { speechSynthesis.cancel(); if (S.voice.speaking) { S.voice.speaking = false; syncVoice(); } }  // 안내 음성을 내 말로 듣지 않게
+  if (canSpeak) speechSynthesis.cancel(); player.pause(); if (S.voice.speaking) { S.voice.speaking = false; syncVoice(); }  // 안내 음성을 내 말로 듣지 않게
   const r = rec = new SpeechRec(); r.lang = I18N.lang === 'en' ? 'en-US' : 'ko-KR'; r.interimResults = false; r.maxAlternatives = 1;
   const mark = on => { $$('[data-act="mic"]').forEach(b => b.classList.toggle('on', on)); const l = $('#micl'); if (l) l.textContent = I18N.t(on ? '듣고 있어요… 말해 주세요' : '말로 하기'); };
   r.onresult = e => { const said = (e.results[0][0].transcript || '').trim(); if (said) done(said); };
@@ -370,11 +402,8 @@ async function voiceAsk(said) {
   if (c.heard && c.heard.q === said) { c.heard.a = a; if (S.cur === 'A7') { render(true); say(I18N.t(a).replace(/\*\*/g, '')); } }
 }
 function say(text) {
-  S.voice = { ok: canSpeak && !!koVoice(), paused: false, speaking: false };
-  if (S.voice.ok) { speechSynthesis.cancel(); const mine = S.voice, u = new SpeechSynthesisUtterance(text);
-    u.voice = koVoice(); u.lang = u.voice.lang; u.rate = .95; mine.speaking = true; mine.u = u;
-    u.onend = u.onerror = () => { if (S.voice !== mine || mine.paused) return; mine.speaking = false; syncVoice(); };
-    speakSoon(u); }
+  S.voice = { ok: hasVoice(), paused: false, speaking: false };
+  if (S.voice.ok) speakText(text, S.voice);
   syncVoice();
 }
 
@@ -389,7 +418,63 @@ const FOLLOW_MS = 10000;  // 대화 모드: 답을 읽은 뒤 이 시간 동안�
 // 꼬리(잇아·이야·잇다…)는 뒤가 띄어쓰기·문장부호·끝일 때만 붙입니다('메이트 다음 단계'의 '다'는 명령).
 const WAKE = /(?<![가-힣a-z])(?:hey\s*)?(?:(?:메|매)\s*이?\s*[트드]|메잇|mat(?:ey|e))(?:\s*(?:잇\s*[아야다어]|있\s*[아어]|이\s*[야다아사]|잇|있|이|아|야|다|어|eat|at|it)(?=$|[\s,.!?~]))?/i;
 // 앱이 읽기를 시작한 순간(S.voice.speaking)부터 브라우저가 끝을 알릴 때까지를 '읽는 중'으로 봅니다.
-const talking = () => canSpeak && ((speechSynthesis.speaking && !speechSynthesis.paused) || (S.voice.speaking && !S.voice.paused));
+const talking = () => (canSpeak && speechSynthesis.speaking && !speechSynthesis.paused) || (S.voice.speaking && !S.voice.paused);
+/* 서버 인식(S.speech): 켤 때 마이크 녹음을 한 번 열어 두고, 말소리 구간(앞 0.3초 포함, 0.8초 쉬면 끝)을 /api/stt로 보냅니다.
+   듣기 멈춤·재개는 녹음을 끊지 않고 들어온 소리를 받지 않거나 다시 받는 것으로 합니다(아이폰에서 녹음은 안내 음성 뒤에도 유지됩니다). */
+const cap = { stream: null, ctx: null, proc: null, pre: [], seg: null, quiet: 0, noise: 0.01 };
+// Whisper가 조용한 구간을 이런 말로 지어낼 때가 있어 버립니다.
+const PHANTOM = /^(감사합니다|고맙습니다|시청해\s*주셔서\s*감사합니다|구독과\s*좋아요.*|좋아요와\s*구독.*|MBC\s*뉴스.*|thank\s*you( for watching)?|you)[.!\s]*$/i;
+function capLive() { const tr = cap.stream && cap.stream.getAudioTracks()[0]; return !!tr && tr.readyState === 'live' && !tr.muted && cap.ctx.state === 'running'; }
+async function capOpen() {  // 화면을 누른 순간에 불러야 아이폰에서 소리를 받습니다.
+  if (!cap.ctx) cap.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  await cap.ctx.resume().catch(() => {});
+  const tr = cap.stream && cap.stream.getAudioTracks()[0];
+  if (tr && tr.readyState === 'live' && !tr.muted) return;
+  if (tr) tr.stop();
+  cap.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  if (cap.proc) cap.proc.disconnect();
+  cap.proc = cap.ctx.createScriptProcessor(4096, 1, 1); cap.ctx.createMediaStreamSource(cap.stream).connect(cap.proc); cap.proc.connect(cap.ctx.destination);
+  cap.proc.onaudioprocess = capAudio; cap.pre = []; cap.seg = null;
+}
+function capClose() { if (cap.stream) cap.stream.getTracks().forEach(t => t.stop()); if (cap.proc) cap.proc.disconnect(); if (cap.ctx) cap.ctx.close().catch(() => {}); Object.assign(cap, { stream: null, ctx: null, proc: null, pre: [], seg: null }); }
+function capAudio(e) {
+  if (!hands.rec) { cap.seg = null; return; }  // 읽는 중·멈춤이면 받지 않습니다.
+  const x = new Float32Array(e.inputBuffer.getChannelData(0)), now = Date.now(), rate = cap.ctx.sampleRate;
+  let s = 0; for (const v of x) s += v * v; const lv = Math.sqrt(s / x.length);
+  if (!cap.seg) cap.noise = cap.noise * 0.95 + Math.min(lv, 0.05) * 0.05;
+  const loud = lv > Math.max(0.02, cap.noise * 3);
+  if (!cap.seg) {
+    cap.pre.push(x); while (cap.pre.length > Math.ceil(0.3 * rate / x.length)) cap.pre.shift();
+    if (loud) { cap.seg = { chunks: [...cap.pre], start: now }; cap.quiet = 0; }
+    return;
+  }
+  cap.seg.chunks.push(x);
+  if (loud) cap.quiet = 0; else if (!cap.quiet) cap.quiet = now;
+  const long = now - cap.seg.start;
+  if ((cap.quiet && now - cap.quiet > 800) || long > 8000) {
+    const done = cap.seg; cap.seg = null; cap.pre = [];
+    if (long > 1100) capSend(done.chunks, rate);
+  }
+}
+function capWav(chunks, rate) {  // 16kHz 모노 16비트 WAV
+  const total = chunks.reduce((n, c) => n + c.length, 0), ratio = rate / 16000, out = new Int16Array(Math.floor(total / ratio)), all = new Float32Array(total);
+  let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  for (let i = 0; i < out.length; i++) { const a = Math.floor(i * ratio), b = Math.min(total, Math.floor((i + 1) * ratio)); let s = 0; for (let j = a; j < b; j++) s += all[j]; out[i] = Math.max(-1, Math.min(1, s / Math.max(1, b - a))) * 32767; }
+  const v = new DataView(new ArrayBuffer(44 + out.length * 2)), w = (p, s) => { for (let i = 0; i < s.length; i++) v.setUint8(p + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + out.length * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, out.length * 2, true);
+  new Int16Array(v.buffer, 44).set(out);
+  return new Blob([v.buffer], { type: 'audio/wav' });
+}
+async function capSend(chunks, rate) {
+  try {
+    const res = await fetch('/api/stt', { method: 'POST', headers: { 'Content-Type': 'audio/wav', 'X-Lang': I18N.lang }, body: capWav(chunks, rate) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) { if (res.status === 503) { S.speech = false; stopHands(); toast('서버 음성 인식을 쓸 수 없어요. 불러서 말하기를 다시 켜 주세요.'); } return; }
+    const said = (d.text || '').trim();
+    if (said && !PHANTOM.test(said)) hfHeard(said);
+  } catch { /* 한 번 놓쳐도 다음 말을 받습니다. */ }
+}
 const hfLive = () => hands.on && !hands.stuck && !!hands.rec && hands.audio && !S.busy && !talking();
 const hfText = () => !hands.on ? '켜 두면 “메이트잇아, 다음 단계”처럼 불러서 말할 수 있어요.'
   : hands.stuck ? '지금은 듣지 못해요 · 아래를 탭하면 다시 들어요'
@@ -404,11 +489,16 @@ function hfStatus() {
 }
 function hfPause() {
   const r = hands.rec; hands.rec = null;
+  if (r === cap) return hfStatus();  // 서버 인식은 녹음을 끊지 않고 받지만 않습니다.
   if (r) { r.onend = r.onresult = r.onerror = r.onaudiostart = null; try { r.abort(); } catch { /* 이미 멈춤 */ } }
   hfStatus();
 }
 function hfListen() {
   if (!hands.on || hands.stuck || hands.rec || rec || S.cur !== 'A7' || S.busy || talking()) return;
+  if (S.speech) {  // 녹음은 켤 때 열어 둔 것을 다시 받기만 합니다. 마이크가 끊겨 있으면 멈춘 것으로 봅니다.
+    if (!cap.stream) return;
+    hands.rec = cap; hands.audio = capLive(); hands.startedAt = Date.now(); return hfStatus();  // 끊겨 있으면 3초 뒤 '탭해서 계속 듣기'
+  }
   const r = hands.rec = new SpeechRec(); r.lang = I18N.lang === 'en' ? 'en-US' : 'ko-KR'; r.interimResults = false; r.maxAlternatives = 1;
   r.continuous = !/Android/.test(navigator.userAgent);  // 안드로이드는 연속 듣기가 불안정해 한 마디씩 다시 켭니다.
   r.onaudiostart = () => { if (hands.rec === r) hands.audio = true; };
@@ -424,7 +514,7 @@ function hfTick() {
   if (talking()) {
     if (!hands.talkAt) hands.talkAt = Date.now();
     if (Date.now() - hands.talkAt > 6000 + ((S.voice.u && S.voice.u.text.length) || 0) * 250) {
-      speechSynthesis.cancel(); hands.talkAt = 0; S.voice.speaking = false; syncVoice(); toast('안내 음성이 나오지 않아 멈췄어요. 자막을 봐 주세요.');
+      if (canSpeak) speechSynthesis.cancel(); player.pause(); hands.talkAt = 0; S.voice.speaking = false; syncVoice(); toast('안내 음성이 나오지 않아 멈췄어요. 자막을 봐 주세요.');
     }
   } else hands.talkAt = 0;
   const busy = S.busy || talking();
@@ -436,6 +526,7 @@ function hfTick() {
   if (!busy && hands.wantArm && hands.rec && Date.now() - hands.quietAt >= 300) {
     hands.follow = hands.wantArm === 'follow'; hands.wantArm = false; hands.armed = Date.now() + FOLLOW_MS;
   }
+  if (hands.rec === cap) hands.audio = capLive();
   if (hands.rec && !hands.audio && Date.now() - hands.startedAt > 3000) { hfPause(); hands.stuck = true; render(true); return; }
   if (!hands.rec) hfListen();
   hfStatus();
@@ -459,12 +550,13 @@ async function startHands() {
   hands.on = true; hands.armed = 0; hands.wantArm = false; hands.stuck = false; hands.quietAt = 0; hands.heard = ''; render(true);
   clearInterval(hands.tick);
   hands.tick = setInterval(hfTick, 400);
+  if (S.speech) { try { await capOpen(); } catch (e) { hands.on = false; clearInterval(hands.tick); render(true); return micNote(e && e.name === 'NotFoundError' ? 'audio-capture' : 'not-allowed'); } }
   hfListen();
   try { if ('wakeLock' in navigator) hands.lock = await navigator.wakeLock.request('screen'); } catch { /* 화면 꺼짐 방지를 못 쓰는 브라우저 */ }
 }
 function stopHands() {
   if (!hands.on) return;
-  hands.on = false; clearInterval(hands.tick); hfPause(); hands.armed = 0; hands.wantArm = false; hands.stuck = false;
+  hands.on = false; clearInterval(hands.tick); hfPause(); capClose(); hands.armed = 0; hands.wantArm = false; hands.stuck = false;
   if (hands.lock) { hands.lock.release().catch(() => {}); hands.lock = null; }
   if (S.cur === 'A7') render(true);
 }
@@ -1017,7 +1109,7 @@ const A = {
   handsfree() { if (hands.on) return stopHands(); S.hfAsk = true; render(true); },
   hfYes() { S.hfAsk = false; startHands(); },
   hfNo() { S.hfAsk = false; render(true); },
-  hfRestart() { hands.stuck = false; hfListen(); render(true); },  // 화면을 누른 순간 다시 켜야 아이폰에서 소리를 받습니다.
+  hfRestart() { hands.stuck = false; if (S.speech) capOpen().then(() => { hfListen(); render(true); }, () => micNote('not-allowed')); else hfListen(); render(true); },  // 화면을 누른 순간 다시 켜야 아이폰에서 소리를 받습니다.
   vpause() { pauseVoice(); }, vreplay() { speakStep(); },
   finish() { finish(); },
   star(d) { S.cook.rating = +d.n; S.cook.save = true; S.cook.note = $('#fb').value; render(true); },
