@@ -82,27 +82,44 @@ def find_recipes(recipe_name: str) -> list[dict]:
 
 CACHE_SECONDS = 60
 _cache = {}
+HOME_FIELDS = ("recipe_name", "aliases", "recipe_summary", "category", "cuisine", "time",
+               "servings", "difficulty", "engagement", "ingredients", "source")
+HOME_SELECT = "recipe_id," + ",".join(f"{field}:original_record->{field}" for field in HOME_FIELDS)
 
 
-def query_all(table: str, select: str, key: str) -> list[dict]:
+def query_all(table: str, select: str, key: str, *, page_size: int = 200) -> list[dict]:
     """표 전체를 고유한 key 순서로 나눠 읽습니다. 읽는 도중 행이 늘거나 줄어도 겹치거나 빠지지 않습니다. 요청마다 다시 받지 않도록 60초 동안 재사용합니다."""
-    saved = _cache.get(table)
+    cache_key = (table, select, key)
+    saved = _cache.get(cache_key)
     if saved and time.monotonic() - saved[0] < CACHE_SECONDS:
         return saved[1]
     rows = []
     while True:
         after = f"&{key}=gt.{quote(rows[-1][key], safe='')}" if rows else ""
-        page = query(table, f"select={select}&order={key}&limit=200{after}")
+        page = query(table, f"select={quote(select, safe=',:')}&order={key}&limit={page_size}{after}")
         if not page:
             break
         rows.extend(page)
-    _cache[table] = (time.monotonic(), rows)
+    _cache[cache_key] = (time.monotonic(), rows)
     return rows
 
 
 def list_recipes() -> list[dict]:
-    """모든 레시피의 v3 원본(추천 목록 화면용)."""
+    """검색과 조리 도구에 사용하는 레시피 원본."""
     return [row.get("original_record") for row in query_all("recipes", "recipe_id,original_record", "recipe_id")]
+
+
+def list_home_recipes() -> list[dict]:
+    """홈 순위와 카드에 필요한 필드만 읽습니다."""
+    return query_all("recipes", HOME_SELECT, "recipe_id", page_size=500)
+
+
+def list_recipe(recipe_id: str) -> list[dict]:
+    """선택된 레시피 하나의 원본을 읽습니다."""
+    if not recipe_id:
+        return []
+    rows = query("recipes", f"select=original_record&recipe_id=eq.{quote(recipe_id, safe='')}")
+    return [row.get("original_record") for row in rows]
 
 
 def recipe_vocabulary() -> tuple[list[str], list[str]]:

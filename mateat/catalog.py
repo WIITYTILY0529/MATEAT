@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 from .preferences import cuisine_score
-from .recipe_store import RecipeStoreError, list_recipes
+from .recipe_store import RecipeStoreError, list_home_recipes, list_recipe, list_recipes
 
 from .tools import SEARCH_FIELDS, validate_tool_args
 
@@ -18,10 +18,16 @@ _catalog = ContextVar("recipe_catalog")
 
 
 @contextmanager
-def recipe_catalog():
+def recipe_catalog(*, home=False, recipe_id=None):
     # 같은 요청의 검색, 상세 조회, 재고 비교 모두 같은 Supabase 스냅샷을 사용합니다.
+    if home:
+        recipes = list_home_recipes()
+    elif recipe_id is not None:
+        recipes = list_recipe(recipe_id)
+    else:
+        recipes = list_recipes()
     rows = {}
-    for recipe in list_recipes():
+    for recipe in recipes:
         recipe_id = recipe.get("recipe_id") if isinstance(recipe, dict) else None
         if not isinstance(recipe_id, str) or not recipe_id or recipe_id in rows:
             raise RecipeStoreError("Supabase 레시피 ID가 없거나 중복됐습니다.")
@@ -162,6 +168,11 @@ def recipe_minutes(recipe):
     steps = time_info.get("timed_steps") or []
     lower = sum(step.get("minutes_min") or 0 for step in steps)
     return (lower or None), False
+
+
+def recipe_time(recipe):
+    minutes, known = recipe_minutes(recipe)
+    return {"raw": (recipe.get("time") or {}).get("raw"), "minutes": minutes, "time_known": known}
 
 
 def fits_time(row, max_minutes):
@@ -376,13 +387,12 @@ def recipe_details(recipe_id):
         log.warning("인자 보정 get_recipe_details: %r → %s", recipe_id, resolved)
     recipe_id = resolved
     recipe = get_recipe(recipe_id)
-    minutes, known = recipe_minutes(recipe)
     return {
         "recipe_id": recipe_id,
         "recipe_name": recipe["recipe_name"],
         "category": recipe.get("category"),
         "servings": recipe.get("servings"),
-        "time": {"raw": (recipe.get("time") or {}).get("raw"), "minutes": minutes, "time_known": known},
+        "time": recipe_time(recipe),
         "ingredients": [{"name": i["name"], "amount": i.get("amount_raw"), "optional": bool(i.get("optional"))}
                         for i in recipe["ingredients"]],
         "cooking_tools": recipe.get("cooking_tools") or [],

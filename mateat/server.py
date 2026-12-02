@@ -117,7 +117,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                 return self.respond(200, self.account(self.session()))
             if url.path == "/api/home":
                 session = self.session()
-                with recipe_catalog():
+                with recipe_catalog(home=True):
                     return self.respond(200, {"recipes": home(session)})
             if url.path == "/api/history":
                 session = self.book_session()
@@ -132,8 +132,8 @@ class DemoHandler(BaseHTTPRequestHandler):
             if url.path == "/api/fridge":
                 return self.respond(200, list_fridge_items(fridge=self.session().fridge))
             if url.path in ("/api/recipe", "/api/fridge/complete"):
-                with recipe_catalog():
-                    recipe_id = parse_qs(url.query).get("id", [""])[0]
+                recipe_id = parse_qs(url.query).get("id", [""])[0]
+                with recipe_catalog(recipe_id=recipe_id):
                     if has_recipe(recipe_id):
                         session = self.session()
                         recipe = get_recipe(recipe_id)

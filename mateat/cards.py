@@ -1,5 +1,5 @@
 """화면에 그리는 레시피 자료: 조리 카드와 홈 추천 목록."""
-from .catalog import _catalog, exclusion_key, get_recipe, lookup_substitution, normalize, recipe_details
+from .catalog import _catalog, exclusion_key, get_recipe, lookup_substitution, normalize, recipe_details, recipe_time
 from .fridge import compare_recipe_to_fridge
 from .preferences import NEUTRAL_SCORE, cuisine_score
 
@@ -14,14 +14,13 @@ def difficulty(recipe):
 
 def summary(recipe, diet):
     """목록 카드에 쓰는 값."""
-    details = recipe_details(recipe["recipe_id"])
     return {
         "recipe_id": recipe["recipe_id"], "recipe_name": recipe["recipe_name"],
         "recipe_summary": recipe.get("recipe_summary"), "category": recipe.get("category"),
-        "cuisine": recipe.get("cuisine"), "time": details["time"], "servings": details["servings"],
+        "cuisine": recipe.get("cuisine"), "time": recipe_time(recipe), "servings": recipe.get("servings"),
         "difficulty": difficulty(recipe), "likes": (recipe.get("engagement") or {}).get("likes"),
         "art": list(dict.fromkeys(item.get("normalized_name") or item["name"] for item in recipe["ingredients"])),
-        "source": details["source"], "diet": diet.check(recipe),
+        "source": recipe.get("source") or {}, "diet": diet.check(recipe),
     }
 
 
