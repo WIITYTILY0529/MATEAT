@@ -1,5 +1,11 @@
 Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
 
+## MATEAT screen and deployment workflow
+
+- Use the locally approved screen and interaction as the release reference. Local preview and production must serve the same app templates, styles, and navigation logic. Substitute test data and authentication behind the existing API routes. Do not add a separate local renderer or a preview-only login route to the application.
+- Before deploying a change to sign-in or profile setup, use a fresh signed-out session and check the account cards, demo login, existing-member login, signup, each setup step, step-by-step skip, save and exit followed by sign-in, completion, AEO home, and Profile Settings. Record any difference needed for real authentication.
+- After deploying, confirm the exact release is running and compare the signed-out production screen with the approved local version. If access prevents the production browser check, report that verification separately from a successful deployment or local tests.
+
 **Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
 
 ## 1. Think Before Coding

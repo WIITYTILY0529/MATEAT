@@ -667,6 +667,7 @@ a.tag{text-decoration:none}
 .signup-screen .auth-card b{display:block;margin-bottom:4px}
 .signup-screen .auth-card p{margin:0;color:var(--f-sub);font-size:14px;overflow-wrap:anywhere}
 .signup-screen .auth-divider{margin:4px 0;text-align:center;color:var(--f-sub);font-size:13px}
+.signup-screen .auth-other-account{align-self:center}
 .signup-screen .home-head{padding:0 20px;justify-content:space-between}
 .signup-screen .home-head h4{color:var(--red-deep)}
 .signup-screen .home-head .text-btn{flex:none}

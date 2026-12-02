@@ -560,9 +560,8 @@ function accountForm(signup) {
   const action = signup ? text('회원가입', 'Sign up') : text('로그인', 'Log in');
   const useForm = signup || S.authChoice === 'member';
   const accounts = signup ? '' : `<div class="auth-accounts" role="group" aria-label="${text('로그인할 계정','Account to log in with')}">
-    <button type="button" class="auth-card" data-act="pick-demo" aria-pressed="${S.authChoice === 'demo'}"><b>${text('MATEAT 체험 계정','MATEAT Demo Account')}</b><span>${text('비밀번호 없이 체험','Try without a password')}</span></button>
-    ${S.recentAccounts.map(account => `<button type="button" class="auth-card" data-act="pick-account" data-user="${esc(account.username)}" aria-pressed="${S.authChoice === 'member' && S.authName === account.username}"><b>${esc(account.name)}</b><span>${esc(account.username)}</span></button>`).join('')}
-    <button type="button" class="auth-card" data-act="pick-account" aria-pressed="${S.authChoice === 'member' && !S.authName}"><b>${text('내 계정으로 로그인','Log in with my account')}</b></button></div>`;
+    <button type="button" class="auth-card" data-act="pick-demo" aria-pressed="${S.authChoice === 'demo'}"><b>${text('MATEAT 체험 계정','MATEAT Demo Account')}</b><span>demo@example.com</span></button>
+    ${S.recentAccounts.map(account => `<button type="button" class="auth-card" data-act="pick-account" data-user="${esc(account.username)}" aria-pressed="${S.authChoice === 'member' && S.authName === account.username}"><b>${esc(account.name)}</b><span>${esc(account.username)}</span></button>`).join('')}</div>`;
   const heading = signup ? `<div class="hd auth-heading"><button class="ib" data-go="C1" aria-label="${text('로그인으로 돌아가기','Back to login')}">${svg(P.back)}</button><h4>${action}</h4>${languageButton()}</div>` : `<div class="setup-pause-language">${languageButton()}</div>`;
   return `${signupStatus()}${heading}<div class="sc" data-sc><div class="onbody auth">
     <img class="auth-logo" src="${LOGO}" alt="MATEAT">
@@ -574,7 +573,7 @@ function accountForm(signup) {
       ${S.authErr ? `<p class="errp" role="alert">${esc(I18N.t(S.authErr))}</p>` : ''}
     </form>` : ''}</div></div>
     <div class="dock">${useForm ? `<button class="btn pri" type="submit" form="account-form" ${S.authBusy ? 'disabled' : ''}>${action}</button>` : `<button class="btn pri" data-act="start-demo" ${S.authChoice !== 'demo' || S.authBusy ? 'disabled' : ''}>${action}</button>`}
-    ${signup ? `<button class="text-btn" data-go="C1">${text('로그인으로 돌아가기','Back to log in')}</button>` : `<p class="auth-divider">${text('MATEAT가 처음이세요?','New to MATEAT?')}</p><button class="btn" data-go="L2">${text('회원가입','Sign up')}</button>`}</div>`;
+    ${signup ? `<button class="text-btn" data-go="C1">${text('로그인으로 돌아가기','Back to log in')}</button>` : `<p class="auth-divider">${text('MATEAT가 처음이세요?','New to MATEAT?')}</p><button class="btn" data-go="L2">${text('회원가입','Sign up')}</button><button class="text-btn auth-other-account" data-act="pick-account">${text('내 계정으로 로그인','Log in with my account')}</button>`}</div>`;
 }
 F.L2 = () => accountForm(true);
 F.C1 = () => { if (!S.user) return accountForm(false);
