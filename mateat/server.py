@@ -92,7 +92,7 @@ class DemoHandler(BaseHTTPRequestHandler):
     def account(self, session):
         profile = {key: value for key, value in session.user_profile.items() if key != ONBOARDING_KEY}
         user = {**session.profile, "profile": profile, "cuisines": session.preferences,
-                "onboarding": pending_setup(session)} if session.profile else None
+                "onboarding": pending_setup(session), "demo": session.demo} if session.profile else None
         return {"user": user, "items": list_fridge_items(fridge=session.fridge),
                 "design": session.design, "layout": session.layout, "cuisines": CUISINES,
                 "language": session.language}
@@ -142,7 +142,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                                 result = {
                                     "revision": session.fridge_revision,
                                     "ingredients": rows,
-                                    "logged_in": bool(session.auth),
+                                    "logged_in": session.signed_in,
                                     "book": session.recipes.get(recipe_id),
                                 }
                             else:
@@ -159,7 +159,7 @@ class DemoHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         self._session = None
         if self.path not in ("/api/chat", "/api/chat/search-more", "/api/fridge/complete", "/api/fridge", "/api/fridge/confirm",
-                             "/api/login", "/api/signup", "/api/logout", "/api/preferences", "/api/cuisines", "/api/book",
+                             "/api/login", "/api/signup", "/api/logout", "/api/demo", "/api/preferences", "/api/cuisines", "/api/book",
                              "/api/profile", "/api/fridge/design", "/api/fridge/layout", "/api/translate",
                              "/api/language", "/api/onboarding"):
             return self.respond(404, {"error": "없는 경로입니다."})
@@ -190,7 +190,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                 return self.respond(200, {"language": language})
             if english and isinstance(data, dict):
                 self.read_english(data)
-            if self.path in ("/api/login", "/api/signup", "/api/logout", "/api/preferences"):
+            if self.path in ("/api/login", "/api/signup", "/api/logout", "/api/demo", "/api/preferences"):
                 return self.respond(200, self.account_change(data))
             if self.path == "/api/profile":
                 return self.respond(200, self.save_profile(data))
@@ -263,7 +263,7 @@ class DemoHandler(BaseHTTPRequestHandler):
 
     def book_session(self):
         session = self.session()
-        if not session.auth:
+        if not session.signed_in:
             raise UserStoreError("레시피북은 로그인한 뒤 쓸 수 있어요.", 401)
         return session
 
@@ -283,7 +283,7 @@ class DemoHandler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             raise InputError("요청 형식을 확인해 주세요.")
         session = self.session()
-        if not session.auth:
+        if not session.signed_in:
             raise UserStoreError("로그인한 뒤 저장할 수 있어요.", 401)
         submitted = data.get("profile")
         profile = {**session.user_profile, **validate_profile(submitted)}
@@ -334,6 +334,8 @@ class DemoHandler(BaseHTTPRequestHandler):
             session.switch_user(user_store.sign_in(data.get("username"), data.get("password")))
         elif self.path == "/api/signup":
             session.switch_user(user_store.sign_up(data.get("username"), data.get("password")))
+        elif self.path == "/api/demo":
+            session.start_demo()
         elif self.path == "/api/logout":
             if session.auth:
                 user_store.sign_out(session.auth)
@@ -382,7 +384,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                 for name in set(names):
                     del updated[name]
                 ask = False
-                if session.auth:
+                if session.signed_in:
                     ask = session.complete_cooking(recipe_id, updated, save, rating, note)
                 elif updated != session.fridge:
                     session.commit_fridge(updated)

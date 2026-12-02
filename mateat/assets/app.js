@@ -564,14 +564,14 @@ function accountForm(signup) {
     </form></div></div>
     <div class="dock"><button class="btn pri" type="submit" form="account-form" ${S.authBusy ? 'disabled' : ''}>${action}</button>
     ${!signup && recent ? `<button class="text-btn red resume-setup" type="submit" form="account-form">${setupText('Log in &amp; resume setup')}</button>` : ''}
-    ${signup ? `<button class="text-btn" data-go="C1">${text('로그인으로 돌아가기','Back to log in')}</button>` : `<p class="auth-divider">${text('MATEAT가 처음이세요?','New to MATEAT?')}</p><button class="btn" data-go="L2">${text('회원가입','Sign up')}</button><button class="text-btn" data-go="A1">${text('게스트로 둘러보기','Browse as guest')}</button>`}</div>`;
+    ${signup ? `<button class="text-btn" data-go="C1">${text('로그인으로 돌아가기','Back to log in')}</button>` : `<p class="auth-divider">${text('MATEAT가 처음이세요?','New to MATEAT?')}</p><button class="btn" data-go="L2">${text('회원가입','Sign up')}</button><button class="btn soft" data-act="start-demo">${text('데모 계정으로 시작','Start with a demo account')}</button>`}</div>`;
 }
 F.L2 = () => accountForm(true);
 F.C1 = () => { if (!S.user) return accountForm(false);
   const p = S.user.profile, score = Object.entries(S.user.cuisines).map(([k, v]) => `${k} ${v}점`), row = (k, v) => v ? `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>` : '';
   return `<div class="sc" data-sc>
 <div class="hd" style="padding-bottom:0"><h4>프로필</h4></div>
-<div class="prof"><span class="av">${ini()}</span><div><h3 translate="no">${esc(myName())}</h3><p>${esc([`요리 ${p.exp}`, p.household && `${p.household} 가구`].filter(Boolean).join(' · '))}</p></div></div>
+<div class="prof"><span class="av">${ini()}</span><div><h3 translate="no">${esc(S.user.demo && !p.name ? (I18N.lang === 'en' ? 'Demo account' : '데모 계정') : myName())}</h3><p>${esc([`요리 ${p.exp}`, p.household && `${p.household} 가구`].filter(Boolean).join(' · '))}</p></div></div>
 <button class="btn pri pe" data-go="C2">프로필 설정</button>${langSeg()}
 <dl class="info" style="margin-bottom:14px">
 ${row('아이디', S.user.username)}${row('이름', p.name)}${row('성별', p.gender)}${row('연령대', p.age)}${row('가구', p.household)}${row('요리 경험', p.exp)}
@@ -884,6 +884,18 @@ async function login(path) {
 /* ---------- 동작 ---------- */
 let pendingLanguage = Promise.resolve();
 const A = {
+  async 'start-demo'() {
+    if (S.authBusy) return;
+    S.authBusy = true;
+    const buttons = $$('button', app);
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+      applyAccount(await api('/api/demo', {}));
+      S.chat = []; S.cook = null; S.mods = {};
+      go('A1');
+    } catch (error) { toast(error.message); }
+    finally { S.authBusy = false; buttons.forEach(button => { button.disabled = false; }); }
+  },
   'pick-account'({user}) { S.authName = user; S.authErr = ''; render(true); $('#lp').focus(); },
   lang(d) {
     const v = d.v || (I18N.lang === 'ko' ? 'en' : 'ko');
@@ -990,7 +1002,7 @@ const A = {
     a.push(PRESET[d.k].find(x => norm(x) === norm(v) || norm(I18N.t(x)) === norm(v)) || (d.k === 'allergy' ? v : I18N.back(v))); render(true); $(`#add-${d.k}`).focus({ preventScroll: true }); },
   psave() { const { liked, disliked, cuisines, ...profile } = S.draft; if (!profile.name.trim()) { toast('이름을 입력해 주세요'); return $('#pn').focus(); }
     busy(async () => { applyAccount(await api('/api/profile', { profile, preferred_foods: liked, disliked_ingredients: disliked, cuisines })); go('C1'); toast('프로필을 저장했어요. 추천에 반영돼요.'); }); },
-  logout() { busy(async () => { const user = S.user; applyAccount(await api('/api/logout', {})); if (user) rememberAccount(user); S.chat = []; S.cook = null; S.mods = {}; go('C1'); toast('로그아웃했어요'); }); },
+  logout() { busy(async () => { const user = S.user; applyAccount(await api('/api/logout', {})); if (user && !user.demo) rememberAccount(user); S.chat = []; S.cook = null; S.mods = {}; go('C1'); toast('로그아웃했어요'); }); },
   hopen(d) { S.histTab = d.v; go('C3'); },
   htab(d) { S.histTab = d.v; go('C3'); },
   hdel(d) { const l = searches(); l.splice(+d.i, 1); setSearches(l); render(true); },

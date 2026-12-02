@@ -2,6 +2,7 @@
 import secrets
 import threading
 import time
+from datetime import datetime, timezone
 
 from . import user_store
 from .diet import DEFAULT, DietFilter
@@ -27,6 +28,7 @@ class Session:
         self.candidates = {}     # context → [{recipe_id, recipe_name}, ...]
         self.touched = time.monotonic()
         self.auth = None         # 로그인하면 Supabase 토큰 {access, refresh, expires_at}
+        self.demo = False
         self.auth_changed = False  # 로그인 유지 쿠키(refresh 토큰)를 다시 보내야 하는지
         self.profile = {}        # username, preferred_foods, disliked_ingredients
         self.preferences = {}    # 요리 유형 → 1~5점
@@ -48,9 +50,24 @@ class Session:
             self.preferences, self.recipes, self.design, self.layout = {}, {}, {}, {}
             self.user_profile, self._diet, self.language = dict(DEFAULT), None, None
             self.auth = auth
+            self.demo = False
             self.auth_changed = True
             if auth:
                 self.load()
+
+    @property
+    def signed_in(self):
+        return bool(self.auth or self.demo)
+
+    def start_demo(self):
+        with self.fridge_lock:
+            if self.auth:
+                raise UserStoreError("로그아웃한 뒤 데모를 시작해 주세요.", 409)
+            if self.demo:
+                return
+            self.switch_user(None)
+            self.demo = True
+            self.profile = {"username": "demo", "preferred_foods": ["한식"], "disliked_ingredients": []}
 
     def token(self):
         """만료가 가까우면 refresh 토큰으로 새 토큰을 받습니다. 로그인이 끊겼으면 로그아웃 상태로 바꿉니다."""
@@ -93,6 +110,12 @@ class Session:
 
     def save_profile(self, profile, preferred, disliked, cuisines):
         with self.fridge_lock:
+            if self.demo:
+                self.user_profile = profile
+                self.profile.update(preferred_foods=preferred, disliked_ingredients=disliked)
+                self.preferences = cuisines
+                self._diet = None
+                return
             self.apply_state(user_store.rpc(self.token(), "set_profile", {
                 "p_profile": profile, "p_preferred_foods": preferred,
                 "p_disliked_ingredients": disliked, "p_cuisines": cuisines,
@@ -107,6 +130,7 @@ class Session:
         """화면 언어. 게스트는 브라우저에만 저장하므로 여기서는 하는 일이 없습니다."""
         if self.auth:
             user_store.rpc(self.token(), "set_language", {"p_language": language})
+        if self.signed_in:
             self.language = language
 
     def save_layout(self, layout):
@@ -121,6 +145,18 @@ class Session:
 
     def complete_cooking(self, recipe_id, updated, save, rating, note):
         """쓴 재료를 반영하고 요리 횟수를 셉니다. 즐겨찾기에 넣을지 물어볼 차례면 True입니다."""
+        if self.demo:
+            if updated != self.fridge:
+                self.commit_fridge(updated)
+            now = datetime.now(timezone.utc).isoformat()
+            row = self.recipes.setdefault(recipe_id, {"recipe_id": recipe_id, "cook_count": 0, "saved_at": None,
+                                                      "favorite": False, "favorite_asked": False, "rating": None, "note": None})
+            row.update(cook_count=row["cook_count"] + 1, last_cooked_at=now)
+            if save:
+                row.update(saved_at=row["saved_at"] or now, rating=rating, note=note)
+            ask = row["cook_count"] >= 3 and not row["favorite"] and not row["favorite_asked"]
+            row["favorite_asked"] |= ask
+            return ask
         args = {"p_revision": self.fridge_revision, "p_recipe_id": recipe_id,
                 "p_deletes": sorted(name for name in self.fridge if name not in updated),
                 "p_save": save, "p_rating": rating, "p_note": note}
@@ -134,6 +170,12 @@ class Session:
 
     def mark_recipe(self, recipe_id, action):
         with self.fridge_lock:
+            if self.demo:
+                row = self.recipes[recipe_id]
+                row.update(favorite=(action == "favorite"), favorite_asked=True)
+                if action == "remove":
+                    row.update(saved_at=None, rating=None, note=None)
+                return
             self.apply_state(user_store.rpc(self.token(), "recipe_mark", {"p_recipe_id": recipe_id, "p_action": action}))
 
     def save_preferences(self, scores):

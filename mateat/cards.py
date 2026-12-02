@@ -70,7 +70,7 @@ def home(session):
         text = normalize(" ".join([recipe["recipe_name"], *(recipe.get("aliases") or []),
                                    recipe.get("category") or "", recipe.get("cuisine") or ""]))
         likes_food = any(item in text for item in liked)
-        match = compare_recipe_to_fridge(recipe["recipe_id"], fridge=session.fridge) if session.auth else None
+        match = compare_recipe_to_fridge(recipe["recipe_id"], fridge=session.fridge) if session.signed_in else None
         share = match["present"] / match["total"] if match and match["total"] else 0
         fits_time = bool(limit and known and minutes <= limit)
         favorite = recipe["recipe_id"] in session.favorites
