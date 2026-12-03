@@ -350,7 +350,7 @@ function recipeCard(r, ti) {
     ${r.cooking_tools.length ? `<div><p class="sec">도구</p><div class="tl">${r.cooking_tools.map(t => `<span class="pill">${esc(t.name)}${t.required === false ? ' (선택)' : ''}</span>`).join('')}</div></div>` : ''}
     <div><p class="sec">재료 ${servText(r) ? `<span class="srv">${esc(servText(r))}</span>` : ''}</p>${r.fridge ? `<div class="callout"><span><b>${r.fridge.total}개 중 ${r.fridge.covered}개</b>가 내 냉장고에 충분해요.<!----> ${linkify(r.fridge.details.join(', '))}</span></div>` : ''}<ul class="ing">${r.ingredients.map((g, i) => ingRow(r, g, i)).join('')}</ul></div>
     <div><p class="sec">조리 순서</p><ol class="st">${r.steps.map(s => `<li>${esc(s.text)}</li>`).join('')}</ol></div>
-  </div></div>${missingCards(r)}<button class="btn pri" data-act="select" ${key}>이 레시피 선택</button>`;
+  </div></div>${missingCards(r)}<div class="rowb"><button class="btn" data-act="closeCard" ${key}>조리카드 접기</button><button class="btn pri" data-act="select" ${key}>이 레시피 선택</button></div>`;
 }
 const CHAT_PROGRESS_TEXT = {
   understand: '질문을 확인하고 있어요',
@@ -1447,6 +1447,7 @@ const A = {
     });
   },
   openCard(d) { cardOf(d).open = true; render(true); },
+  closeCard(d) { cardOf(d).open = false; render(true); },
   select(d) { if (S.cook && S.cur === 'A6' && S.cook.r.recipe_id === d.r) return toast('지금 만들고 있는 레시피예요.'); select(d.r, 'A3'); },
   selectId(d) { select(d.r, d.from || S.cur); },
   sub(d) { modsOf(d.r)[+d.i] = { sub: d.s }; render(true); toast(`${josa(d.s, '으로', '로')} 바꿨어요`); },
