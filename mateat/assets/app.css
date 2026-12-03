@@ -784,7 +784,8 @@ html[lang=en] .a1>.sub{font-size:clamp(9px,2.6vw,12px)}
 #setup-time-editor span{white-space:nowrap;color:var(--f-sub);font-size:13px}
 
 .phone[data-screen="C2"] .pform{padding-top:16px}
-.phone[data-screen="C2"] .field-label{display:block;font:700 11.5px var(--body);letter-spacing:.14em;color:var(--f-sub);margin:0 0 10px}
+.phone[data-screen="C2"] .fs>h6,.phone[data-screen="C2"] .fs>.field-label{display:block;font:700 14px/1.4 var(--body);letter-spacing:.01em;text-transform:none;color:var(--f-ink);margin:0 0 12px}
+.phone[data-screen="C2"] .fs{margin-bottom:26px}
 .phone[data-screen="C2"] .field-label small{font-size:11px;font-weight:500;letter-spacing:0}
 .phone[data-screen="C2"] .text-btn{border:0;border-radius:12px;background:transparent;color:var(--f-sub);padding:10px;font:600 14px var(--body)}
 .phone[data-screen="C2"] .error{display:block;color:var(--warn);font-size:13px;margin-top:8px}

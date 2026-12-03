@@ -30,6 +30,7 @@ assert(settings.indexOf('id="setup-custom-minutes"')<settings.indexOf('data-act=
 assert(settings.includes('상관 없음'));
 assert(settings.indexOf('id="setup-name"')<settings.indexOf('data-single="gender"'));
 assert(settings.indexOf('data-single="gender"')<settings.indexOf('data-single="exp"'));
+assert(settings.indexOf('data-single="gender" data-value="남성"')<settings.indexOf('data-single="gender" data-value="여성"'));
 
 assert(!settings.includes('<path d="<path'));
 assert(settings.includes('<path d="M6 6l12 12M18 6L6 18"'));
