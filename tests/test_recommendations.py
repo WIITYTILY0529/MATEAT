@@ -335,6 +335,7 @@ class RecommendationTest(unittest.TestCase):
         self.assertEqual(len(unavailable), 2)
 
     def test_fridge_coverage_or_preference_outranks_popularity(self):
+        self.session.fridge = {"양파": (1, "개")}
         preferred = recipe("preferred", "양파 비빔밥", "한식", "비빔밥/한그릇")
         preferred["ingredients"] = [
             {"name": "양파", "normalized_name": "양파", "amount_value": 1, "unit": "개"},

@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import patch
 
+from mateat.fridge import DEFAULT_FRIDGE
 from mateat.server import DemoHandler
 from mateat.session import Session
 from mateat.user_store import UserStoreError
@@ -25,7 +26,7 @@ class DemoAccountTest(unittest.TestCase):
             self.assertEqual(demo.favorites, {'recipe-1'})
             self.assertFalse(another.signed_in)
             self.assertFalse(another.recipes)
-            self.assertNotIn('두부', another.fridge)
+            self.assertEqual(another.fridge, DEFAULT_FRIDGE)
             demo.switch_user(None)
             self.assertFalse(demo.signed_in)
             self.assertFalse(demo.recipes)
