@@ -1,14 +1,18 @@
 """Supabase(mateat_mock 스키마)의 v3 레시피를 REST API로 읽습니다."""
 import json
+import logging
 import os
 import time
+from concurrent.futures import Future
 from functools import lru_cache
+from threading import Lock, Thread
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 
 SCHEMA = "mateat_mock"
+log = logging.getLogger("mateat")
 
 
 class RecipeStoreError(Exception):
@@ -99,20 +103,24 @@ TITLE_SELECT = "recipe_id,recipe_name:original_record->>recipe_name,aliases:orig
 
 
 def query_all(table: str, select: str, key: str, *, page_size: int = 200) -> list[dict]:
-    """표 전체를 고유한 key 순서로 나눠 읽습니다. 읽는 도중 행이 늘거나 줄어도 겹치거나 빠지지 않습니다. 요청마다 다시 받지 않도록 60초 동안 재사용합니다."""
+    """키 순서로 가져온 데이터를 60초 동안 재사용합니다."""
     cache_key = (table, select, key)
     saved = _cache.get(cache_key)
     if saved and time.monotonic() - saved[0] < CACHE_SECONDS:
         return saved[1]
+    rows = fetch_pages(table, select, key, page_size=page_size)
+    _cache[cache_key] = (time.monotonic(), rows)
+    return rows
+
+
+def fetch_pages(table: str, select: str, key: str, *, page_size: int) -> list[dict]:
     rows = []
     while True:
         after = f"&{key}=gt.{quote(rows[-1][key], safe='')}" if rows else ""
         page = query(table, f"select={quote(select, safe=',:')}&order={key}&limit={page_size}{after}")
         if not page:
-            break
+            return rows
         rows.extend(page)
-    _cache[cache_key] = (time.monotonic(), rows)
-    return rows
 
 
 def list_recipes() -> list[dict]:
@@ -120,13 +128,75 @@ def list_recipes() -> list[dict]:
     return [row.get("original_record") for row in query_all("recipes", "recipe_id,original_record", "recipe_id")]
 
 
-def list_home_recipes() -> list[dict]:
-    """홈 순위와 카드에 필요한 필드만 읽습니다."""
+def fetch_home_recipes() -> list[dict]:
     try:
-        rows = query_all("home_recommendation_recipes", "recipe_id,recipe", "recipe_id", page_size=1000)
+        rows = fetch_pages("home_recommendation_recipes", "recipe_id,recipe", "recipe_id", page_size=1000)
     except RecipeTableUnavailable:
-        return query_all("recipes", HOME_SELECT, "recipe_id", page_size=500)
+        return fetch_pages("recipes", HOME_SELECT, "recipe_id", page_size=500)
     return [{**row["recipe"], "recipe_id": row["recipe_id"]} for row in rows]
+
+
+class HomeRecipeCache:
+    """추천 후보를 공유하고, 만료된 목록은 갱신이 끝날 때까지 잠깐 재사용합니다."""
+
+    MAX_AGE = 300
+    RETRY_DELAY = 15
+
+    def __init__(self):
+        self.lock = Lock()
+        self.snapshot = None
+        self.pending = None
+        self.retry_after = 0
+
+    def read(self):
+        with self.lock:
+            now = time.monotonic()
+            saved = self.snapshot
+            if saved and now - saved[0] < CACHE_SECONDS:
+                return saved[1]
+            stale = saved is not None and now - saved[0] < self.MAX_AGE
+            pending = self.pending
+            start = pending is None and (not stale or now >= self.retry_after)
+            if start:
+                pending = self.pending = Future()
+
+        if stale:
+            if start:
+                try:
+                    Thread(target=self.refresh, args=(pending,), daemon=True, name="home-recipe-refresh").start()
+                except RuntimeError as error:
+                    self.failed(pending, RecipeStoreError(str(error)))
+            return saved[1]
+
+        if start:
+            self.refresh(pending)
+        return pending.result()
+
+    def failed(self, pending, error):
+        with self.lock:
+            self.retry_after = time.monotonic() + self.RETRY_DELAY
+            self.pending = None
+            pending.set_exception(error)
+        log.warning("홈 레시피 갱신 실패 (%s)", type(error).__name__)
+
+    def refresh(self, pending):
+        try:
+            recipes = fetch_home_recipes()
+        except Exception as error:
+            self.failed(pending, error)
+            return
+        with self.lock:
+            self.snapshot = (time.monotonic(), recipes)
+            self.retry_after = 0
+            self.pending = None
+            pending.set_result(recipes)
+
+
+_home_cache = HomeRecipeCache()
+
+
+def list_home_recipes() -> list[dict]:
+    return _home_cache.read()
 
 
 def list_recipe_titles() -> list[dict]:

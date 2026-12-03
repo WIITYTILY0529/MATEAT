@@ -1,6 +1,8 @@
 import json
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+from threading import Event
 from unittest.mock import patch
 from urllib.parse import parse_qs
 
@@ -63,11 +65,11 @@ class RecommendationTest(unittest.TestCase):
     def test_home_reads_compact_table_and_uses_originals_only_when_table_is_missing(self):
         compact = {"recipe_name": "김치찌개", "ingredients": []}
         expected = [{"recipe_id": "kimchi", **compact}]
-        with patch.object(recipe_store, "query_all", return_value=[{"recipe_id": "kimchi", "recipe": compact}]) as query:
-            self.assertEqual(recipe_store.list_home_recipes(), expected)
+        with patch.object(recipe_store, "fetch_pages", return_value=[{"recipe_id": "kimchi", "recipe": compact}]) as query:
+            self.assertEqual(recipe_store.fetch_home_recipes(), expected)
             query.assert_called_once_with("home_recommendation_recipes", "recipe_id,recipe", "recipe_id", page_size=1000)
-        with patch.object(recipe_store, "query_all", side_effect=[recipe_store.RecipeTableUnavailable(), expected]) as query:
-            self.assertEqual(recipe_store.list_home_recipes(), expected)
+        with patch.object(recipe_store, "fetch_pages", side_effect=[recipe_store.RecipeTableUnavailable(), expected]) as query:
+            self.assertEqual(recipe_store.fetch_home_recipes(), expected)
             self.assertEqual(query.call_args.args, ("recipes", recipe_store.HOME_SELECT, "recipe_id"))
 
     def test_home_paginates_all_recipes_even_with_a_lower_api_row_cap(self):
@@ -81,10 +83,80 @@ class RecommendationTest(unittest.TestCase):
                 start = int(after.removeprefix("gt.")) + 1
                 return data[start:start + cap]
 
-            with self.subTest(api_cap=cap), patch.object(recipe_store, "_cache", {}), \
-                    patch.object(recipe_store, "query", side_effect=page) as query:
-                self.assertEqual(ids(recipe_store.list_home_recipes()), ids(data))
+            with self.subTest(api_cap=cap), patch.object(recipe_store, "query", side_effect=page) as query:
+                self.assertEqual(ids(recipe_store.fetch_home_recipes()), ids(data))
                 self.assertEqual(query.call_count, expected_requests)
+
+    def test_home_cache_shares_one_initial_read_across_requests(self):
+        cache = recipe_store.HomeRecipeCache()
+        reading, finish = Event(), Event()
+
+        def fetch():
+            reading.set()
+            self.assertTrue(finish.wait(3))
+            return [{"recipe_id": "first"}]
+
+        with patch.object(recipe_store, "fetch_home_recipes", side_effect=fetch) as fetch, ThreadPoolExecutor(3) as pool:
+            try:
+                requests = [pool.submit(cache.read) for _ in range(3)]
+                self.assertTrue(reading.wait(3))
+                self.assertTrue(all(not request.done() for request in requests))
+            finally:
+                finish.set()
+            self.assertEqual([ids(request.result(3)) for request in requests], [["first"]] * 3)
+            fetch.assert_called_once()
+
+    def test_home_cache_returns_stale_while_one_refresh_loads_new_rows(self):
+        cache = recipe_store.HomeRecipeCache()
+        old, new = [{"recipe_id": "old"}], [{"recipe_id": "new"}]
+        finish = Event()
+
+        def refresh():
+            self.assertTrue(finish.wait(3))
+            return new
+
+        with patch.object(recipe_store.time, "monotonic", return_value=0) as clock, \
+                patch.object(recipe_store, "fetch_home_recipes", return_value=old):
+            self.assertEqual(cache.read(), old)
+            clock.return_value = 61
+            with patch.object(recipe_store, "fetch_home_recipes", side_effect=refresh) as fetch:
+                try:
+                    self.assertEqual([cache.read() for _ in range(8)], [old] * 8)
+                    pending = cache.pending
+                finally:
+                    finish.set()
+                self.assertEqual(pending.result(3), new)
+                fetch.assert_called_once()
+            self.assertEqual(cache.read(), new)
+
+    def test_home_cache_retries_a_failed_refresh_and_bounds_stale_data(self):
+        cache = recipe_store.HomeRecipeCache()
+        old = [{"recipe_id": "old"}]
+        finish = Event()
+
+        def fail():
+            self.assertTrue(finish.wait(3))
+            raise recipe_store.RecipeStoreError("offline")
+
+        with patch.object(recipe_store.time, "monotonic", return_value=0) as clock, \
+                patch.object(recipe_store, "fetch_home_recipes", return_value=old):
+            self.assertEqual(cache.read(), old)
+            clock.return_value = 61
+            with patch.object(recipe_store, "fetch_home_recipes", side_effect=fail) as fetch, \
+                    patch.object(recipe_store.log, "warning"):
+                try:
+                    self.assertEqual(cache.read(), old)
+                    pending = cache.pending
+                finally:
+                    finish.set()
+                with self.assertRaises(recipe_store.RecipeStoreError):
+                    pending.result(3)
+                self.assertEqual(cache.read(), old)
+                fetch.assert_called_once()
+                clock.return_value = 300
+                with self.assertRaises(recipe_store.RecipeStoreError):
+                    cache.read()
+                self.assertEqual(fetch.call_count, 2)
 
     def test_open_recommendation_caps_results_and_keeps_cards_in_answer_order(self):
         self.session.preferences = {"한식": 5}
