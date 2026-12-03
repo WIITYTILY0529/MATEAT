@@ -14,7 +14,8 @@ log = logging.getLogger("mateat")
 
 
 def difficulty(recipe):
-    return normalize_difficulty(recipe)['label']
+    info = normalize_difficulty(recipe)
+    return info['label'] if info['code'] != 'unknown' else None
 
 
 def summary(recipe, diet):

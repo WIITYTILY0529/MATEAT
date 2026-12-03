@@ -3,12 +3,17 @@ import unittest
 from unittest.mock import patch
 from mateat.difficulty import normalize_difficulty
 from mateat import browse
+from mateat.cards import difficulty
 
 
 def norm(raw=None,normalized=None,explicit=True):
     return normalize_difficulty({'difficulty':{'raw':raw,'normalized':normalized,'explicit':explicit}})
 
 class DifficultyTests(unittest.TestCase):
+    def test_missing_difficulty_has_no_visible_label(self):
+        self.assertIsNone(difficulty({'difficulty': {'explicit': False}}))
+        self.assertEqual(difficulty({'difficulty': {'raw':'상','explicit':True}}), '상')
+
     def test_equivalent_labels_and_explicit_raw_fallback(self):
         for raw,normalized in [('하','easy'),('초급','쉬움'),('난이도 : 하',None),('하(★☆☆☆☆)','easy'),('★☆☆☆☆',1),('★★☆☆☆',None),('쉬움 ★☆☆',None)]:
             self.assertEqual(norm(raw,normalized)['code'],'low',(raw,normalized))
