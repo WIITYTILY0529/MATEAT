@@ -271,10 +271,11 @@ function filterLine() { const p = S.user && S.user.profile; if (!p) return '';
   return bits.length ? `<div class="flt">내 프로필 적용:${bits.map(b => `<span>${esc(b)}</span>`).join('')}<button class="fltb" data-go="C2">수정</button></div>` : ''; }
 const BROWSE_CATEGORIES = [{"code": "all", "label": "전체", "emoji": "🍽️"}, {"code": "rice", "label": "밥·죽", "emoji": "🍚"}, {"code": "noodles", "label": "면", "emoji": "🍜"}, {"code": "soup", "label": "국·탕", "emoji": "🥣"}, {"code": "stew", "label": "찌개·전골", "emoji": "🍲"}, {"code": "stir_fry", "label": "볶음", "emoji": "🍳"}, {"code": "braise", "label": "조림", "emoji": "🥘"}, {"code": "grill", "label": "구이", "emoji": "🍖"}, {"code": "steam", "label": "찜·수육", "emoji": "♨️"}, {"code": "fried", "label": "튀김", "emoji": "🍤"}, {"code": "pancake", "label": "전·부침", "emoji": "🥞"}, {"code": "pickle", "label": "절임·김치", "emoji": "🥒"}, {"code": "sauce", "label": "소스·양념", "emoji": "🥫"}, {"code": "salad", "label": "무침·샐러드", "emoji": "🥗"}, {"code": "dessert", "label": "빵·디저트", "emoji": "🍪"}, {"code": "drink", "label": "음료", "emoji": "🥤"}, {"code": "other", "label": "기타", "emoji": "🍽️"}, {"code": "unknown", "label": "미분류", "emoji": "❔"}];
 const BROWSE_CUISINES = {"all": "모든 음식 문화", "korean": "한식", "western": "양식", "japanese": "일식", "chinese": "중식", "southeast_asian": "동남아식", "south_asian": "남아시아식", "middle_eastern_mediterranean": "중동·지중해식", "latin_american": "중남미식", "other": "기타", "unknown": "미분류"};
-function browseCard(r,i) {
+function recipeListCard(r, from, loading = false) {
   const f=r.fridge;
-  return `<div class="favorite-card-shell"><button class="browse-card" ${S.browseLoading?'disabled':''} data-act="selectId" data-r="${esc(r.recipe_id)}" data-from="A2">${scene(r,132,87,0.9)}<span class="browse-copy"><b>${esc(r.recipe_name)}</b>${metaRow(r)}${f?`<span class="browse-stock">${svg(P.fridge,12)} 재료 ${f.present}/${f.total}개 있어요</span>`:''}</span></button>${cuisineBadge(r)}${favoriteStar(r)}</div>`;
+  return `<div class="favorite-card-shell"><button class="browse-card" ${loading?'disabled':''} data-act="selectId" data-r="${esc(r.recipe_id)}" data-from="${from}">${scene(r,132,87,0.9)}<span class="browse-copy"><b>${esc(r.recipe_name)}</b>${metaRow(r)}${f?`<span class="browse-stock">${svg(P.fridge,12)} 재료 ${f.present}/${f.total}개 있어요</span>`:''}${from==='B7'?dietNote(r):''}</span></button>${cuisineBadge(r)}${favoriteStar(r)}</div>`;
 }
+const browseCard = (r,i) => recipeListCard(r,'A2',S.browseLoading);
 F.A2 = () => {
   const d=S.browse,f=S.browseFilters,cat=BROWSE_CATEGORIES.find(c=>c.code===f.category);
   const title=f.category==='all'?(f.cuisine==='all'&&f.minutes==='0'&&f.difficulty==='all'&&!f.q?'당신을 위한 추천':'조건에 맞는 레시피'):(cat?.label||'선택한 요리')+' 레시피';
@@ -399,13 +400,19 @@ F.A3 = () => `${hd('MATEAT', 'A1', fchip())}
 <div class="sc" data-sc id="chatsc"><div class="chat">${S.chatBefore ? '<button class="btn sm2 soft" data-act="olderMessages">이전 메시지 더 보기</button>' : ''}${S.chat.map((turn, i) => `<div class="chat-turn">${turnHTML(turn, i)}</div>`).join('') || '<p class="welcome">궁금한 요리를 물어보세요.</p>'}</div></div>
 <div class="dock">${askBar('fq', 'follow', '이어서 물어보세요')}</div>`;
 
+function recipeBookInfo(r) {
+  if(S.from!=='B7')return '';
+  const saved=S.book?.find(item=>item.recipe_id===r.recipe_id);if(!saved)return '';
+  return `<section class="recipe-book-info"><h5>나의 요리 기록</h5><p>${saved.saved_at?`${day(saved.saved_at)} 저장 · `:''}${saved.cook_count||0}번 요리</p>${stars(saved.rating)}${saved.note?`<p translate="no">${esc(saved.note)}</p>`:''}${saved.saved_at?`<button class="btn sm2" data-act="mark" data-r="${esc(r.recipe_id)}" data-m="remove">집밥 레시피에서 빼기</button>`:''}</section>`;
+}
+
 /* A5 레시피 소개 */
 F.A5 = () => { const r = S.selected, f = r.fridge;
   return `<div class="herow">${scene(r, 420, 240, 1, 'hero')}${favoriteStar(r)}<button class="ib bk" data-go="${S.from}" aria-label="뒤로">${svg(P.back)}</button><span class="hbadge">${svg(P.fridge, 16)} 냉장고 재료 ${f.covered} / ${f.total}</span></div>
 <div class="showtx"><p class="eyebrow" style="margin:0">${f.covered === f.total ? '냉장고 재료로 만들 수 있어요' : esc(r.category || r.cuisine || '오늘의 레시피')}</p><h3 class="stitle">${esc(r.recipe_name)}</h3>
   <p class="lead">${esc(r.recipe_summary || '')}</p>${dietNote(r)}
   <div class="facts"><div class="fact"><small>시간</small><b>${timeText(r)}</b></div>${r.difficulty ? `<div class="fact"><small>난이도</small><b>${esc(r.difficulty)}</b></div>` : ''}${servText(r) ? `<div class="fact"><small>분량</small><b>${esc(servText(r))}</b></div>` : ''}</div>
-  ${timeEstimate(r) ? `<div class="time-detail-extra"><span class="time-estimate-badge">AI 예상 · 준비·손질 포함</span>${waitingLine(r, true)}${timeInfoLink(r)}</div>` : ''}${srcRow(r)}</div>
+  ${timeEstimate(r) ? `<div class="time-detail-extra"><span class="time-estimate-badge">AI 예상 · 준비·손질 포함</span>${waitingLine(r, true)}${timeInfoLink(r)}</div>` : ''}${srcRow(r)}${recipeBookInfo(r)}</div>
 <div class="showcta"><button class="btn pri" style="width:100%" data-act="startCook">요리 시작하기 ${svg(P.send, 20)}</button></div>`; };
 
 /* A6 따라 하기 */
@@ -908,7 +915,7 @@ F.B7 = () => { if (!S.user) return `<div class="sc" data-sc>${loginHint('로그�
   const fav = S.bookTab === 'favorite', all = S.book || [], list = all.filter(r => fav ? r.favorite : r.saved_at);
   return `<div class="cover"><span class="av">${ini()}</span><div><h3>나의 레시피북</h3><p>${esc(myName())}의 부엌 · 저장 ${all.filter(r => r.saved_at).length} · 즐겨찾기 ${all.filter(r => r.favorite).length}</p></div></div>
 <div class="segf hseg" role="tablist"><button class="${fav ? '' : 'on'}" role="tab" aria-selected="${!fav}" data-act="bookTab" data-t="saved">집밥 레시피</button><button class="${fav ? 'on' : ''}" role="tab" aria-selected="${fav}" data-act="bookTab" data-t="favorite">즐겨찾기</button></div>
-<div class="sc blog" data-sc>${!S.book ? emp('불러오는 중', '레시피북을 가져오고 있어요.') : list.length ? `<div class="posts">${list.map(r => `<article class="post ${S.fresh === r.recipe_id ? 'fresh' : ''}">${S.fresh === r.recipe_id ? '<span class="nb">방금 저장</span>' : ''}<button class="open" data-act="selectId" data-r="${esc(r.recipe_id)}" data-from="B7">${scene(r, 158, 96, 1.15)}<div class="tx"><h5>${esc(r.recipe_name)}</h5><div class="mt"><span>${r.saved_at ? `${day(r.saved_at)} 저장` : '즐겨찾기'}</span><span>${r.cook_count}번 요리</span></div>${stars(r.rating)}${r.note ? `<q translate="no">${esc(r.note)}</q>` : ''}</div></button>${dietNote(r)}<div class="pact"><button class="btn sm2" data-act="mark" data-r="${esc(r.recipe_id)}" data-m="${r.favorite ? 'unfavorite' : 'favorite'}" aria-pressed="${r.favorite}">${r.favorite ? '★ 즐겨찾기 해제' : '☆ 즐겨찾기'}</button><button class="btn sm2" data-act="mark" data-r="${esc(r.recipe_id)}" data-m="remove">지우기</button></div></article>`).join('')}</div>`
+<div class="sc blog" data-sc>${!S.book ? emp('불러오는 중', '레시피북을 가져오고 있어요.') : list.length ? `<div class="browse-grid recipe-book-grid">${list.map(r => recipeListCard(r,'B7')).join('')}</div>`
     : emp(fav ? '아직 즐겨찾기가 없어요' : '아직 저장한 레시피가 없어요', fav ? '같은 레시피를 3번 요리하면 추가할지 물어봐요.' : '요리를 마치고 저장하면 여기에 모여요.', '<br><br><button class="btn sm2" data-go="A2">추천 레시피 보기</button>')}</div>
 ${nav('B7')}`; };
 

@@ -361,7 +361,8 @@ class DemoHandler(BaseHTTPRequestHandler):
 
     def book(self, session):
         """즐겨찾기와 저장한 레시피. 카탈로그에서 없어진 레시피는 뺍니다."""
-        return add_time_displays([{**row, **summary(get_recipe(row["recipe_id"]), session.diet)}
+        return add_time_displays([{**row, **summary(get_recipe(row["recipe_id"]), session.diet),
+                                  "fridge": compare_recipe_to_fridge(row["recipe_id"], fridge=session.fridge)}
                 for row in session.recipes.values()
                 if (row["favorite"] or row["saved_at"]) and has_recipe(row["recipe_id"])])
 
