@@ -148,7 +148,7 @@ def search_result_rank(row, args, session, fridge_match):
     return (exact, time_confirmed, *personal, engagement.get("likes") or 0, engagement.get("comments") or 0)
 
 
-def run_agent(request, use_fridge=False, selected_recipe=None, step=None, session=None, *, on_progress=lambda _: None):
+def run_agent(request, use_fridge=False, selected_recipe=None, step=None, session=None, *, on_progress=lambda _: None, context=None):
     session = session or Session()
     fridge_request_id = session.begin_fridge_request()
     api_config()
@@ -204,7 +204,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
             + json.dumps({"recipe": evidence, "current_step": step}, ensure_ascii=False)
         )
 
-    context = selected_id or "main"
+    context = context or selected_id or "main"
     remembered = sorted(session.exclusions.get(context, ()))
     if remembered:
         prompt += f"\n이 대화에서 사용자가 이전에 제외한 재료: {', '.join(remembered)}. 사용자가 다시 허용하지 않았다면 검색에도 제외하세요.\n"
@@ -576,7 +576,7 @@ def chat_result(data, session=None, *, on_progress=None):
     use_fridge = data.get("use_fridge") is True
     search_profile = (session.profile.get("username"), session.user_profile)
     answer, results, status, turn, search_rows, requested_exclusions = run_agent(
-        request, use_fridge, recipe, step, session, on_progress=on_progress)
+        request, use_fridge, recipe, step, session, on_progress=on_progress, context=data.get("_conversation_context"))
     excluded = {exclusion_key(item) for name, args, _ in results
                 if name in ("search_recipes", "find_recipes_by_fridge") for item in args.get("exclude_ingredients", [])}
     candidates = {}
@@ -641,7 +641,7 @@ def chat_result(data, session=None, *, on_progress=None):
                       if eligible else ALLERGY_NO_RESULTS)
     if answer != written and turn and turn[-1].get("content") == written:
         turn[-1] = {**turn[-1], "content": answer}  # 다음 답변이 글로 된 조리법을 따라 하지 않게 합니다.
-    session.record(selected or "main", compact_turn(turn, answer, shown),
+    session.record(data.get("_conversation_context") or selected or "main", compact_turn(turn, answer, shown),
                    {exclusion_key(item) for item in requested_exclusions}, shown)
     response = {"status": "results_only" if status == "recommended" else status,
                 "answer": answer, "results": results, "candidates": list(candidates.values()),

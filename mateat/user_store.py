@@ -73,7 +73,7 @@ def _error(status, detail):
         return UserStoreError(*AUTH_MESSAGES[code])
     if detail.get("error") == "invalid_grant":  # 예전 형식의 Auth 오류
         return UserStoreError(*AUTH_MESSAGES["invalid_credentials"])
-    if status in (400, 401, 409) and isinstance(detail.get("message"), str) and code.startswith("PT"):
+    if status in (400, 401, 404, 409) and isinstance(detail.get("message"), str) and code.startswith("PT"):
         # DB 함수가 일부러 낸 오류(PT400·PT401·PT409)는 그 문구를 그대로 보여 줍니다.
         return UserStoreError(detail["message"], status)
     if status == 429:

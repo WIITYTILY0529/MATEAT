@@ -19,7 +19,7 @@ from .fridge import (compare_recipe_to_fridge, completion_ingredients, edit_stoc
 from .onboarding import KEY as ONBOARDING_KEY, pending_setup, restriction_choices, save_setup
 from .preferences import CUISINES, validate_preferences
 from .session import sessions
-from . import speech
+from . import speech, chat_store
 from .translate import answer_to_english, to_korean, translate_texts
 from . import user_store
 from .user_store import UserStoreError
@@ -140,6 +140,17 @@ class DemoHandler(BaseHTTPRequestHandler):
             name, kind = ASSETS[url.path]
             return self.respond(200, (ASSETS_DIR / name).read_bytes(), kind)
         try:
+            if url.path == "/api/chats":
+                offset = parse_qs(url.query).get("offset", ["0"])[0]
+                if not offset.isdigit():
+                    raise UserStoreError("목록 위치를 확인해 주세요.", 400)
+                return self.respond(200, chat_store.list_threads(self.session(), int(offset)))
+            if url.path == "/api/chats/thread":
+                query = parse_qs(url.query)
+                before = query.get("before", [None])[0]
+                if before is not None and not before.isdigit():
+                    raise UserStoreError("메시지 위치를 확인해 주세요.", 400)
+                return self.respond(200, chat_store.get_thread(self.session(), query.get("id", [""])[0], int(before) if before else None))
             if url.path == "/api/me":
                 return self.respond(200, self.account(self.session()))
             if url.path == "/api/home":
@@ -181,6 +192,8 @@ class DemoHandler(BaseHTTPRequestHandler):
                                           "recipe": recipe, "comparison": compare_recipe_to_fridge(
                                     recipe_id, fridge=session.fridge)}
                         return self.respond(200, result)
+        except InputError as error:
+            return self.respond(400, {"error": str(error)})
         except RecipeStoreError as error:
             return self.respond(502, {"error": str(error)})
         except UserStoreError as error:
@@ -211,6 +224,13 @@ class DemoHandler(BaseHTTPRequestHandler):
             return self.respond(400, {"error": "요청 JSON을 읽을 수 없습니다."})
         english = self.headers.get("X-Lang") == "en"
         reply, progress = self.respond, None
+        chat_ticket = None
+        def save_chat_error(error):
+            if chat_ticket:
+                try:
+                    chat_store.finish(self.session(), chat_ticket, error=error)
+                except UserStoreError:
+                    log.warning("채팅 오류 상태 저장 실패")
         try:
             accepts = {entry.split(";", 1)[0].strip() for entry in self.headers.get("Accept", "").split(",")}
             if self.path == "/api/chat" and CHAT_STREAM in accepts:
@@ -231,6 +251,17 @@ class DemoHandler(BaseHTTPRequestHandler):
                 self.count_speech()
                 return self.respond(200, speech.synthesize(data.get("text") if isinstance(data, dict) else None,
                                                            "en" if english else "ko"), "audio/mpeg")
+            if self.path in ("/api/chat", "/api/fridge/confirm") and isinstance(data, dict):
+                data.pop("_conversation_context", None)
+                chat_ticket = chat_store.begin(self.session(), data)
+                if chat_ticket and chat_ticket.get("cached"):
+                    payload = chat_ticket["payload"]
+                    if payload.get("err"):
+                        return reply(502, {"error": payload["err"]})
+                    cached = payload["res"]
+                    if self.path == "/api/fridge/confirm":
+                        cached = {**cached, "items": list_fridge_items(fridge=self.session().fridge), "layout": self.session().layout}
+                    return reply(200, cached)
             if english and isinstance(data, dict):
                 self.read_english(data)
             if self.path in ("/api/login", "/api/signup", "/api/logout", "/api/demo", "/api/preferences"):
@@ -258,8 +289,9 @@ class DemoHandler(BaseHTTPRequestHandler):
             if self.path == "/api/fridge/confirm":
                 if not isinstance(data, dict):
                     raise InputError("냉장고 변경 확인 요청을 다시 확인해 주세요.")
-                return self.respond(200, self.session().resolve_fridge_changes(
-                    data.get("confirmation_id"), data.get("decision")))
+                resolved = self.session().resolve_fridge_changes(data.get("confirmation_id"), data.get("decision"))
+                chat_store.finish(self.session(), chat_ticket, result={"answer": resolved["answer"], "cards": [], "results": []})
+                return self.respond(200, resolved)
             if self.path == "/api/fridge":
                 session = self.session()
                 with session.fridge_lock:
@@ -276,18 +308,25 @@ class DemoHandler(BaseHTTPRequestHandler):
                     if progress and result["answer"]:
                         progress("answer")
                     result["answer"] = answer_to_english(result["answer"])
+                chat_store.finish(self.session(), chat_ticket, result=result)
                 reply(200, result)
         except UserStoreError as error:
+            save_chat_error(error)
             reply(error.status, {"error": str(error)})
         except InputError as error:
+            save_chat_error(error)
             reply(400, {"error": str(error)})
         except ConfigError as error:
+            save_chat_error(error)
             reply(503, {"error": str(error)})
         except AgentError as error:
+            save_chat_error(error)
             reply(502, {"error": str(error)})
         except (AnswerAPIError, RecipeStoreError) as error:
+            save_chat_error(error)
             reply(502, {"error": str(error)})
         except Exception:
+            save_chat_error("응답 처리 중 오류가 발생했어요.")
             log.exception("요청 처리 중 예기치 않은 오류")
             reply(500, {"error": "서버 내부 오류가 발생했습니다."})
 

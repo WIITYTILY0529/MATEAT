@@ -23,6 +23,7 @@ class Session:
         self.fridge_request_id = None
         self.fridge_change = None
         self.recipe_search = None
+        self.demo_chats = {}
         self.turns = {}          # context → [[messages of one turn], ...]
         self.exclusions = {}     # context → set(재료)
         self.candidates = {}     # context → [{recipe_id, recipe_name}, ...]
@@ -47,6 +48,7 @@ class Session:
             self.fridge_revision = 0
             self.fridge_request_id = self.fridge_change = None
             self.recipe_search = None
+            self.demo_chats = {}
             self.turns, self.exclusions, self.candidates, self.profile = {}, {}, {}, {}
             self.preferences, self.recipes, self.design, self.layout = {}, {}, {}, {}
             self.user_profile, self._diet, self.language = dict(DEFAULT), None, None

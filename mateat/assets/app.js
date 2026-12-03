@@ -182,35 +182,47 @@ const ini = () => esc((myName()[0] || 'M').toUpperCase());
 const loginHint = what => emp('로그인이 필요해요', what, '<br><br><button class="btn pri sm2" data-go="C1">로그인하러 가기</button>');
 const askBar = (id, form, ph) => `<form class="ask" data-form="${form}"><input id="${id}" type="text" placeholder="${ph}" aria-label="${ph}" maxlength="1200" autocomplete="off" enterkeyhint="send" ${S.busy ? 'disabled' : ''}>${micB(form)}<button type="submit" aria-label="보내기" ${S.busy ? 'disabled' : ''}>${svg(P.send, 18)}</button></form>`;
 
-/* 최근 대화 UI: 현재 창의 대화만 보관하며 서버 저장과는 분리한다. */
-let chatThreadSequence = 0;
+/* 최근 대화: 로그인 계정의 서버 기록을 조회하며 체험 계정은 임시 보관한다. */
+
 const recentChatButton = (extra = '') => `<button class="ib recent-chat-trigger ${extra}" data-act="recentChats" aria-label="최근 채팅" aria-haspopup="dialog" ${S.busy ? 'disabled' : ''}>${svg('<path d="M4 6h16M4 12h16M4 18h10"/>')}</button>`;
 function keepChatThread(q) {
   if (!S.chatId) {
-    S.chatId = String(++chatThreadSequence);
+    S.chatId = crypto.randomUUID();
     S.chatThreads.push({id:S.chatId, title:q.slice(0,64), updated:Date.now(), turns:S.chat});
   }
   const thread = S.chatThreads.find(t => t.id === S.chatId);
   if (thread) thread.updated = Date.now();
 }
 function closeRecentChats() { $('#recent-chat-dialog')?.close(); }
-function showRecentChats(trigger) {
+async function showRecentChats(trigger) {
   if (S.busy) return;
   $('#recent-chat-dialog')?.remove();
   const dialog = document.createElement('dialog');
   dialog.id = 'recent-chat-dialog'; dialog.className = 'recent-chat-dialog';
   dialog.setAttribute('aria-labelledby', 'recent-chat-title');
-  const threads = [...S.chatThreads].sort((a,b) => b.updated-a.updated);
   dialog.innerHTML = `<header class="recent-chat-heading"><div><small>MATEAT</small><h2 id="recent-chat-title">최근 채팅</h2></div><button class="ib" data-act="closeRecentChats" aria-label="최근 채팅 닫기">${svg(P.x)}</button></header>
     <button class="btn pri recent-chat-new" data-act="newChat">${svg(P.plus)} 새 채팅</button>
-    <nav class="recent-chat-list" aria-label="최근 대화 목록">${threads.length ? threads.map(t => `<button class="recent-chat-item ${t.id===S.chatId?'on':''}" data-act="openChat" data-id="${esc(t.id)}" ${t.id===S.chatId?'aria-current="true"':''}><span class="recent-chat-icon">${svg('<path d="M20 11a8 8 0 01-8 8H5l-3 3V11a9 9 0 0118 0Z"/>',18)}</span><span><b>${esc(t.title)}</b><small>${day(t.updated)} · 질문 ${t.turns.length}개</small></span>${t.id===S.chatId?'<i>현재</i>':''}</button>`).join('') : '<div class="recent-chat-empty">'+svg(P.aeo,30)+'<b>아직 채팅이 없어요</b><p>새 채팅으로 요리 이야기를 시작해 보세요.</p></div>'}</nav>
-    <p class="recent-chat-note">이 창에서 나눈 대화만 표시돼요.<br>새로고침하면 기록이 사라져요.</p>`;
+    <nav class="recent-chat-list" aria-label="최근 대화 목록"><p class="recent-chat-empty" role="status">대화를 불러오고 있어요.</p></nav>
+    <p class="recent-chat-note">${S.user?.demo ? '체험 대화는 임시 저장되며 서버 재시작 시 사라져요.' : '내 계정의 대화만 저장하고 불러와요.'}</p>`;
   app.append(dialog);
   const rect=app.getBoundingClientRect();
   Object.assign(dialog.style,{left:rect.left+'px',top:rect.top+'px',height:rect.height+'px',width:Math.min(300,rect.width-32)+'px'});
   dialog.addEventListener('click',e=>{if(e.target===dialog) {const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
   dialog.addEventListener('close',()=>{dialog.remove();if(trigger?.isConnected)trigger.focus({preventScroll:true});},{once:true});
   dialog.showModal();
+  await loadRecentThreads(dialog);
+}
+async function loadRecentThreads(dialog, more=false) {
+  const box=$('.recent-chat-list',dialog);
+  try {
+    const d=await api('/api/chats?offset='+(more?S.chatThreads.length:0));
+    if(!dialog.isConnected)return;
+    const previous=new Map(S.chatThreads.map(t=>[t.id,t]));
+    const incoming=d.threads.map(t=>({...t,turns:previous.get(t.id)?.turns||[]}));
+    S.chatThreads=more?[...S.chatThreads,...incoming.filter(t=>!previous.has(t.id))]:incoming;
+    box.innerHTML=S.chatThreads.length?S.chatThreads.map(t=>`<button class="recent-chat-item ${t.id===S.chatId?'on':''}" data-act="openChat" data-id="${esc(t.id)}" ${t.id===S.chatId?'aria-current="true"':''}><span class="recent-chat-icon">${svg('<path d="M20 11a8 8 0 01-8 8H5l-3 3V11a9 9 0 0118 0Z"/>',18)}</span><span><b>${esc(t.title)}</b><small>${day(t.updated)} · 질문 ${t.turn_count??t.turns.length}개</small></span>${t.id===S.chatId?'<i>현재</i>':''}</button>`).join(''):'<div class="recent-chat-empty">'+svg(P.aeo,30)+'<b>아직 채팅이 없어요</b><p>새 채팅으로 요리 이야기를 시작해 보세요.</p></div>';
+    if(d.has_more)box.insertAdjacentHTML('beforeend','<button class="btn sm2" data-act="moreChats">이전 대화 더 보기</button>');
+  }catch(e){if(dialog.isConnected){box.replaceChildren();const p=document.createElement('p');p.className='recent-chat-empty';p.textContent=e.message;box.append(p);}}
 }
 
 /* ---------- 화면 ---------- */
@@ -341,7 +353,7 @@ function turnHTML(t, i) {
   return `<div class="u">${esc(t.q)}</div><div class="ai">${label}${ai}</div>`;
 }
 F.A3 = () => `${hd('MATEAT', 'A1', recentChatButton() + fchip())}
-<div class="sc" data-sc id="chatsc"><div class="chat">${S.chat.map((turn, i) => `<div class="chat-turn">${turnHTML(turn, i)}</div>`).join('') || '<p class="welcome">궁금한 요리를 물어보세요.</p>'}</div></div>
+<div class="sc" data-sc id="chatsc"><div class="chat">${S.chatBefore ? '<button class="btn sm2 soft" data-act="olderMessages">이전 메시지 더 보기</button>' : ''}${S.chat.map((turn, i) => `<div class="chat-turn">${turnHTML(turn, i)}</div>`).join('') || '<p class="welcome">궁금한 요리를 물어보세요.</p>'}</div></div>
 <div class="dock">${askBar('fq', 'follow', '이어서 물어보세요')}</div>`;
 
 /* A5 레시피 소개 */
@@ -1002,7 +1014,7 @@ async function send(list, q, recipe, screen, confirmation) {
     delete previous.fridge_confirmation_id;
   }
   if (!confirmation && list === S.chat && S.user) setSearches([{ q, t: Date.now() }, ...searches().filter(s => s.q !== q)]);
-  const t = { q, wait: true, fridge: S.fridgeOn, confirmation }; list.push(t); S.busy = true;
+  const t = { q, wait: true, fridge: S.fridgeOn, confirmation, requestId:crypto.randomUUID() }; list.push(t); S.busy = true;
   if (S.cur !== screen) go(screen); else render(screen !== 'A3');
   const box = () => $('[data-sc]', app);
   if (screen === 'A6') showLastQuestion(box());
@@ -1024,12 +1036,12 @@ async function send(list, q, recipe, screen, confirmation) {
   showProgress('understand');
   try {
     if (confirmation) {
-      const d = await api('/api/fridge/confirm', confirmation);
+      const d = await api('/api/fridge/confirm', {...confirmation, request:q, conversation_id:recipe?undefined:S.chatId, request_id:t.requestId});
       setItems(d.items, d.layout); S.home = null;
       if (S.sel && !itemOf(S.sel)) S.sel = null;
       t.res = { answer: d.answer, results: [], cards: [] };
     } else {
-      t.res = await api('/api/chat', { request: q, use_fridge: S.fridgeOn, recipe_id: recipe ? recipe.recipe_id : null, step_index: recipe ? S.cook.step : 0 }, showProgress);
+      t.res = await api('/api/chat', { request: q, conversation_id:recipe?undefined:S.chatId, request_id:t.requestId, use_fridge: S.fridgeOn, recipe_id: recipe ? recipe.recipe_id : null, step_index: recipe ? S.cook.step : 0 }, showProgress);
     }
     const d = t.res;
     if (d.search_page?.id) {
@@ -1167,7 +1179,7 @@ async function login(path) {
   const f = $('#account-form'); if (!f?.reportValidity() || S.authBusy) return;
   const body = { username: $('#lu').value.trim().toLowerCase(), password: $('#lp').value };
   S.authName = body.username; S.authBusy = true; S.authErr = ''; $$('button', app).forEach(b => { b.disabled = true; });
-  try { applyAccount(await api(path, body)); S.chat = []; S.chatThreads = []; S.chatId = null; S.cook = null; S.mods = {}; S.authName = ''; }
+  try { applyAccount(await api(path, body)); S.chat = []; S.chatThreads = []; S.chatId = null; S.chatBefore = null; S.cook = null; S.mods = {}; S.authName = ''; }
   catch (e) { S.authErr = e.message; }
   S.authBusy = false;
   if (S.authErr) render();
@@ -1179,8 +1191,14 @@ let pendingLanguage = Promise.resolve();
 const A = {
   recentChats(d, trigger) { showRecentChats(trigger); },
   closeRecentChats() { closeRecentChats(); },
-  newChat() { if(S.busy)return;closeRecentChats();S.chat=[];S.chatId=null;go('A3');$('#fq')?.focus(); },
-  openChat(d) { if(S.busy)return;const thread=S.chatThreads.find(t=>t.id===d.id);if(!thread)return;closeRecentChats();S.chat=thread.turns;S.chatId=thread.id;go('A3'); },
+  newChat() { if(S.busy)return;closeRecentChats();S.chat=[];S.chatId=null;S.chatBefore=null;go('A3');$('#fq')?.focus(); },
+  async openChat(d) {
+    if(S.busy)return;S.busy=true;
+    try{const saved=await api('/api/chats/thread?id='+encodeURIComponent(d.id));const thread=S.chatThreads.find(t=>t.id===d.id);S.chat=saved.turns;S.chatId=saved.id;S.chatBefore=saved.has_more?saved.before:null;if(thread)thread.turns=S.chat;closeRecentChats();S.busy=false;go('A3');}
+    catch(e){toast(e.message);}finally{S.busy=false;}
+  },
+  async moreChats(d,trigger){if(trigger.disabled)return;trigger.disabled=true;try{await loadRecentThreads(trigger.closest('dialog'),true);}finally{trigger.disabled=false;}},
+  async olderMessages(d,trigger){if(S.busy)return;trigger.disabled=true;try{const saved=await api('/api/chats/thread?id='+encodeURIComponent(S.chatId)+'&before='+S.chatBefore);S.chat.unshift(...saved.turns);S.chatBefore=saved.has_more?saved.before:null;render(true);}catch(e){toast(e.message);trigger.disabled=false;}},
   timeInfo(d, trigger) { const r = S.selected?.recipe_id === d.r ? S.selected : S.chat.flatMap(t => t.res?.cards || []).find(r => r.recipe_id === d.r); if (r) showTimeInfo(r, trigger); },
   closeTimeInfo(d, trigger) { trigger.closest('dialog').close(); },
   'settings-save'() {
@@ -1206,7 +1224,7 @@ const A = {
     buttons.forEach(button => { button.disabled = true; });
     try {
       applyAccount(await api('/api/demo', {}));
-      S.chat = []; S.chatThreads = []; S.chatId = null; S.cook = null; S.mods = {};
+      S.chat = []; S.chatThreads = []; S.chatId = null; S.chatBefore = null; S.cook = null; S.mods = {};
       go('A1');
     } catch (error) { toast(error.message); }
     finally { S.authBusy = false; buttons.forEach(button => { button.disabled = false; }); }
@@ -1324,7 +1342,7 @@ const A = {
     a.push(PRESET[d.k].find(x => norm(x) === norm(v) || norm(I18N.t(x)) === norm(v)) || (d.k === 'allergy' ? v : I18N.back(v))); render(true); $(`#add-${d.k}`).focus({ preventScroll: true }); },
   psave() { const { liked, disliked, cuisines, ...profile } = S.draft; if (!profile.name.trim()) { toast('이름을 입력해 주세요'); return $('#pn').focus(); }
     busy(async () => { applyAccount(await api('/api/profile', { profile, preferred_foods: liked, disliked_ingredients: disliked, cuisines })); go('C1'); toast('프로필을 저장했어요. 추천에 반영돼요.'); }); },
-  logout() { busy(async () => { const user = S.user; applyAccount(await api('/api/logout', {})); if (user && !user.demo) rememberAccount(user); S.authChoice = null; S.chat = []; S.chatThreads = []; S.chatId = null; S.cook = null; S.mods = {}; go('C1'); toast('로그아웃했어요'); }); },
+  logout() { busy(async () => { const user = S.user; applyAccount(await api('/api/logout', {})); if (user && !user.demo) rememberAccount(user); S.authChoice = null; S.chat = []; S.chatThreads = []; S.chatId = null; S.chatBefore = null; S.cook = null; S.mods = {}; go('C1'); toast('로그아웃했어요'); }); },
   hopen(d) { S.histTab = d.v; go('C3'); },
   htab(d) { S.histTab = d.v; go('C3'); },
   hdel(d) { const l = searches(); l.splice(+d.i, 1); setSearches(l); render(true); },
