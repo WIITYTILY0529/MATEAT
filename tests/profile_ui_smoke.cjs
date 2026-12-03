@@ -1,7 +1,8 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const storage={getItem:()=>null,setItem(){}};
 const element={style:{setProperty(){}},classList:{toggle(){}},setAttribute(){},querySelector(){return null},querySelectorAll(){return []}};
-const context={assert,console,Blob,URL,URLSearchParams,sessionStorage:storage,localStorage:storage,window:{},navigator:{},Audio:class{addEventListener(){}},document:{querySelector:()=>element,querySelectorAll:()=>[],addEventListener(){},documentElement:element},addEventListener(){},I18N:{lang:'ko',t:s=>s,back:s=>s},setTimeout(){},clearTimeout(){}};
+const handlers={};
+const context={handlers,assert,console,Blob,URL,URLSearchParams,sessionStorage:storage,localStorage:storage,window:{},navigator:{},Audio:class{addEventListener(){}},document:{querySelector:()=>element,querySelectorAll:()=>[],addEventListener(type,fn){handlers[type]=fn;},documentElement:element},addEventListener(){},I18N:{lang:'ko',t:s=>s,back:s=>s},setTimeout(){},clearTimeout(){}};
 vm.createContext(context);
 let source=fs.readFileSync('mateat/assets/app.js','utf8');source=source.replace(/addEventListener\('resize', fit\);[\s\S]*?(?=function previewCustomTime)/,'');
 vm.runInContext(source,context);
@@ -11,7 +12,14 @@ S.setupDraft=setupFields({...S.user.profile,pref:[],avail:[]});
 for(const lang of ['ko','en']){I18N.lang=lang;const html=F.C2();if(!html.includes('sp langb setup-language'))throw Error('language button');if(!html.includes('45분 이내'))throw Error('custom time');if(html.includes('Optional · Select all that apply'))throw Error('settings hints');for(let step=1;step<=5;step++)renderSetup(step,S.setupDraft,false);F.A1();F.C1();}
 if(setupPayload().time!=='45분 이내')throw Error('custom time lost');
 I18N.lang='ko';S.setupDraft.pref=['파스타'];S.setupDraft.time_options=['45분 이내'];S.setupDraft.time='45분 이내';
+S.cuisines=['한식','양식'];
 const settings=F.C2();
+assert(!settings.includes('data-go="C4"'));
+for(const key of ['gender','age','household'])assert(settings.includes('data-single="'+key+'"'));
+assert(settings.includes('data-custom="disliked"'));
+assert(settings.includes('data-setup-cuisine="한식"'));
+assert.equal((settings.match(/id="setup-name"/g)||[]).length,1);
+
 assert(settings.includes('1시간 이내'));
 assert(!settings.includes('<path d="<path'));
 assert(settings.includes('<path d="M6 6l12 12M18 6L6 18"'));
@@ -31,3 +39,19 @@ S.setupDraft.time='60 min or less';assert.equal(setupPayload().time,'60분 이�
 S.user=null;F.C1();F.L2();
 console.log('Profile settings, 5 setup stages, AEO, signed-out login/signup templates rendered in both languages.');
 `,context);
+
+vm.runInContext(`(async()=>{
+ S.user={disliked_ingredients:['기존재료'],cuisines:{'한식':1}};
+ S.setupDraft=setupFields({name:'미나',exp:'초보',pref:['파스타'],disliked:['오이','생강'],cuisines:{'한식':5,'양식':2},gender:'여성',age:'30대',household:'2인',diet:[],allergy:[],time:'60분 이내'});
+ S.cuisines=['한식','양식'];
+ handlers.change({target:{id:'',dataset:{setupCuisine:'한식'},value:'0'}});assert(!('한식' in S.setupDraft.cuisines));
+ handlers.change({target:{id:'',dataset:{setupCuisine:'한식'},value:'5'}});assert.equal(S.setupDraft.cuisines['한식'],5);
+ editSetup('setup-single',{single:'gender',value:'여성'});assert.equal(S.setupDraft.gender,'');
+ editSetup('setup-single',{single:'gender',value:'여성'});
+ let captured;api=async(path,data)=>{assert.equal(path,'/api/profile');captured=data;return {};};applyAccount=()=>{};go=()=>{};
+ await A['settings-save']();
+ assert(captured);assert.deepEqual(captured.disliked_ingredients,['오이','생강']);assert.deepEqual(captured.cuisines,{'한식':5,'양식':2});
+ assert.equal(captured.profile.gender,'여성');assert.equal(captured.profile.age,'30대');assert.equal(captured.profile.household,'2인');assert.equal(captured.profile.time,'60분 이내');
+ assert(!('disliked' in captured.profile));assert(!('cuisines' in captured.profile));
+ console.log('Unified settings save includes disliked ingredients, cuisine scores and demographics.');
+})()`,context).catch(error=>{console.error(error);process.exitCode=1;});
