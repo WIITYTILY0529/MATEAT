@@ -5,6 +5,7 @@ from zlib import crc32
 from .catalog import (_catalog, exclusion_key, get_recipe_record, lookup_substitution, normalize, recipe_details,
                       recipe_time)
 from .fridge import compare_recipe_to_fridge
+from .difficulty import normalize_difficulty
 from .preferences import NEUTRAL_SCORE, cuisine_score
 from .recipe_store import RecipeStoreError, recipe_blogger_citations, recipe_time_displays
 
@@ -13,9 +14,7 @@ log = logging.getLogger("mateat")
 
 
 def difficulty(recipe):
-    """원문에 명시된 난이도만 씁니다."""
-    value = recipe.get("difficulty") or {}
-    return value.get("normalized") if value.get("explicit") else None
+    return normalize_difficulty(recipe)['label']
 
 
 def summary(recipe, diet):
@@ -24,7 +23,7 @@ def summary(recipe, diet):
         "recipe_id": recipe["recipe_id"], "recipe_name": recipe["recipe_name"],
         "recipe_summary": recipe.get("recipe_summary"), "category": recipe.get("category"),
         "cuisine": recipe.get("cuisine"), "time": recipe_time(recipe), "servings": recipe.get("servings"),
-        "difficulty": difficulty(recipe), "likes": (recipe.get("engagement") or {}).get("likes"),
+        "difficulty": difficulty(recipe), "difficulty_info": normalize_difficulty(recipe), "likes": (recipe.get("engagement") or {}).get("likes"),
         "art": list(dict.fromkeys(item.get("normalized_name") or item["name"] for item in recipe["ingredients"])),
         "source": recipe.get("source") or {}, "diet": diet.check(recipe),
     }

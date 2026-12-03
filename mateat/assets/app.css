@@ -770,3 +770,5 @@ html[lang=en] .a1>.sub{font-size:clamp(9px,2.6vw,12px)}
 .recipe-favorite{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border:1px solid var(--f-line);border-radius:50%;background:var(--f-card);color:var(--f-sub);padding:7px;z-index:2}
 .favorite-card-shell>.recipe-favorite,.herow>.recipe-favorite{position:absolute;right:10px;top:10px}.recipe-favorite.on{color:var(--red);background:var(--red-soft);border-color:var(--red-soft)}.recipe-favorite.on svg{fill:currentColor}.recipe-favorite:disabled{opacity:.5}
 .search-card-heading>.recipe-favorite{margin-left:auto}.herow{position:relative}
+
+.browse-filters{overflow-x:auto;scrollbar-width:thin}.browse-filters select{flex:1 0 auto;max-width:135px}.browse-filters #browse-difficulty{min-width:90px}.df.hard{background:var(--red-soft);color:var(--red-deep)}.df.unknown{background:var(--f-surface);color:var(--f-sub)}
