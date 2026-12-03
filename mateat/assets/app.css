@@ -757,3 +757,7 @@ a.tag{text-decoration:none}
 :where(.phone) :is(input,textarea):focus-visible{outline:none;box-shadow:none}
 :where(.phone) :is(.search,.ask,.browse-search):focus-within{border-color:var(--sage);box-shadow:0 0 0 1px var(--sage)}
 :where(.phone) :is(input.inp,input.in1,textarea.inp,textarea.in1):focus{box-shadow:0 0 0 1px var(--sage)}
+
+/* Clear search control appears only while the input contains text. */
+.phone :is(.search,.browse-search) button.search-clear{width:30px;height:30px;flex:0 0 30px;border:0;border-radius:50%;background:var(--f-surface);color:var(--f-sub);padding:6px;display:grid;place-items:center;box-shadow:none}
+.phone :is(.search,.browse-search) button.search-clear[hidden]{display:none}

@@ -231,7 +231,7 @@ F.S0 = () => '<div class="splash"><img src="/logo_ivory.png" alt="MATEat"></div>
 F.A1 = () => `${tabs('A', true)}
 <div class="a1">
   <img class="logo" src="/logo.png" alt="MATEat">
-  <form class="search" data-form="home"><input id="q" type="text" placeholder="레시피를 검색하거나 무엇이든 물어보세요" aria-label="검색" maxlength="1200" autocomplete="off" enterkeyhint="search">${micB('home')}<button type="submit" aria-label="검색">${svg(P.search)}</button></form>
+  <form class="search" data-form="home"><input id="q" type="text" placeholder="레시피를 검색하거나 무엇이든 물어보세요" aria-label="검색" maxlength="1200" autocomplete="off" enterkeyhint="search"><button type="button" class="search-clear" data-act="clearSearch" data-input="q" aria-label="검색어 지우기" hidden>${svg(P.x,16)}</button>${micB('home')}<button type="submit" aria-label="검색">${svg(P.search)}</button></form>
   <p class="sub">네이버 메이트 레시피 데이터로 맞춤 답변을 받아 보세요.</p>
   <div class="tgrow">${svg(P.fridge, 20)}<span>내 냉장고 사용</span><button class="tg ${S.fridgeOn ? 'on' : ''}" role="switch" aria-checked="${S.fridgeOn}" data-act="toggleFridge" aria-label="내 냉장고 사용"><i></i></button><em class="tgs">${S.fridgeOn ? 'ON' : 'OFF'}</em></div>
   ${S.chat.length ? '<button class="btn sm2 soft" data-go="A3">이전 대화 이어 보기</button>' : ''}
@@ -259,7 +259,7 @@ F.A2 = () => {
     <p class="note">${f.minutes!=='0'?'AI 예상시간은 범위의 최대값 기준이며 별도 대기는 제외해요.':f.fridge?'내 냉장고의 재료 충족률이 높은 순서로 보여드려요.':'프로필과 요리 취향을 반영해 골랐어요. 카드를 눌러 바로 확인하세요.'}</p>
 
 </div>
-  <form class="browse-search" data-form="browse">${svg(P.search,18)}<input id="browse-query" type="text" aria-label="레시피 이름 검색" placeholder="어떤 요리가 생각나세요?" maxlength="80" value="${esc(f.q)}"><button class="ib" type="submit" aria-label="레시피 찾기">${svg(P.search,18)}</button></form>
+  <form class="browse-search" data-form="browse">${svg(P.search,18)}<input id="browse-query" type="text" aria-label="레시피 이름 검색" placeholder="어떤 요리가 생각나세요?" maxlength="80" value="${esc(f.q)}"><button type="button" class="search-clear" data-act="clearSearch" data-input="browse-query" aria-label="검색어 지우기" ${f.q?'':'hidden'}>${svg(P.x,16)}</button><button class="ib" type="submit" aria-label="레시피 찾기">${svg(P.search,18)}</button></form>
   <div class="sc browse-scroll" data-sc>
     <div class="browse-categories" aria-label="요리 카테고리">${(d?.categories||[]).map(c=>`<button class="browse-category" data-act="browseCategory" data-code="${esc(c.code)}" aria-pressed="${f.category===c.code}"><span aria-hidden="true">${c.emoji}</span><small>${esc(c.label)}</small></button>`).join('')}</div>
     <div class="browse-filters"><select id="browse-cuisine" aria-label="음식 문화">${Object.entries(d?.cuisines||{all:'모든 음식 문화'}).map(([code,label])=>`<option value="${esc(code)}" ${f.cuisine===code?'selected':''}>${esc(label)}</option>`).join('')}</select><select id="browse-minutes" aria-label="조리시간"><option value="0">시간 전체</option>${[15,30,60].map(n=>`<option value="${n}" ${f.minutes===String(n)?'selected':''}>${n}분 이내</option>`).join('')}</select><button data-act="browseFridge" aria-pressed="${f.fridge}">${svg(P.fridge,13)} 내 재료 우선</button></div>
@@ -1311,6 +1311,7 @@ async function login(path) {
 /* ---------- 동작 ---------- */
 let pendingLanguage = Promise.resolve();
 const A = {
+  clearSearch(d,button){const input=$('#'+d.input,app);if(!input)return;input.value='';button.hidden=true;input.focus({preventScroll:true});if(d.input==='browse-query'){S.browseFilters.q='';loadBrowse();}},
   browseCategory(d){S.browseFilters.category=d.code;loadBrowse();},
   browseFridge(){S.browseFilters.fridge=!S.browseFilters.fridge;loadBrowse();},
   reloadBrowse(){loadBrowse();},
@@ -1485,7 +1486,7 @@ document.addEventListener('submit', e => { if(e.target.dataset.form==='browse'){
   if (f === 'signup') login('/api/signup');
   if (f === 'editItem') changeItem({ action: 'save', name: S.sel, amount: $('#amt').valueAsNumber, unit: $('#unit').value }, `${S.sel} 수량을 바꿨어요`);
   if (f === 'addItem') { const name = I18N.back($('#ing4').value.trim()); changeItem({ action: 'save', name, amount: $('#amt').valueAsNumber, unit: $('#unit').value }, `${josa(name, '을', '를')} 냉장고에 넣었어요`); } });
-document.addEventListener('input', e => { const d = e.target.dataset;
+document.addEventListener('input', e => { if(e.target.id==='q'||e.target.id==='browse-query'){const clear=e.target.closest('form')?.querySelector('.search-clear');if(clear)clear.hidden=!e.target.value;} const d = e.target.dataset;
   if (d.used) { S.cook.used[d.used].amount = e.target.valueAsNumber || 0; e.target.closest('.use').querySelector('.left').textContent = leftText(d.used); }
   if (d.setupField) {
     S.setupDraft[d.setupField] = e.target.value;
