@@ -1245,7 +1245,7 @@ async function finish() { await busy(async () => {
   const c = S.cook; c.done = await api('/api/fridge/complete?id=' + encodeURIComponent(c.r.recipe_id));
   const b = c.done.book; c.save = !!(b && b.saved_at); c.rating = (b && b.rating) || 0; c.note = (b && b.note) || ''; c.used = {}; c.err = '';
   go('A8');
-}); }
+}); if(S.cur==='A8')render(true); }
 function editSetup(action, {single, toggle, none, add, remove, value}) {
   if (S.setupBusy) return;
   const draft = S.setupDraft;

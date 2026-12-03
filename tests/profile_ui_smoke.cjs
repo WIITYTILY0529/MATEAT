@@ -2,7 +2,7 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const storage={getItem:()=>null,setItem(){}};
 const element={style:{setProperty(){}},classList:{toggle(){}},setAttribute(){},querySelector(){return null},querySelectorAll(){return []}};
 const handlers={};
-const context={handlers,assert,console,Blob,URL,URLSearchParams,sessionStorage:storage,localStorage:storage,window:{},navigator:{},Audio:class{addEventListener(){}},document:{querySelector:()=>element,querySelectorAll:()=>[],addEventListener(type,fn){handlers[type]=fn;},documentElement:element},addEventListener(){},I18N:{lang:'ko',t:s=>s,back:s=>s},setTimeout(){},clearTimeout(){}};
+const context={handlers,assert,console,Blob,URL,URLSearchParams,sessionStorage:storage,localStorage:storage,window:{},navigator:{},Audio:class{addEventListener(){}},document:{querySelector:()=>element,querySelectorAll:()=>[],addEventListener(type,fn){handlers[type]=fn;},documentElement:element},addEventListener(){},I18N:{lang:'ko',t:s=>s,back:s=>s},setTimeout(){},clearTimeout(){},clearInterval(){}};
 vm.createContext(context);
 let source=fs.readFileSync('mateat/assets/app.js','utf8');source=source.replace(/addEventListener\('resize', fit\);[\s\S]*?(?=function previewCustomTime)/,'');
 vm.runInContext(source,context);
@@ -61,4 +61,8 @@ vm.runInContext(`(async()=>{
  assert.equal(captured.profile.gender,'여성');assert.equal(captured.profile.age,'30대');assert.equal(captured.profile.household,'2인');assert.equal(captured.profile.time,'60분 이내');
  assert(!('disliked' in captured.profile));assert(!('cuisines' in captured.profile));
  console.log('Unified settings save includes disliked ingredients, cuisine scores and demographics.');
+ api=async()=>({ingredients:[],book:null});const renderStates=[];render=()=>renderStates.push(S.busy);go=id=>{S.cur=id;render();};
+ await finish();assert.equal(S.cur,'A8');assert.equal(S.busy,false);assert.equal(renderStates.at(-1),false);
+ console.log('Cooking completion controls render again after busy state clears.');
+
 })()`,context).catch(error=>{console.error(error);process.exitCode=1;});
