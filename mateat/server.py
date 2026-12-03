@@ -356,7 +356,7 @@ class DemoHandler(BaseHTTPRequestHandler):
     def book_session(self):
         session = self.session()
         if not session.signed_in:
-            raise UserStoreError("레시피북은 로그인한 뒤 쓸 수 있어요.", 401)
+            raise UserStoreError("요리 노트는 로그인한 뒤 쓸 수 있어요.", 401)
         return session
 
     def book(self, session):
@@ -445,7 +445,7 @@ class DemoHandler(BaseHTTPRequestHandler):
         recipe_id, action = (data.get("recipe_id"), data.get("action")) if isinstance(data, dict) else (None, None)
         session = self.book_session()
         if action not in ("favorite", "unfavorite", "remove") or not has_recipe(recipe_id) or (action != "favorite" and recipe_id not in session.recipes):
-            raise InputError("레시피북 변경 요청을 확인해 주세요.")
+            raise InputError("요리 노트 변경 요청을 확인해 주세요.")
         session.mark_recipe(recipe_id, action)
         return self.book(session)
 

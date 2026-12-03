@@ -134,7 +134,7 @@ def home_rows(session, *, prefer_fridge=False):
             score -= 1
         row["badge"] = (["내 냉장고 재료 %d/%d" % (match["present"], match["total"]), "olive"] if share >= 0.5 else
                         ["좋아하는 음식이에요", "pink"] if likes_food else
-                        ["즐겨찾기", "pink"] if favorite else
+                        ["찜한 요리", "pink"] if favorite else
                         [f"선호하는 {row['cuisine']}", "sage"] if taste > NEUTRAL_SCORE else
                         [f"{profile['time']}로 만들어요", "olive"] if fits_time else
                         [f"네이버 공감 {row['likes']}", "peach"] if row["likes"] else
