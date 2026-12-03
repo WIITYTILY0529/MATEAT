@@ -232,7 +232,7 @@ F.A1 = () => `${tabs('A', true)}
 <div class="a1">
   <img class="logo" src="/logo.png" alt="MATEat">
   <form class="search" data-form="home"><input id="q" type="text" placeholder="레시피를 검색하거나 무엇이든 물어보세요" aria-label="검색" maxlength="1200" autocomplete="off" enterkeyhint="search"><button type="button" class="search-clear" data-act="clearSearch" data-input="q" aria-label="검색어 지우기" hidden>${svg(P.x,16)}</button>${micB('home')}<button type="submit" aria-label="검색">${svg(P.search)}</button></form>
-  <p class="sub">네이버 메이트 레시피 데이터로 맞춤 답변을 받아 보세요.</p>
+  <p class="sub">네이버 메이트 데이터로 맞춤 답변을 받아 보세요.</p>
   <div class="tgrow">${svg(P.fridge, 20)}<span>내 냉장고 사용</span><button class="tg ${S.fridgeOn ? 'on' : ''}" role="switch" aria-checked="${S.fridgeOn}" data-act="toggleFridge" aria-label="내 냉장고 사용"><i></i></button><em class="tgs">${S.fridgeOn ? 'ON' : 'OFF'}</em></div>
   ${S.chat.length ? '<button class="btn sm2 soft" data-go="A3">이전 대화 이어 보기</button>' : ''}
 </div>

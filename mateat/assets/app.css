@@ -761,3 +761,6 @@ a.tag{text-decoration:none}
 /* Clear search control appears only while the input contains text. */
 .phone :is(.search,.browse-search) button.search-clear{width:30px;height:30px;flex:0 0 30px;border:0;border-radius:50%;background:var(--f-surface);color:var(--f-sub);padding:6px;display:grid;place-items:center;box-shadow:none}
 .phone :is(.search,.browse-search) button.search-clear[hidden]{display:none}
+
+.a1>.sub{max-width:none;white-space:nowrap;font-size:clamp(10px,3vw,13px);letter-spacing:-.3px}
+html[lang=en] .a1>.sub{font-size:clamp(9px,2.6vw,12px)}
