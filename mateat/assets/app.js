@@ -171,7 +171,7 @@ const fmt = text => text.replace(/^#{1,6}\s+(.+)$/gm, (_, t) => '**' + t.replace
 const noteMissing = row => { for (const n of (row && row.missing) || []) missing.add(n); };
 
 /* ---------- 공통 조각 ---------- */
-const tabs = a => `<div class="topbar">${a === 'A' ? recentChatButton('sp') : '<span class="sp"></span>'}<div class="tabs"><button class="tab ${a === 'A' ? 'on' : ''}" data-go="A1">Chat</button><button class="tab ${a === 'B' ? 'on' : ''}" data-go="B1">내 냉장고</button></div><button class="sp langb" data-act="lang" aria-label="한국어·영어 바꾸기" translate="no"><span class="ko">EN</span><span class="en">한</span></button></div>`;
+const tabs = (a, showRecent = false) => `<div class="topbar">${showRecent ? recentChatButton('sp') : '<span class="sp"></span>'}<div class="tabs"><button class="tab ${a === 'A' ? 'on' : ''}" data-go="A1">Chat</button><button class="tab ${a === 'B' ? 'on' : ''}" data-go="B1">내 냉장고</button></div><button class="sp langb" data-act="lang" aria-label="한국어·영어 바꾸기" translate="no"><span class="ko">EN</span><span class="en">한</span></button></div>`;
 const langSeg = () => `<div class="segf langs" role="group" aria-label="언어">${[['ko', '한국어'], ['en', 'English']].map(([v, l]) => `<button data-act="lang" data-v="${v}" translate="no" lang="${v}">${l}</button>`).join('')}</div>`;
 const nav = a => `<nav class="nav" aria-label="메인 메뉴">${[['A1', 'Chat', 'aeo'], ['B1', '내 냉장고', 'fridge'], ['B7', '레시피북', 'book'], ['C1', '프로필', 'user']].map(([id, l, ic]) => `<button class="${a === id ? 'on' : ''}" data-go="${id}" ${a === id ? 'aria-current="page"' : ''}><span>${svg(P[ic], 20)}</span>${l}</button>`).join('')}</nav>`;
 const hd = (t, back, right = '') => `<div class="hd"><button class="ib" data-go="${back}" aria-label="뒤로">${svg(P.back)}</button><h4>${esc(t)}</h4>${right}</div>`;
@@ -228,7 +228,7 @@ async function loadRecentThreads(dialog, more=false) {
 /* ---------- 화면 ---------- */
 const F = {};
 F.S0 = () => '<div class="splash"><img src="/logo_ivory.png" alt="MATEat"></div>';
-F.A1 = () => `${tabs('A')}
+F.A1 = () => `${tabs('A', true)}
 <div class="a1">
   <img class="logo" src="/logo.png" alt="MATEat">
   <form class="search" data-form="home"><input id="q" type="text" placeholder="레시피를 검색하거나 무엇이든 물어보세요" aria-label="검색" maxlength="1200" autocomplete="off" enterkeyhint="search">${micB('home')}<button type="submit" aria-label="검색">${svg(P.search)}</button></form>
@@ -352,7 +352,7 @@ function turnHTML(t, i) {
   }
   return `<div class="u">${esc(t.q)}</div><div class="ai">${label}${ai}</div>`;
 }
-F.A3 = () => `${hd('MATEAT', 'A1', recentChatButton() + fchip())}
+F.A3 = () => `${hd('MATEAT', 'A1', fchip())}
 <div class="sc" data-sc id="chatsc"><div class="chat">${S.chatBefore ? '<button class="btn sm2 soft" data-act="olderMessages">이전 메시지 더 보기</button>' : ''}${S.chat.map((turn, i) => `<div class="chat-turn">${turnHTML(turn, i)}</div>`).join('') || '<p class="welcome">궁금한 요리를 물어보세요.</p>'}</div></div>
 <div class="dock">${askBar('fq', 'follow', '이어서 물어보세요')}</div>`;
 
