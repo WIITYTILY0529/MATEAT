@@ -32,6 +32,7 @@ ASSETS = {"/": ("index.html", "text/html; charset=utf-8"), "/app.css": ("app.css
           "/logo_ivory.png": ("logo_ivory.png", "image/png")}
 SWATCHES, PATTERNS = 8, ("solid", "stripes", "dots", "stars")
 SPEECH_CALLS = 300  # 세션 하나가 외부 음성 서비스(인식·합성)를 부를 수 있는 횟수(무료 사용량 보호)
+CHAT_STREAM = "application/x-ndjson"
 
 
 
@@ -91,6 +92,32 @@ class DemoHandler(BaseHTTPRequestHandler):
             self.send_header("Set-Cookie", header)
         self.end_headers()
         self.wfile.write(payload)
+
+    def start_chat_stream(self):
+        self.session()  # 응답을 열기 전에 기존 방식으로 세션 쿠키를 확보합니다.
+        self.send_response(200)
+        self.send_header("Content-Type", CHAT_STREAM + "; charset=utf-8")
+        self.send_header("Cache-Control", "no-store, no-transform")
+        self.send_header("X-Accel-Buffering", "no")
+        self.send_header("Connection", "close")
+        for header in self.cookie_headers():
+            self.send_header("Set-Cookie", header)
+        self.end_headers()
+        self._chat_connected = True
+
+    def write_chat_event(self, event):
+        if self._chat_connected:
+            try:
+                self.wfile.write((json.dumps(event, ensure_ascii=False) + "\n").encode())
+                self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                self._chat_connected = False
+
+    def chat_progress(self, stage):
+        self.write_chat_event({"event": "progress", "stage": stage})
+
+    def finish_chat_stream(self, status, body):
+        self.write_chat_event({"event": "response", "status": status, "body": body})
 
     def account(self, session):
         profile = {key: value for key, value in session.user_profile.items() if key != ONBOARDING_KEY}
@@ -183,7 +210,13 @@ class DemoHandler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeDecodeError):
             return self.respond(400, {"error": "요청 JSON을 읽을 수 없습니다."})
         english = self.headers.get("X-Lang") == "en"
+        reply, progress = self.respond, None
         try:
+            accepts = {entry.split(";", 1)[0].strip() for entry in self.headers.get("Accept", "").split(",")}
+            if self.path == "/api/chat" and CHAT_STREAM in accepts:
+                self.start_chat_stream()
+                reply, progress = self.finish_chat_stream, self.chat_progress
+                progress("understand")
             if self.path == "/api/translate":
                 session = self.session()
                 with recipe_catalog():
@@ -238,23 +271,25 @@ class DemoHandler(BaseHTTPRequestHandler):
             with recipe_catalog(chat=True):
                 if self.path == "/api/chat/search-more":
                     return self.respond(200, more_search_results(data, self.session()))
-                result = chat_result(data, self.session())
+                result = chat_result(data, self.session(), on_progress=progress)
                 if english:
+                    if progress and result["answer"]:
+                        progress("answer")
                     result["answer"] = answer_to_english(result["answer"])
-                self.respond(200, result)
+                reply(200, result)
         except UserStoreError as error:
-            self.respond(error.status, {"error": str(error)})
+            reply(error.status, {"error": str(error)})
         except InputError as error:
-            self.respond(400, {"error": str(error)})
+            reply(400, {"error": str(error)})
         except ConfigError as error:
-            self.respond(503, {"error": str(error)})
+            reply(503, {"error": str(error)})
         except AgentError as error:
-            self.respond(502, {"error": str(error)})
+            reply(502, {"error": str(error)})
         except (AnswerAPIError, RecipeStoreError) as error:
-            self.respond(502, {"error": str(error)})
+            reply(502, {"error": str(error)})
         except Exception:
             log.exception("요청 처리 중 예기치 않은 오류")
-            self.respond(500, {"error": "서버 내부 오류가 발생했습니다."})
+            reply(500, {"error": "서버 내부 오류가 발생했습니다."})
 
 
     def read_english(self, data):

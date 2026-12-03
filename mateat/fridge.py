@@ -94,8 +94,11 @@ def ranked_fridge_matches(matches, *, fridge=None, preferences=None, favorites=(
 
 
 def find_recipes_by_fridge(include_ingredients=_OMITTED, exclude_ingredients=_OMITTED, dish_name=None,
-                           max_minutes=None, cooking_tools=_OMITTED, *, fridge=None, preferences=None, favorites=()):
+                           max_minutes=None, cooking_tools=_OMITTED, *, fridge=None, preferences=None, favorites=(),
+                           on_compare=None):
     matches = search_recipes(include_ingredients, exclude_ingredients, dish_name, max_minutes, cooking_tools)
+    if matches and on_compare:
+        on_compare()
     by_id = {item["recipe_id"]: item for item in matches}
     return [
         {**by_id[row["recipe_id"]], "fridge": row}

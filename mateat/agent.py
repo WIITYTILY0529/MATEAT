@@ -29,6 +29,13 @@ REQUEST_BUDGET = 45.0
 MAX_STEPS = 4
 MAX_ROWS = 12  # 모델에 넘기는 도구별 검색 결과 수
 SEARCH_PAGE_SIZE = 5
+TOOL_PROGRESS = {
+    "search_recipes": "search",
+    "find_recipes_by_fridge": "search",
+    "compare_recipe_to_fridge": "fridge",
+    "lookup_substitution": "substitution",
+    "get_recipe_details": "steps",
+}
 ALLERGY_NO_RESULTS = "등록한 알레르기 조건에 맞는 레시피를 확인하지 못했어요."
 ALLERGY_LABEL_NOTE = "조리 전에 제품 성분표와 원문을 확인해 주세요."
 TIME_PATTERN = re.compile(r"\d+\s*(분|시간)|[한두세]\s*시간|반\s*시간")
@@ -141,7 +148,7 @@ def search_result_rank(row, args, session, fridge_match):
     return (exact, time_confirmed, *personal, engagement.get("likes") or 0, engagement.get("comments") or 0)
 
 
-def run_agent(request, use_fridge=False, selected_recipe=None, step=None, session=None):
+def run_agent(request, use_fridge=False, selected_recipe=None, step=None, session=None, *, on_progress=lambda _: None):
     session = session or Session()
     fridge_request_id = session.begin_fridge_request()
     api_config()
@@ -243,7 +250,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
         "list_fridge_items": partial(list_fridge_items, fridge=fridge),
         "compare_recipe_to_fridge": partial(compare_recipe_to_fridge, fridge=fridge),
         "find_recipes_by_fridge": partial(find_recipes_by_fridge, fridge=fridge, preferences=session.preferences,
-                                          favorites=session.favorites),
+                                          favorites=session.favorites, on_compare=lambda: on_progress("fridge")),
         "get_recipe_details": recipe_details,
     }
 
@@ -256,6 +263,8 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
         remaining = deadline - time.monotonic()
         if remaining < 3:
             return None
+        if results or options.get("tool_choice") == "none":
+            on_progress("answer")
         started = time.monotonic()
         message = completion_message(messages, tools=tools, timeout=min(CALL_TIMEOUT, remaining), **options)
         log.info("LLM 호출 %.1fs", time.monotonic() - started)
@@ -386,6 +395,8 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
                         ensure_ascii=False)})
                     continue
                 seen_calls.add(key)
+                if name in TOOL_PROGRESS:
+                    on_progress(TOOL_PROGRESS[name])
                 hidden = 0
                 if name == "lookup_substitution":
                     data = resolve_substitution(
@@ -434,6 +445,8 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
                 data = [item for item in data if item["recipe_id"] != selected_id]
                 total = len(data)
                 if not selected_id and not recommend:
+                    if use_fridge and any(row.get("fridge") is None for row in data):
+                        on_progress("fridge")
                     ordered = []
                     for row in data:
                         match = row.get("fridge")
@@ -447,6 +460,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
                 if total > MAX_ROWS:
                     if selected_id and use_fridge and name == "search_recipes":
                         # 냉장고 기준으로도 보여 주므로, 자르기 전에 충족도가 높은 순으로 둡니다.
+                        on_progress("fridge")
                         order = {row["recipe_id"]: i for i, row in enumerate(ranked_fridge_matches(
                             data, fridge=fridge, preferences=session.preferences, favorites=session.favorites))}
                         data.sort(key=lambda item: order.get(item["recipe_id"], total))
@@ -455,6 +469,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
             payload = data
             if name == "list_fridge_items" and selected_id:
                 # 조리 중 냉장고를 보는 이유는 대개 '이 레시피에 뭐가 부족한지'이므로 비교 결과를 함께 넘깁니다.
+                on_progress("fridge")
                 # 모델이 compare_recipe_to_fridge 대신 이 도구를 골라도 부족 재료를 정확히 답할 수 있습니다.
                 payload = {"items": data,
                            "selected_recipe_comparison": compare_recipe_to_fridge(selected_id, fridge=fridge)}
@@ -479,6 +494,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
             })
 
         if recommendations:
+            on_progress("answer")
             answer = recommendation_answer(recommendations)
             if warm_soup:
                 answer = "따뜻한 국물 요리로 골라봤어요.\n\n" + answer
@@ -489,6 +505,8 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
         if (not selected_id and len(results) == 1 and results[0][0] == "search_recipes"
                 and isinstance(results[0][2], list) and results[0][2]):
             first = results[0]
+            if use_fridge and first[1]["include_ingredients"]:
+                on_progress("fridge")
             if not use_fridge or not first[1]["include_ingredients"] or any(
                 row["covered"] == row["total"] for row in ranked_fridge_matches(first[2], fridge=fridge)
             ):
@@ -528,8 +546,10 @@ def recipe_cards(request, answer, results, selected, ranked, candidates, *, sess
     return answer, cards
 
 
-def chat_result(data, session=None):
+def chat_result(data, session=None, *, on_progress=None):
     session = session or Session()
+    if on_progress is None:
+        on_progress = lambda _: None
     if not isinstance(data, dict):
         raise InputError("JSON 객체가 필요합니다.")
     request = data.get("request")
@@ -555,7 +575,7 @@ def chat_result(data, session=None):
     use_fridge = data.get("use_fridge") is True
     search_profile = (session.profile.get("username"), session.user_profile)
     answer, results, status, turn, search_rows, requested_exclusions = run_agent(
-        request, use_fridge, recipe, step, session)
+        request, use_fridge, recipe, step, session, on_progress=on_progress)
     excluded = {exclusion_key(item) for name, args, _ in results
                 if name in ("search_recipes", "find_recipes_by_fridge") for item in args.get("exclude_ingredients", [])}
     candidates = {}
@@ -593,6 +613,8 @@ def chat_result(data, session=None):
         if search_page is not None:
             ranked = [row["fridge"] for row in candidates.values() if row.get("fridge")]
         else:
+            if general:
+                on_progress("fridge")
             ranked = ranked_fridge_matches(general.values(), fridge=session.fridge,
                                           preferences=session.preferences, favorites=session.favorites)
     shown = list(candidates.values()) if search_page else ranked or list(candidates.values())

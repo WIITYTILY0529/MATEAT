@@ -55,13 +55,45 @@ const S = { cur: 'S0', fridgeOn: false, user: null, items: [], shelves: [[], [],
   home: null, homeErr: null, chat: [], busy: false, selected: null, from: 'A3', cook: null, mods: {}, voice: { paused: false, speaking: false },
   cat: '채소', add: null, sel: null, banner: null, newItem: null, book: null, bookTab: 'saved', draft: null, history: null, histTab: 'search', authErr: '', authName: '', authBusy: false, recentAccounts: readRecentAccounts() };
 
-async function api(path, data) {
+const CHAT_STREAM = 'application/x-ndjson';
+async function readChatStream(response, onProgress) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffered = '';
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffered += decoder.decode(value, { stream: true });
+      const lines = buffered.split('\n');
+      buffered = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const message = JSON.parse(line);
+        if (message.event === 'progress') onProgress(message.stage);
+        if (message.event === 'response') return message;
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  throw Error('채팅 응답이 중간에 끊겼어요. 다시 시도해 주세요.');
+}
+async function api(path, data, onProgress) {
   let res;
-  try { res = await fetch(path, data === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lang': I18N.lang }, body: JSON.stringify(data) }); }
+  const headers = { 'Content-Type': 'application/json', 'X-Lang': I18N.lang };
+  if (onProgress) headers.Accept = CHAT_STREAM;
+  try { res = await fetch(path, data === undefined ? {} : { method: 'POST', headers, body: JSON.stringify(data) }); }
   catch { throw Error('서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'); }
-  let body = {}; try { body = await res.json(); } catch { /* 빈 응답 */ }
-  if (res.status === 401 && S.user && !['/api/me', '/api/onboarding'].includes(path)) loadMe().then(() => render(true), () => {});
-  if (!res.ok) throw Object.assign(Error(body.error || '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'), {status: res.status});
+  let status = res.status, body = {};
+  if (onProgress && res.ok && res.headers.get('Content-Type')?.startsWith(CHAT_STREAM)) {
+    try { ({ status, body } = await readChatStream(res, onProgress)); }
+    catch { throw Error('채팅 응답이 중간에 끊겼어요. 다시 시도해 주세요.'); }
+  } else {
+    try { body = await res.json(); } catch { /* 빈 응답 */ }
+  }
+  if (status === 401 && S.user && !['/api/me', '/api/onboarding'].includes(path)) loadMe().then(() => render(true), () => {});
+  if (status < 200 || status >= 300) throw Object.assign(Error(body.error || '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'), { status });
   return body;
 }
 function applyAccount(d) { if (d.language) I18N.set(d.language); S.speech = !!d.speech; S.user = d.user; S.cuisines = d.cuisines; S.design = { ...clone(DESIGN), ...d.design }; setItems(d.items, d.layout); applyFridge(); S.home = null; S.history = null; S.book = null; }
@@ -215,10 +247,19 @@ function recipeCard(r, ti) {
     <div><p class="sec">조리 순서</p><ol class="st">${r.steps.map(s => `<li>${esc(s.text)}</li>`).join('')}</ol></div>
   </div></div>${missingCards(r)}<button class="btn pri" data-act="select" ${key}>이 레시피 선택</button>`;
 }
+const CHAT_PROGRESS_TEXT = {
+  understand: '질문을 확인하고 있어요',
+  search: '레시피를 찾고 있어요',
+  fridge: '내 냉장고 재료와 비교하고 있어요',
+  substitution: '대체재를 찾고 있어요',
+  steps: '레시피의 조리 단계를 확인하고 있어요',
+  answer: '답변을 정리하고 있어요',
+};
+const CHAT_PROGRESS_DELAY = 350;
 function turnHTML(t, i) {
   const label = `<span class="aib">${svg(P.aeo, 13)} <span>MATEAT AI · <span>${t.fridge ? '내 냉장고와 비교' : '네이버 메이트 레시피 데이터'}</span></span></span>`;
   let ai;
-  if (t.wait) ai = `<div class="am wait">레시피를 찾고 있어요<span class="dots"><i></i><i></i><i></i></span></div>`;
+  if (t.wait) ai = `<div class="am wait" data-wait-turn="${i}" role="status" aria-atomic="true" ${t.progress ? '' : 'hidden'}><span>${t.progress || ''}</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>`;
   else if (t.err) ai = `<div class="am err">${esc(t.err)}</div><button class="btn sm2 retry" data-act="retry" data-i="${i}">다시 보내기</button>`;
   else {
     const d = t.res, parts = [];
@@ -911,6 +952,22 @@ async function send(list, q, recipe, screen, confirmation) {
   if (S.cur !== screen) go(screen); else render(screen !== 'A3');
   const box = () => $('[data-sc]', app);
   if (screen === 'A6') showLastQuestion(box());
+  const waitTurn = (list === S.chat ? '' : 'qa') + (list.length - 1);
+  let nextStage, progressTimer;
+  function showProgress(stage) {
+    if (!Object.hasOwn(CHAT_PROGRESS_TEXT, stage) || stage === nextStage) return;
+    nextStage = stage;
+    clearTimeout(progressTimer);
+    progressTimer = setTimeout(() => {
+      t.progress = CHAT_PROGRESS_TEXT[stage];
+      const bubble = $(`[data-wait-turn="${waitTurn}"]`, app);
+      if (bubble) {
+        bubble.firstElementChild.textContent = t.progress;
+        bubble.hidden = false;
+      }
+    }, CHAT_PROGRESS_DELAY);
+  }
+  showProgress('understand');
   try {
     if (confirmation) {
       const d = await api('/api/fridge/confirm', confirmation);
@@ -918,7 +975,7 @@ async function send(list, q, recipe, screen, confirmation) {
       if (S.sel && !itemOf(S.sel)) S.sel = null;
       t.res = { answer: d.answer, results: [], cards: [] };
     } else {
-      t.res = await api('/api/chat', { request: q, use_fridge: S.fridgeOn, recipe_id: recipe ? recipe.recipe_id : null, step_index: recipe ? S.cook.step : 0 });
+      t.res = await api('/api/chat', { request: q, use_fridge: S.fridgeOn, recipe_id: recipe ? recipe.recipe_id : null, step_index: recipe ? S.cook.step : 0 }, showProgress);
     }
     const d = t.res;
     if (d.search_page?.id) {
@@ -929,6 +986,7 @@ async function send(list, q, recipe, screen, confirmation) {
     for (const [, , r] of d.results) for (const row of [].concat(r)) { noteMissing(row); noteMissing(row && row.fridge); }
     d.cards.forEach(c => noteMissing(c.fridge));
   } catch (e) { t.err = e.message; }
+  finally { clearTimeout(progressTimer); }
   t.wait = false; S.busy = false;
   if (S.cur === screen) { render(true); if (screen === 'A6') showLastQuestion(box()); }
 }
