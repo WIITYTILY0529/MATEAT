@@ -27,7 +27,7 @@ def store_config() -> tuple[str, str]:
     return url, key
 
 
-def query(table: str, params: str) -> list[dict]:
+def query(table: str, params: str, *, timeout: float = 15) -> list[dict]:
     """GET /rest/v1/{table}?{params} 결과 행 목록을 반환합니다."""
     url, key = store_config()
     headers = {"apikey": key, "Accept": "application/json", "Accept-Profile": SCHEMA}
@@ -35,7 +35,7 @@ def query(table: str, params: str) -> list[dict]:
         # 예전 형식(JWT)의 anon 키는 Authorization 헤더도 요구합니다.
         headers["Authorization"] = f"Bearer {key}"
     try:
-        with urlopen(Request(f"{url}/rest/v1/{table}?{params}", headers=headers), timeout=15) as response:
+        with urlopen(Request(f"{url}/rest/v1/{table}?{params}", headers=headers), timeout=timeout) as response:
             rows = json.load(response)
     except HTTPError as error:
         try:
@@ -158,6 +158,21 @@ def list_chat_summaries(ids=None) -> list[dict]:
 
 def list_recipe_records(ids) -> list[dict]:
     return [row.get("original_record") for row in recipes_by_id(ids, "original_record")]
+
+
+def recipe_blogger_citations(ids) -> dict[str, int]:
+    """현재 카드에 표시할 블로거 AI 인용수를 한 번에 읽습니다."""
+    ids = sorted(set(ids))
+    if not ids:
+        return {}
+    params = f"select=recipe_id,ai_briefing_citation_count&recipe_id={in_filter(ids)}"
+    rows = query("recipe_blogger_citations", params, timeout=2.5)
+    counts = {}
+    for row in rows:
+        count = row.get("ai_briefing_citation_count")
+        if type(count) is int and count >= 0:
+            counts[row["recipe_id"]] = count
+    return counts
 
 
 def list_recipe(recipe_id: str) -> list[dict]:

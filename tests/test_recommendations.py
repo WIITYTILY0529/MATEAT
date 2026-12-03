@@ -50,6 +50,7 @@ class RecommendationTest(unittest.TestCase):
         self.addCleanup(stack.close)
         stack.enter_context(patch.object(agent, "api_config"))
         stack.enter_context(patch.object(agent.random, "shuffle"))
+        self.citation_query = stack.enter_context(patch.object(recipe_store, "query", return_value=[]))
         stack.enter_context(patch.object(catalog, "list_recipes", return_value=rows))
         stack.enter_context(catalog.recipe_catalog())
 
@@ -228,6 +229,10 @@ class RecommendationTest(unittest.TestCase):
         popular_tie["engagement"] = {"likes": 10, "comments": 1}
         rows.extend([popular_tie, popular, exact])
         self.session.preferences = {"한식": 5}
+        self.citation_query.return_value = [
+            {"recipe_id": "exact", "ai_briefing_citation_count": 0},
+            {"recipe_id": "popular", "ai_briefing_citation_count": 15350020},
+        ]
         with patch.object(catalog, "list_recipes", return_value=rows), catalog.recipe_catalog():
             result = self.chat("김치찌개 찾아줘", model_search({"dish_name": "김치찌개"}))
             page = result["search_page"]
@@ -239,6 +244,23 @@ class RecommendationTest(unittest.TestCase):
         all_ids = ids(result["cards"] + next_page["cards"] + last_page["cards"])
         self.assertEqual(len(all_ids), 14)
         self.assertEqual(set(all_ids), set(ids(rows)))
+        for call, page_cards in zip(self.citation_query.call_args_list,
+                                    [result["cards"], next_page["cards"], last_page["cards"]], strict=True):
+            view, params = call.args
+            self.assertEqual(view, "recipe_blogger_citations")
+            self.assertEqual(parse_qs(params)["recipe_id"], [f'in.({",".join(map(json.dumps, sorted(ids(page_cards))))})'])
+            self.assertTrue(all("search_metrics" in card for card in page_cards))
+        self.assertEqual([card["search_metrics"]["blogger_ai_citations"] for card in result["cards"][:3]],
+                         [0, 15350020, None])
+
+    def test_unavailable_citations_leave_search_cards_and_sample_values_intact(self):
+        args = {"dish_name": "김치찌개"}
+        initial = self.chat("김치찌개 찾아줘", model_search(args))["cards"]
+        self.citation_query.side_effect = recipe_store.RecipeTableUnavailable()
+        with self.assertLogs("mateat", level="WARNING"):
+            unavailable = self.chat("김치찌개 찾아줘", model_search(args))["cards"]
+        self.assertEqual(unavailable, initial)
+        self.assertEqual(len(unavailable), 2)
 
     def test_fridge_coverage_or_preference_outranks_popularity(self):
         preferred = recipe("preferred", "양파 비빔밥", "한식", "비빔밥/한그릇")

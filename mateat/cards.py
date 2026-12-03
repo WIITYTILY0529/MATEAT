@@ -1,10 +1,15 @@
 """화면에 그리는 레시피 자료: 조리 카드와 홈 추천 목록."""
+import logging
+from zlib import crc32
+
 from .catalog import (_catalog, exclusion_key, get_recipe_record, lookup_substitution, normalize, recipe_details,
                       recipe_time)
 from .fridge import compare_recipe_to_fridge
 from .preferences import NEUTRAL_SCORE, cuisine_score
+from .recipe_store import RecipeStoreError, recipe_blogger_citations
 
 HOME_LIMIT = 30
+log = logging.getLogger("mateat")
 
 
 def difficulty(recipe):
@@ -49,6 +54,28 @@ def recipe_card(recipe_id, session, *, use_fridge=False, fridge=None):
     return {**details, **summary(recipe, diet), "tips": recipe.get("tips") or [],
             "ingredients": details["ingredients"], "fridge": fridge,
             "timed_steps": (recipe.get("time") or {}).get("timed_steps") or []}
+
+
+def add_search_metrics(cards, candidate_ids):
+    """검색 카드에 레시피별 예시 평가와 작성자의 실제 AI 인용수를 표시합니다."""
+    ids = {card["recipe_id"] for card in cards} & set(candidate_ids)
+    if not ids:
+        return
+    try:
+        citations = recipe_blogger_citations(ids)
+    except RecipeStoreError as error:
+        log.warning("검색 카드 AI 인용수 조회 실패 (%s)", type(error).__name__)
+        citations = {}
+    for card in cards:
+        recipe_id = card["recipe_id"]
+        if recipe_id in ids:
+            # 다시 검색하거나 페이지를 펼쳐도 같은 레시피의 예시 평가가 유지됩니다.
+            seed = crc32(recipe_id.encode("utf-8"))
+            card["search_metrics"] = {
+                "sample_rating": (40 + seed % 10) / 10,
+                "sample_review_count": 4 + seed % 43,
+                "blogger_ai_citations": citations.get(recipe_id),
+            }
 
 
 def home(session):

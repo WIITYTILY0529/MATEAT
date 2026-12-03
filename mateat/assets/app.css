@@ -522,7 +522,21 @@ a.btn{text-decoration:none}
 .rowb{flex-wrap:wrap}
 .opt .btn{max-width:100%}
 .cand{display:flex;flex-direction:column;gap:10px}
-.cand .opt b{font:600 19px/1.2 var(--disp)}
+.search-card-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px}
+.search-card-name{word-break:keep-all;overflow-wrap:anywhere}
+.cand .search-card-heading p{margin-top:10px}
+.detail-meta:has(.search-metrics){align-items:center;margin-top:12px}
+.rc .detail-meta:has(.search-metrics) .mt2{margin-top:0}
+.search-metrics{display:grid;gap:4px;margin:0;padding:8px 10px;border-radius:14px;background:var(--f-card);color:var(--f-sub);font:500 .6875rem/1.3 var(--body)}
+.rc .search-metrics{background:var(--f-surface)}
+.search-metrics > div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.search-metrics dt{white-space:nowrap}
+.search-metrics dd{margin:0;color:var(--f-ink);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rating-stars{display:flex;gap:2px;font:15px/1 system-ui,sans-serif}
+.rating-stars > span{position:relative}
+.rating-stars > span::before,.rating-stars > span::after{content:"★"}
+.rating-stars > span::before{color:#c9bba5}
+.rating-stars > span::after{position:absolute;inset:0;color:#d99b24;clip-path:inset(0 calc(100% - var(--star-fill)) 0 0)}
 .subl{display:flex;flex-wrap:wrap;gap:6px}
 .chat .act{display:flex;gap:10px;flex-wrap:wrap}
 .chat .act .btn{flex:1;min-width:140px}

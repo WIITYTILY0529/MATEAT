@@ -12,7 +12,7 @@ from .catalog import (CATEGORY_ALIASES, MEAL_WORDS, exclusion_key, exclusion_nam
                       has_recipe, load_recipe_records, load_recipe_summaries, recipe_details, resolve_recipe_id,
                       split_dish_name, menu_names, normalize, resolve_substitution, search_recipes,
                       strip_suffixes, substitution_answer)
-from .cards import recipe_card
+from .cards import add_search_metrics, recipe_card
 from .errors import InputError, ToolError
 from .fridge import compare_recipe_to_fridge, find_recipes_by_fridge, list_fridge_items, ranked_fridge_matches
 from .preferences import NEUTRAL_SCORE, cuisine_score
@@ -522,6 +522,7 @@ def recipe_cards(request, answer, results, selected, ranked, candidates, *, sess
         # 추천·검색 결과는 모두 접고, 조리법을 물은 레시피 하나만 펼칩니다.
         is_open = wanted and len(details) == 1 and rid in details
         cards.append({**recipe_card(rid, session, use_fridge=use_fridge, fridge=fridge.get(rid)), "open": is_open})
+    add_search_metrics(cards, (row["recipe_id"] for row in [*ranked, *candidates]))
     if wanted and len(details) == 1 and is_recipe_text(answer):
         answer = intro_only(answer)
     return answer, cards
@@ -647,15 +648,16 @@ def more_search_results(data, session):
     if offset >= len(entries):
         raise InputError("더 보여드릴 레시피가 없어요.")
     end = offset + SEARCH_PAGE_SIZE
-    shown = entries[:end]
+    shown, page = entries[:end], entries[offset:end]
+    page_ids = [rid for rid, _ in page]
     load_recipe_summaries([rid for rid, _ in shown])
     if not all(has_recipe(rid) for rid, _ in shown):
         raise InputError("레시피 목록이 바뀌었어요. 다시 검색해 주세요.")
-    if not all(session.diet.allows_recommendation(get_recipe(rid)) for rid, _ in entries[offset:end]):
+    if not all(session.diet.allows_recommendation(get_recipe(rid)) for rid in page_ids):
         raise InputError("레시피 목록이 바뀌었어요. 다시 검색해 주세요.")
-    load_recipe_records([rid for rid, _ in entries[offset:end]])
-    cards = [{**recipe_card(rid, session, use_fridge=use_fridge), "open": False}
-             for rid, use_fridge in entries[offset:end]]
+    load_recipe_records(page_ids)
+    cards = [{**recipe_card(rid, session, use_fridge=use_fridge), "open": False} for rid, use_fridge in page]
+    add_search_metrics(cards, page_ids)
     session.candidates["main"] = [{"recipe_id": rid, "recipe_name": get_recipe(rid)["recipe_name"]}
                                   for rid, _ in shown]
     return {"cards": cards, "total": len(entries)}

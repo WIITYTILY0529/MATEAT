@@ -185,12 +185,31 @@ function missingCards(r) {
     + (rest.length ? `<div class="opt"><small>부족한 재료</small><p>눌러서 네이버 쇼핑에서 찾아보세요.</p><div class="subl">${rest.map(([g]) => `<a class="btn sm2" href="${shopUrl(g.shop)}" target="_blank" rel="noopener noreferrer">${esc(g.shop)}</a>`).join('')}</div></div>` : '')
     + (extra.length ? `<div class="opt"><small>선택 재료</small><p>빼고 만들어도 되는 재료예요.</p><div class="subl">${extra.map(([g, i]) => `<button class="btn sm2" data-act="skip" data-r="${esc(r.recipe_id)}" data-i="${i}">${esc(g.name)} 빼기</button>`).join('')}</div></div>` : '');
 }
+const metricNumber = new Intl.NumberFormat('ko-KR');
+function searchMetrics(r) {
+  const metrics = r.search_metrics;
+  if (!metrics) return '';
+  const citations = metrics.blogger_ai_citations;
+  const rating = metrics.sample_rating;
+  const stars = Array.from({ length: 5 }, (_, index) => {
+    const fill = Math.round(Math.max(0, Math.min(1, rating - index)) * 100);
+    return `<span style="--star-fill:${fill}%" aria-hidden="true"></span>`;
+  }).join('');
+  return `<dl class="search-metrics">
+    <div><dt>별점</dt><dd><span class="rating-stars" role="img" aria-label="${rating.toFixed(1)} / 5">${stars}</span></dd></div>
+    <div><dt>리뷰 수</dt><dd>${metricNumber.format(metrics.sample_review_count)}</dd></div>
+    <div><dt>블로거 AI 인용수</dt><dd>${citations == null ? '미확인' : metricNumber.format(citations)}</dd></div>
+  </dl>`;
+}
 function recipeCard(r, ti) {
   const key = `data-t="${ti}" data-r="${esc(r.recipe_id)}"`;
-  if (!r.open) return `<div class="opt cand"><b>${esc(r.recipe_name)}</b>${metaRow(r)}${r.fridge ? `<p>${r.fridge.total}개 중 ${r.fridge.covered}개 충족</p>` : ''}${dietNote(r)}${r.recipe_summary ? `<p>${esc(r.recipe_summary)}</p>` : ''}<div class="rowb"><button class="btn sm2" data-act="openCard" ${key}>조리 카드 보기</button><button class="btn pri sm2" data-act="select" ${key}>이 레시피 선택</button></div></div>`;
+  const metrics = searchMetrics(r);
+  if (!r.open) return `<div class="opt cand">
+    <div class="search-card-heading"><div><b class="search-card-name">${esc(r.recipe_name)}</b>${metaRow(r)}${r.fridge ? `<p>${r.fridge.total}개 중 ${r.fridge.covered}개 충족</p>` : ''}</div>${metrics}</div>
+    ${dietNote(r)}${r.recipe_summary ? `<p>${esc(r.recipe_summary)}</p>` : ''}<div class="rowb"><button class="btn sm2" data-act="openCard" ${key}>조리 카드 보기</button><button class="btn pri sm2" data-act="select" ${key}>이 레시피 선택</button></div></div>`;
   const timed = r.timed_steps.filter(t => t.minutes_min != null).map(t => `${t.label} ${t.minutes_max == null || t.minutes_max === t.minutes_min ? t.minutes_min : `${t.minutes_min}~${t.minutes_max}`}분`).join(' · ');
   return `<div class="rc">${scene(r, 216, 124, 1.3)}<div class="in">
-    <div><h5>${esc(r.recipe_name)}</h5>${metaRow(r)}${srcRow(r)}${dietNote(r)}${r.recipe_summary ? `<p class="rsum">${esc(r.recipe_summary)}</p>` : ''}${timed ? `<p class="rsum">${esc(timed)}</p>` : ''}</div>
+    <div><h5 class="search-card-name">${esc(r.recipe_name)}</h5><div class="search-card-heading detail-meta">${metaRow(r)}${metrics}</div>${srcRow(r)}${dietNote(r)}${r.recipe_summary ? `<p class="rsum">${esc(r.recipe_summary)}</p>` : ''}${timed ? `<p class="rsum">${esc(timed)}</p>` : ''}</div>
     ${r.cooking_tools.length ? `<div><p class="sec">도구</p><div class="tl">${r.cooking_tools.map(t => `<span class="pill">${esc(t.name)}${t.required === false ? ' (선택)' : ''}</span>`).join('')}</div></div>` : ''}
     <div><p class="sec">재료 ${servText(r) ? `<span class="srv">${esc(servText(r))}</span>` : ''}</p>${r.fridge ? `<div class="callout"><span><b>${r.fridge.total}개 중 ${r.fridge.covered}개</b>가 내 냉장고에 충분해요.<!----> ${linkify(r.fridge.details.join(', '))}</span></div>` : ''}<ul class="ing">${r.ingredients.map((g, i) => ingRow(r, g, i)).join('')}</ul></div>
     <div><p class="sec">조리 순서</p><ol class="st">${r.steps.map(s => `<li>${esc(s.text)}</li>`).join('')}</ol></div>
