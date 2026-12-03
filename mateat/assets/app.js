@@ -52,7 +52,7 @@ function readRecentAccounts() {
   } catch { return []; }
 }
 const S = { cur: 'S0', fridgeOn: false, user: null, items: [], shelves: [[], [], [], []], design: clone(DESIGN), draftDesign: null, target: 'ext', cuisines: [],
-  home: null, homeErr: null, chat: [], chatThreads: [], chatId: null, busy: false, selected: null, from: 'A3', cook: null, mods: {}, voice: { paused: false, speaking: false },
+  home: null, homeErr: null, browse: null, browseErr: null, browseLoading: false, browseRequest: 0, browseFilters:{category:'all',cuisine:'all',minutes:'0',fridge:false,q:''}, chat: [], chatThreads: [], chatId: null, busy: false, selected: null, from: 'A3', cook: null, mods: {}, voice: { paused: false, speaking: false },
   cat: '채소', add: null, sel: null, banner: null, newItem: null, book: null, bookTab: 'saved', draft: null, history: null, histTab: 'search', authErr: '', authName: '', authBusy: false, recentAccounts: readRecentAccounts() };
 
 const CHAT_STREAM = 'application/x-ndjson';
@@ -96,7 +96,7 @@ async function api(path, data, onProgress) {
   if (status < 200 || status >= 300) throw Object.assign(Error(body.error || '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'), { status });
   return body;
 }
-function applyAccount(d) { if (d.language) I18N.set(d.language); S.speech = !!d.speech; S.user = d.user; S.cuisines = d.cuisines; S.design = { ...clone(DESIGN), ...d.design }; setItems(d.items, d.layout); applyFridge(); S.home = null; S.history = null; S.book = null; }
+function applyAccount(d) { if (d.language) I18N.set(d.language); S.speech = !!d.speech; S.user = d.user; S.cuisines = d.cuisines; S.design = { ...clone(DESIGN), ...d.design }; setItems(d.items, d.layout); applyFridge(); S.home = null; S.browse=null; S.browseRequest++; S.browseFilters={category:'all',cuisine:'all',minutes:'0',fridge:false,q:''}; S.history = null; S.book = null; }
 async function loadMe() { applyAccount(await api('/api/me')); }
 /* 저장된 선반 배치를 쓰고, 배치가 없는 재료는 가장 빈 선반에 둡니다. */
 function setItems(items, layout) {
@@ -247,18 +247,36 @@ function homeCard(r, i, n) {
 function filterLine() { const p = S.user && S.user.profile; if (!p) return '';
   const bits = [...p.diet, ...p.allergy.map(a => `${a} 제외`), ...(p.time !== '상관없음' ? [`${p.time} 우선`] : [])];
   return bits.length ? `<div class="flt">내 프로필 적용:${bits.map(b => `<span>${esc(b)}</span>`).join('')}<button class="fltb" data-go="C2">수정</button></div>` : ''; }
-F.A2 = () => `${tabs('A')}
-<button class="sh" data-go="A1">${svg(P.search, 18)} 레시피를 검색하거나 무엇이든 물어보세요</button>
-<div class="sc" data-sc>
-  <p class="eyebrow">당신을 위한 추천</p>
-  <h3 class="h2">추천 레시피</h3>
-  <p class="note">${S.user ? '프로필, 요리 취향, 즐겨찾기, 냉장고와 네이버 공감 수를 바탕으로 골랐어요.' : '네이버 공감 수를 바탕으로 골랐어요. 로그인하면 내 취향에 맞춰 드려요.'}</p>
-  ${filterLine()}${S.homeErr ? emp('레시피를 불러오지 못했어요', esc(S.homeErr), '<br><br><button class="btn sm2" data-act="reloadHome">다시 불러오기</button>')
-    : !S.home ? emp('불러오는 중', '추천 레시피를 가져오고 있어요.')
-    : S.home.length ? `<div class="mag">${S.home.map((r, i) => homeCard(r, i, S.home.length)).join('')}</div>`
-    : emp('조건에 맞는 레시피가 없어요', '프로필 조건과 재료 정보에 맞는 추천이 없어요.', '<br><br><button class="btn sm2" data-go="C2">프로필 설정</button>')}
-</div>
-${nav('A1')}`;
+function browseCard(r,i) {
+  const f=r.fridge;
+  return `<button class="browse-card" ${S.browseLoading?'disabled':''} data-act="selectId" data-r="${esc(r.recipe_id)}" data-from="A2">${scene(r,132,87,0.9)}<span class="browse-copy"><b>${esc(r.recipe_name)}</b>${metaRow(r)}<small>${esc(r.browse_cuisine||r.cuisine||'미분류')}</small>${f?`<span class="browse-stock">${svg(P.fridge,12)} 재료 ${f.present}/${f.total}개 있어요</span>`:''}</span></button>`;
+}
+F.A2 = () => {
+  const d=S.browse,f=S.browseFilters,cat=d?.categories.find(c=>c.code===f.category);
+  const title=f.category==='all'?(f.cuisine==='all'&&f.minutes==='0'&&!f.q?'당신을 위한 추천':'조건에 맞는 레시피'):(cat?.label||'선택한 요리')+' 레시피';
+  return `${tabs('A')}
+  <form class="browse-search" data-form="browse">${svg(P.search,18)}<input id="browse-query" type="text" aria-label="레시피 이름 검색" placeholder="어떤 요리가 생각나세요?" maxlength="80" value="${esc(f.q)}"><button class="ib" type="submit" aria-label="레시피 찾기">${svg(P.search,18)}</button></form>
+  <div class="sc browse-scroll" data-sc>
+    <div class="browse-categories" aria-label="요리 카테고리">${(d?.categories||[]).map(c=>`<button class="browse-category" data-act="browseCategory" data-code="${esc(c.code)}" aria-pressed="${f.category===c.code}"><span aria-hidden="true">${c.emoji}</span><small>${esc(c.label)}</small></button>`).join('')}</div>
+    <p class="browse-swipe">카테고리를 옆으로 넘겨 더 찾아보세요 →</p>
+    <div class="browse-filters"><select id="browse-cuisine" aria-label="음식 문화">${Object.entries(d?.cuisines||{all:'모든 음식 문화'}).map(([code,label])=>`<option value="${esc(code)}" ${f.cuisine===code?'selected':''}>${esc(label)}</option>`).join('')}</select><select id="browse-minutes" aria-label="조리시간"><option value="0">시간 전체</option>${[15,30,60].map(n=>`<option value="${n}" ${f.minutes===String(n)?'selected':''}>${n}분 이내</option>`).join('')}</select><button data-act="browseFridge" aria-pressed="${f.fridge}">${svg(P.fridge,13)} 내 재료 우선</button></div>
+    <div class="browse-body"><div class="browse-heading"><div><p class="eyebrow">${f.category==='all'?'FOR YOU':'EXPLORE'}</p><h3 class="h2">${esc(title)}</h3></div><span>${d&&!S.browseLoading?d.total.toLocaleString()+'개':''}</span></div>
+    <p class="note">${f.minutes!=='0'?'AI 예상시간은 범위의 최대값 기준이며 별도 대기는 제외해요.':f.fridge?'내 냉장고의 재료 충족률이 높은 순서로 보여드려요.':'프로필과 요리 취향을 반영해 골랐어요. 카드를 눌러 바로 확인하세요.'}</p>
+    ${filterLine()}
+    ${S.browseErr?emp('레시피를 불러오지 못했어요',esc(S.browseErr),'<br><button class="btn sm2" data-act="reloadBrowse">다시 불러오기</button>'):S.browseLoading&&!d?emp('불러오는 중','레시피 분류와 목록을 가져오고 있어요.'):d?`${S.browseLoading?'<p class="note" role="status">목록을 갱신하고 있어요.</p>':''}<div class="browse-grid" ${S.browseLoading?'aria-busy="true"':''}>${d.recipes.map(browseCard).join('')||emp('조건에 맞는 레시피가 없어요','카테고리나 필터를 바꿔보세요.','<br><button class="btn sm2" data-act="browseReset">필터 초기화</button>')}</div>${d.has_more?`<button class="btn browse-more" data-act="browseMore" ${S.browseLoading?'disabled':''}>레시피 더 보기</button>`:''}`:''}
+    </div></div>${nav('A1')}`;
+};
+
+async function loadBrowse(more=false) {
+  const request=++S.browseRequest;
+  S.browseLoading=true;S.browseErr=null;
+  const f=S.browseFilters;
+  const params=new URLSearchParams({category:f.category,cuisine:f.cuisine,minutes:f.minutes,fridge:f.fridge?'1':'0',q:f.q,offset:more?String(S.browse?.next_offset||0):'0'});
+  if(S.cur==='A2')render(true);
+  try{const result=await api('/api/browse?'+params);if(request!==S.browseRequest)return;S.browse=more&&S.browse?{...result,recipes:[...S.browse.recipes,...result.recipes.filter(r=>!S.browse.recipes.some(old=>old.recipe_id===r.recipe_id))]}:result;}
+  catch(e){if(request===S.browseRequest)S.browseErr=e.message;}
+  finally{if(request===S.browseRequest){S.browseLoading=false;if(S.cur==='A2')render(true);}}
+}
 
 /* A3·A4 대화 */
 const modsOf = id => S.mods[id] || (S.mods[id] = {});
@@ -936,11 +954,15 @@ function render(keep) {
   const sc = $('[data-sc]', app), y = keep && sc ? sc.scrollTop : 0;
   const question = keep && sc?.id === 'chatsc' ? $('.chat-turn:last-child .u', sc) : null;
   const questionTop = question ? question.getBoundingClientRect().top - sc.getBoundingClientRect().top : null;
+  const browseFocus = S.cur==='A2'&&document.activeElement?.id==='browse-query'?document.activeElement.selectionStart:null;
+  const browseLeft=$('.browse-categories',app)?.scrollLeft;
   const categoryLeft = $('#ingredient-categories', app)?.scrollLeft;
   const setupScreen = ['O1', 'O5', 'C2'].includes(S.cur);
   app.classList.toggle('signup-screen', setupScreen || (!S.user && ['C1', 'L2'].includes(S.cur)));
   app.setAttribute('translate', setupScreen || (!S.user && ['C1', 'L2'].includes(S.cur)) ? 'no' : 'yes');
   app.innerHTML = F[S.cur](); app.dataset.screen = S.cur;
+  if(browseFocus!==null){const input=$('#browse-query',app);input?.focus({preventScroll:true});input?.setSelectionRange(browseFocus,browseFocus);}
+  const browseRow=$('.browse-categories',app);if(browseRow){browseRow.scrollLeft=browseLeft??Math.max(0,($('.browse-category[aria-pressed=true]',browseRow)?.offsetLeft||0)-browseRow.offsetLeft-12);}
   const n = $('[data-sc]', app); if (n) n.scrollTop = y;
   if (S.cur === 'B3') {
     const row = $('#ingredient-categories', app);
@@ -988,7 +1010,7 @@ function go(id) {
   S.cur = id;
   if (id === 'A7') speakStep();
   render();
-  if (id === 'A2' && !S.home) loadHome();
+  if (id === 'A2') loadBrowse();
   if (id === 'B4' && !S.home) load('/api/home', 'home', 'A2').catch(() => {});
   if (id === 'B7' && S.user) load('/api/book', 'book', 'B7').catch(e => toast(e.message));
   if (id === 'C3' && S.histTab === 'cooked') load('/api/history', 'history', 'C3').catch(e => toast(e.message));
@@ -1189,6 +1211,11 @@ async function login(path) {
 /* ---------- 동작 ---------- */
 let pendingLanguage = Promise.resolve();
 const A = {
+  browseCategory(d){S.browseFilters.category=d.code;loadBrowse();},
+  browseFridge(){S.browseFilters.fridge=!S.browseFilters.fridge;loadBrowse();},
+  reloadBrowse(){loadBrowse();},
+  browseMore(){if(!S.browseLoading)loadBrowse(true);},
+  browseReset(){S.browseFilters={category:'all',cuisine:'all',minutes:'0',fridge:false,q:''};loadBrowse();},
   recentChats(d, trigger) { showRecentChats(trigger); },
   closeRecentChats() { closeRecentChats(); },
   newChat() { if(S.busy)return;closeRecentChats();S.chat=[];S.chatId=null;S.chatBefore=null;go('A3');$('#fq')?.focus(); },
@@ -1350,7 +1377,7 @@ const A = {
   hsearch(d) { const q = I18N.t(searches()[+d.i].q); go('A1'); $('#q').value = q; $('#q').focus(); },
 };
 document.addEventListener('click', e => { const t = e.target.closest('[data-act],[data-go]'); if (!t || t.disabled || !app.contains(t)) return; t.dataset.act ? A[t.dataset.act](t.dataset, t) : go(t.dataset.go); });
-document.addEventListener('submit', e => { const f = e.target.dataset.form; if (!f) return; e.preventDefault();
+document.addEventListener('submit', e => { if(e.target.dataset.form==='browse'){e.preventDefault();S.browseFilters.q=$('#browse-query').value.trim();loadBrowse();return;} const f = e.target.dataset.form; if (!f) return; e.preventDefault();
   if (f === 'home') ask($('#q').value);
   if (f === 'follow') ask($('#fq').value);
   if (f === 'cook') { const q = $('#cq').value.trim(); if (q && !S.busy) send(S.cook.qa, q, S.cook.r, 'A6'); }
@@ -1371,7 +1398,7 @@ document.addEventListener('input', e => { const d = e.target.dataset;
   }
   if (d.in) S.draft[d.in] = e.target.value; if (e.target.id === 'ing4') renderSug();
   if (e.target.id === 'fb' && e.target.value.trim() && !S.cook.save) { S.cook.save = true; S.cook.note = e.target.value; const at = e.target.selectionStart; render(true); $('#fb').focus(); $('#fb').setSelectionRange(at, at); } });
-document.addEventListener('change', e => { const n = e.target.dataset.usedunit;
+document.addEventListener('change', e => { if(e.target.id==='browse-cuisine'||e.target.id==='browse-minutes'){S.browseFilters[e.target.id==='browse-cuisine'?'cuisine':'minutes']=e.target.value;loadBrowse();return;} const n = e.target.dataset.usedunit;
   if (n) { const u = S.cook.used[n]; u.amount = inUnit(u.amount, u.unit, e.target.value); u.unit = e.target.value; if ($('#fb')) S.cook.note = $('#fb').value; render(true); return; }
   const c = e.target.dataset.cuisine; if (c) { const v = +e.target.value; v ? S.draft.cuisines[c] = v : delete S.draft.cuisines[c]; } });
 document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('prep') && S.cook) S.cook.prepOpen = e.target.open; }, true);

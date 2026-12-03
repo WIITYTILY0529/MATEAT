@@ -32,6 +32,9 @@ class TimeDisplayTest(unittest.TestCase):
 
     def test_projection_is_cached_and_requests_only_display_fields(self):
         rows = [{'recipe_id': 'r', 'estimate': {'status': 'estimated'}}, {'recipe_id': 'other', 'estimate': {}}]
-        with patch.object(recipe_store, 'query_all', return_value=rows) as query:
+        recipe_store.time_display_batch.cache_clear()
+        with patch.object(recipe_store, 'query', return_value=rows) as query:
             self.assertEqual(recipe_store.recipe_time_displays(['r']), {'r': {'status': 'estimated'}})
-        query.assert_called_once_with('recipe_time_display', 'recipe_id,estimate', 'recipe_id')
+        self.assertEqual(query.call_args.args[0], 'recipe_time_display')
+        self.assertIn('recipe_id=in.', query.call_args.args[1])
+        self.assertIn('select=recipe_id,estimate', query.call_args.args[1])

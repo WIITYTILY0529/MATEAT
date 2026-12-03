@@ -20,6 +20,7 @@ from .onboarding import KEY as ONBOARDING_KEY, pending_setup, restriction_choice
 from .preferences import CUISINES, validate_preferences
 from .session import sessions
 from . import speech, chat_store
+from .browse import browse
 from .translate import answer_to_english, to_korean, translate_texts
 from . import user_store
 from .user_store import UserStoreError
@@ -153,6 +154,10 @@ class DemoHandler(BaseHTTPRequestHandler):
                 return self.respond(200, chat_store.get_thread(self.session(), query.get("id", [""])[0], int(before) if before else None))
             if url.path == "/api/me":
                 return self.respond(200, self.account(self.session()))
+            if url.path == "/api/browse":
+                params={k:v[0] for k,v in parse_qs(url.query).items()}
+                with recipe_catalog(home=True):
+                    return self.respond(200,browse(self.session(),params))
             if url.path == "/api/home":
                 session = self.session()
                 with recipe_catalog(home=True):

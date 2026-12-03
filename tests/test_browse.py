@@ -1,0 +1,38 @@
+import copy
+import unittest
+from unittest.mock import patch
+from mateat import browse as module
+from mateat.errors import InputError
+
+
+def row(rid,known=False,minutes=None,present=0):
+    return {'recipe_id':rid,'recipe_name':rid,'time':{'time_known':known,'minutes':minutes},'fridge':{'present':present,'total':5}}
+
+class BrowseTests(unittest.TestCase):
+    def test_filters_all_recipes_not_just_the_first_home_page(self):
+        rows=[row('rice'+str(n)) for n in range(35)]+[row('last-noodle')]
+        facets={r['recipe_id']:{'dish_type_code':'rice','cuisine_code':'korean'} for r in rows};facets['last-noodle']['dish_type_code']='noodles'
+        with patch.object(module,'home_rows',return_value=rows),patch.object(module,'browse_categories',return_value=facets),patch.object(module,'add_time_displays',side_effect=lambda r:r):
+            result=module.browse(None,{'category':'noodles','cuisine':'korean'})
+        self.assertEqual(result['total'],1);self.assertEqual(result['recipes'][0]['recipe_id'],'last-noodle')
+
+    def test_time_filter_uses_confirmed_total_or_estimated_upper_bound_and_does_not_sum_waits(self):
+        rows=[row('source',True,15),row('estimate'),row('too-slow'),row('missing')]
+        ranges={'estimate':{'max':30},'too-slow':{'min':10,'max':40}}
+        with patch.object(module,'home_rows',return_value=rows),patch.object(module,'browse_categories',return_value={}),patch.object(module,'browse_time_ranges',return_value=ranges),patch.object(module,'add_time_displays',side_effect=lambda r:r):
+            result=module.browse(None,{'minutes':'30'})
+        self.assertEqual([r['recipe_id'] for r in result['recipes']],['source','estimate'])
+
+    def test_pagination_and_fridge_priority_keep_stable_recipe_order(self):
+        rows=[row('r'+str(n),present=n%5) for n in range(30)]
+        with patch.object(module,'home_rows',return_value=rows),patch.object(module,'browse_categories',return_value={}),patch.object(module,'add_time_displays',side_effect=lambda r:r):
+            first=module.browse(None,{'fridge':'1'});second=module.browse(None,{'fridge':'1','offset':'24'})
+        self.assertEqual(first['total'],30);self.assertEqual(len(first['recipes']),24);self.assertTrue(first['has_more']);self.assertFalse(second['has_more'])
+        self.assertEqual(first['recipes'][0]['fridge']['present'],4)
+        self.assertEqual(len({r['recipe_id'] for r in first['recipes']+second['recipes']}),30)
+
+    def test_invalid_filters_rejected_before_database_queries(self):
+        for data in [{'category':'injected'},{'cuisine':'wrong'},{'minutes':'-1'},{'offset':'-1'},{'q':'x'*81},{'fridge':'true'}]:
+            with self.assertRaises(InputError):module.browse(None,data)
+
+if __name__=='__main__':unittest.main()

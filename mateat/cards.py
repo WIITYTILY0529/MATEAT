@@ -101,7 +101,7 @@ def add_search_metrics(cards, candidate_ids):
             }
 
 
-def home(session):
+def home_rows(session):
     """홈 추천: 알레르기·식단에 맞지 않는 것을 빼고, 내 설정 점수 → 공감 수 순입니다."""
     profile, diet = session.user_profile, session.diet
     limit = {"15분 이내": 15, "30분 이내": 30}.get(profile.get("time"))
@@ -121,6 +121,7 @@ def home(session):
                                    recipe.get("category") or "", recipe.get("cuisine") or ""]))
         likes_food = any(item in text for item in liked)
         match = compare_recipe_to_fridge(recipe["recipe_id"], fridge=session.fridge) if session.signed_in else None
+        row["fridge"] = match
         share = match["present"] / match["total"] if match and match["total"] else 0
         fits_time = bool(limit and known and minutes <= limit)
         favorite = recipe["recipe_id"] in session.favorites
@@ -139,4 +140,7 @@ def home(session):
                         [row["category"] or "네이버 블로그 레시피", "sand"])
         rows.append((score, row["likes"] or 0, row))
     rows.sort(key=lambda item: (-item[0], -item[1]))
-    return add_time_displays([row for _, _, row in rows[:HOME_LIMIT]])
+    return [row for _, _, row in rows]
+
+def home(session):
+    return add_time_displays(home_rows(session)[:HOME_LIMIT])

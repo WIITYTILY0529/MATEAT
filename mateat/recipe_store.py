@@ -245,14 +245,26 @@ def recipe_blogger_citations(ids) -> dict[str, int]:
     return counts
 
 
+@lru_cache(maxsize=128)
+def time_display_batch(ids, cache_window):
+    return query('recipe_time_display', f'select=recipe_id,estimate&order=recipe_id&recipe_id={in_filter(ids)}')
+
+
 def recipe_time_displays(ids) -> dict[str, dict]:
-    """공개 가능한 화면용 시간만 읽습니다. RLS가 변경된 원본의 이전 추정값을 숨깁니다."""
-    wanted = set(ids)
-    if not wanted:
-        return {}
-    return {row['recipe_id']: row['estimate'] for row in
-            query_all('recipe_time_display', 'recipe_id,estimate', 'recipe_id')
-            if row['recipe_id'] in wanted and isinstance(row.get('estimate'), dict)}
+    """Fetch only visible cards; do not download all estimation evidence for every list."""
+    wanted = sorted(set(ids))
+    rows = []
+    for start in range(0, len(wanted), 50):
+        rows.extend(time_display_batch(tuple(wanted[start:start+50]), int(time.monotonic()//CACHE_SECONDS)))
+    return {r['recipe_id']:r['estimate'] for r in rows if r['recipe_id'] in wanted and isinstance(r.get('estimate'),dict)}
+
+
+def browse_categories():
+    return {r['recipe_id']: r for r in query_all('recipe_browse_categories','recipe_id,cuisine_code,dish_type_code','recipe_id')}
+
+
+def browse_time_ranges():
+    return {r['recipe_id']:r for r in query_all('recipe_time_display','recipe_id,min:estimate->cooking_minutes_min,max:estimate->cooking_minutes_max','recipe_id')}
 
 
 def list_recipe(recipe_id: str) -> list[dict]:
