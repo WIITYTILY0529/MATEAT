@@ -780,7 +780,6 @@ html[lang=en] .a1>.sub{font-size:clamp(9px,2.6vw,12px)}
 .profile-photo{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
 .profile-photo-editor{display:flex;align-items:center;gap:14px}
 .profile-photo-editor>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-#setup-time-editor[hidden]{display:none}
 #setup-time-editor{align-items:center;gap:8px;margin-top:10px}
 #setup-time-editor span{white-space:nowrap;color:var(--f-sub);font-size:13px}
 
@@ -806,3 +805,10 @@ html[lang=en] .a1>.sub{font-size:clamp(9px,2.6vw,12px)}
 /* Common top inset for app screens; signup retains its own status/header layout. */
 .phone:not(.signup-screen):not([data-screen="S0"]){padding-top:var(--screen-top-gap,10px)}
 .phone>.topbar,.phone>.hd{flex-shrink:0}
+
+.cuis.profile-cuisine-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.cuis.profile-cuisine-grid label{flex-direction:column;align-items:stretch;gap:8px;text-align:center;min-width:0;font-size:13px}
+.cuis.profile-cuisine-grid .inp{width:100%;min-width:0;height:44px;padding:0 6px;font-size:16px}
+.profile-cuisine-grid input::-webkit-inner-spin-button{opacity:1}
+#setup-time-editor .inp{flex:1;min-width:0}
+#setup-time-editor .btn{flex-shrink:0}

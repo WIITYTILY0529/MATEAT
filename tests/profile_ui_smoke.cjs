@@ -4,7 +4,7 @@ const element={style:{setProperty(){}},classList:{toggle(){}},setAttribute(){},q
 const handlers={};
 const context={handlers,assert,console,Blob,URL,URLSearchParams,sessionStorage:storage,localStorage:storage,window:{},navigator:{},Audio:class{addEventListener(){}},document:{querySelector:()=>element,querySelectorAll:()=>[],addEventListener(type,fn){handlers[type]=fn;},documentElement:element},addEventListener(){},I18N:{lang:'ko',t:s=>s,back:s=>s},setTimeout(){},clearTimeout(){},clearInterval(){}};
 vm.createContext(context);
-let source=fs.readFileSync('mateat/assets/app.js','utf8');source=source.replace(/addEventListener\('resize', fit\);[\s\S]*?(?=function previewCustomTime)/,'');
+let source=fs.readFileSync('mateat/assets/app.js','utf8');source=source.replace(/addEventListener\('resize', fit\);[\s\S]*?(?=function updateSetupCuisine)/,'');
 vm.runInContext(source,context);
 vm.runInContext(`
 S.user={username:'test',profile:{name:'미나',exp:'초보',time:'45분 이내',time_options:['45분 이내'],diet:[],allergy:[]},preferred_foods:[],disliked_ingredients:[],cuisines:{},onboarding:{step:1,draft:{}}};
@@ -21,6 +21,16 @@ assert(settings.includes('data-setup-cuisine="한식"'));
 assert.equal((settings.match(/id="setup-name"/g)||[]).length,1);
 
 assert(settings.includes('1시간 이내'));
+assert(settings.includes('profile-cuisine-grid'));
+assert(settings.includes('type="number" min="0" max="5" step="1"'));
+assert(!settings.includes('<select'));
+assert(!settings.includes('setup-time-open'));
+assert(settings.includes('data-act="setup-time-add"'));
+assert(settings.indexOf('id="setup-custom-minutes"')<settings.indexOf('data-act="setup-time-add"'));
+assert(settings.includes('상관 없음'));
+assert(settings.indexOf('id="setup-name"')<settings.indexOf('data-single="gender"'));
+assert(settings.indexOf('data-single="gender"')<settings.indexOf('data-single="exp"'));
+
 assert(!settings.includes('<path d="<path'));
 assert(settings.includes('<path d="M6 6l12 12M18 6L6 18"'));
 assert(!settings.includes('data-value="Vegan"'));
@@ -51,8 +61,12 @@ vm.runInContext(`(async()=>{
  S.user={disliked_ingredients:['기존재료'],cuisines:{'한식':1}};
  S.setupDraft=setupFields({name:'미나',exp:'초보',pref:['파스타'],disliked:['오이','생강'],cuisines:{'한식':5,'양식':2},gender:'여성',age:'30대',household:'2인',diet:[],allergy:[],time:'60분 이내'});
  S.cuisines=['한식','양식'];
- handlers.change({target:{id:'',dataset:{setupCuisine:'한식'},value:'0'}});assert(!('한식' in S.setupDraft.cuisines));
- handlers.change({target:{id:'',dataset:{setupCuisine:'한식'},value:'5'}});assert.equal(S.setupDraft.cuisines['한식'],5);
+ const scoreInput={id:'',dataset:{setupCuisine:'한식'},value:'0',setCustomValidity(message){this.error=message;}};handlers.change({target:scoreInput});assert(!('한식' in S.setupDraft.cuisines));
+ scoreInput.value='5';handlers.change({target:scoreInput});assert.equal(S.setupDraft.cuisines['한식'],5);
+ for(const invalid of ['6','-1','2.5','abc']){scoreInput.value=invalid;handlers.input({target:scoreInput});assert(scoreInput.error);assert.equal(S.setupDraft.cuisines['한식'],5);}
+ scoreInput.value='4';handlers.input({target:scoreInput});assert.equal(scoreInput.error,'');assert.equal(S.setupDraft.cuisines['한식'],4);
+ scoreInput.value='5';handlers.change({target:scoreInput});
+
  editSetup('setup-single',{single:'gender',value:'여성'});assert.equal(S.setupDraft.gender,'');
  editSetup('setup-single',{single:'gender',value:'여성'});
  let captured;api=async(path,data)=>{assert.equal(path,'/api/profile');captured=data;return {};};applyAccount=()=>{};go=()=>{};
