@@ -120,9 +120,9 @@ const fmt = text => text.replace(/^#{1,6}\s+(.+)$/gm, (_, t) => '**' + t.replace
 const noteMissing = row => { for (const n of (row && row.missing) || []) missing.add(n); };
 
 /* ---------- 공통 조각 ---------- */
-const tabs = a => `<div class="topbar"><span class="sp"></span><div class="tabs"><button class="tab ${a === 'A' ? 'on' : ''}" data-go="A1">AEO</button><button class="tab ${a === 'B' ? 'on' : ''}" data-go="B1">내 냉장고</button></div><button class="sp langb" data-act="lang" aria-label="한국어·영어 바꾸기" translate="no"><span class="ko">EN</span><span class="en">한</span></button></div>`;
+const tabs = a => `<div class="topbar"><span class="sp"></span><div class="tabs"><button class="tab ${a === 'A' ? 'on' : ''}" data-go="A1">Chat</button><button class="tab ${a === 'B' ? 'on' : ''}" data-go="B1">내 냉장고</button></div><button class="sp langb" data-act="lang" aria-label="한국어·영어 바꾸기" translate="no"><span class="ko">EN</span><span class="en">한</span></button></div>`;
 const langSeg = () => `<div class="segf langs" role="group" aria-label="언어">${[['ko', '한국어'], ['en', 'English']].map(([v, l]) => `<button data-act="lang" data-v="${v}" translate="no" lang="${v}">${l}</button>`).join('')}</div>`;
-const nav = a => `<nav class="nav" aria-label="메인 메뉴">${[['A1', 'AEO', 'aeo'], ['B1', '내 냉장고', 'fridge'], ['B7', '레시피북', 'book'], ['C1', '프로필', 'user']].map(([id, l, ic]) => `<button class="${a === id ? 'on' : ''}" data-go="${id}" ${a === id ? 'aria-current="page"' : ''}><span>${svg(P[ic], 20)}</span>${l}</button>`).join('')}</nav>`;
+const nav = a => `<nav class="nav" aria-label="메인 메뉴">${[['A1', 'Chat', 'aeo'], ['B1', '내 냉장고', 'fridge'], ['B7', '레시피북', 'book'], ['C1', '프로필', 'user']].map(([id, l, ic]) => `<button class="${a === id ? 'on' : ''}" data-go="${id}" ${a === id ? 'aria-current="page"' : ''}><span>${svg(P[ic], 20)}</span>${l}</button>`).join('')}</nav>`;
 const hd = (t, back, right = '') => `<div class="hd"><button class="ib" data-go="${back}" aria-label="뒤로">${svg(P.back)}</button><h4>${esc(t)}</h4>${right}</div>`;
 const fchip = () => `<button class="fchip ${S.fridgeOn ? 'on' : 'off'}" data-act="toggleFridge" aria-pressed="${S.fridgeOn}">내 냉장고: ${S.fridgeOn ? 'ON' : 'OFF'}</button>`;
 const emp = (t, s, extra = '') => `<div class="emp"><b>${t}</b>${s}${extra}</div>`;
@@ -216,7 +216,7 @@ function recipeCard(r, ti) {
   </div></div>${missingCards(r)}<button class="btn pri" data-act="select" ${key}>이 레시피 선택</button>`;
 }
 function turnHTML(t, i) {
-  const label = `<span class="aib">${svg(P.aeo, 13)} MATEat AI · ${t.fridge ? '내 냉장고와 비교' : '네이버 메이트 레시피 데이터'}</span>`;
+  const label = `<span class="aib">${svg(P.aeo, 13)} <span>MATEAT AI · <span>${t.fridge ? '내 냉장고와 비교' : '네이버 메이트 레시피 데이터'}</span></span></span>`;
   let ai;
   if (t.wait) ai = `<div class="am wait">레시피를 찾고 있어요<span class="dots"><i></i><i></i><i></i></span></div>`;
   else if (t.err) ai = `<div class="am err">${esc(t.err)}</div><button class="btn sm2 retry" data-act="retry" data-i="${i}">다시 보내기</button>`;
@@ -246,7 +246,7 @@ function turnHTML(t, i) {
   }
   return `<div class="u">${esc(t.q)}</div><div class="ai">${label}${ai}</div>`;
 }
-F.A3 = () => `${hd('MATEat', 'A1', fchip())}
+F.A3 = () => `${hd('MATEAT', 'A1', fchip())}
 <div class="sc" data-sc id="chatsc"><div class="chat">${S.chat.map(turnHTML).join('') || '<p class="welcome">궁금한 요리를 물어보세요.</p>'}</div></div>
 <div class="dock">${askBar('fq', 'follow', '이어서 물어보세요')}</div>`;
 
@@ -718,7 +718,7 @@ const SETUP_EXP=['Beginner','Intermediate','Advanced'], SETUP_TIMES=['Any','15 m
 const emptySetup = () => ({name:'', exp:'', pref:[], diet:[], allergy:[], avail:[], time:'', other:'', none:{diet:false, allergy:false}});
 const setupKo = {
   Back:'이전 단계', 'Save &amp; exit':'저장하고 나가기', 'Skip setup':'설정 건너뛰기', 'Skip this step':'이 단계만 건너뛰기',
-  Continue:'계속', 'Complete setup':'설정 완료', 'Go to AEO':'AEO 시작하기', 'Profile setup complete':'프로필 설정 완료',
+  Continue:'계속', 'Complete setup':'설정 완료', 'Go to Chat':'Chat 시작하기', 'Profile setup complete':'프로필 설정 완료',
   Name:'이름', Required:'필수', Optional:'선택', 'Optional · Select all that apply':'선택 · 여러 개 선택 가능',
   'What should we call you?':'어떻게 불러 드릴까요?', 'Please enter your name to continue.':'계속하려면 이름을 입력해 주세요.',
   'Cooking experience':'요리 경험', 'I’m just getting started':'요리를 막 시작했어요',
@@ -748,7 +748,7 @@ const setupKo = {
   'Your tastes, dietary needs and kitchen preferences are ready for your first visit.':'취향과 식단, 보유 재료는 프로필 설정에서 수정할 수 있어요.',
   'Welcome back.':'다시 오셨네요.', 'Your progress is saved.':'설정 진행 내용을 저장했어요.',
   'New member':'신규 회원', 'Log in &amp; resume setup':'로그인하고 설정 이어하기',
-  'Profile Settings':'프로필 설정', 'Back to AEO':'AEO로 돌아가기', 'Save changes':'변경 사항 저장', Cancel:'취소', 'More profile settings':'추가 프로필 설정',
+  'Profile Settings':'프로필 설정', 'Back to Chat':'Chat으로 돌아가기', 'Save changes':'변경 사항 저장', Cancel:'취소', 'More profile settings':'추가 프로필 설정',
   'What kinds of recipes do you enjoy?':'어떤 레시피를 좋아하세요?',
   'Recipes that do not fit are hidden from your recommendations.':'식단에 맞지 않는 레시피는 추천에서 제외돼요.',
   'Recipes containing these are removed from your recommendations.':'선택한 알레르기 재료가 든 레시피는 추천에서 제외돼요.',
@@ -778,8 +778,8 @@ function renderSetup(step, draft, error) {
   F.O2=()=>`${head(2,'O1')}<div class="sc" data-sc><div class="onbody">${title('Your cooking style','What sounds good<br>to you?','Tell us what you enjoy and how much time you have.')}${chips('pref','Cooking preferences','Choose the recipes you’d like to see more often.')}${time()}<div class="notice">${svg(icons.heart)}<span>${t('Your tastes help us find your next everyday favorite.')}</span></div></div></div>${dock('Continue')}`;
   F.O3=()=>`${head(3,'O2')}<div class="sc" data-sc><div class="onbody">${title('Made for your needs','What works<br>for your plate?','Share any dietary restrictions and ingredients you need to avoid.')}${chips('diet','Dietary restrictions','Help us recommend recipes that fit your diet.')}${chips('allergy','Allergies','Tell us which ingredients to exclude.')}<div class="notice allergy">${svg(icons.shield)}<span>${t('We’ll use these choices to filter recommendations. Always check recipe ingredients yourself.')}</span></div></div></div>${dock('Continue')}`;
   F.O4=()=>`${head(4,'O3')}<div class="sc" data-sc><div class="onbody">${title('Your kitchen, your way','Start with what<br>you already have.','Add a few ingredients and any final preferences. You can fine-tune these later.')}${chips('avail','Available ingredients','We’ll prioritize recipes that use these ingredients.')}${otherfield()}<div class="notice">${svg(icons.leaf)}<span>${t('A little less food waste.<br>A little more possibility.')}</span></div></div></div>${dock('Complete setup')}`;
-  F.O6=()=>{const d=draft;return `${head(5)}<div class="sc" data-sc><div class="onbody success"><div class="success-icon">${svg(icons.check,36)}</div>${title('You’re all set',I18N.lang === 'ko' ? `${esc(d.name)}님,<br>환영해요!` : `Welcome to your<br>kitchen${d.name?', '+esc(d.name):''}.`,'Your profile is ready. Let’s make everyday cooking a little more you.')}<span class="saved-badge">${svg(icons.check,15)}${t('Profile setup complete')}</span><div class="profile-tile"><span class="avatar">${esc((d.name.trim()[0]||'M').toUpperCase())}</span><div><b translate="no">${esc(d.name || t('Your name'))}</b><p>${esc(d.exp ? (I18N.lang === 'ko' ? '요리 경험 · ' + SEG.exp[SETUP_EXP.indexOf(d.exp)] : d.exp + ' cook') : t('Your cooking journey starts here'))}</p></div></div><div class="mini-overview"><h3>${t('A profile that grows with you')}</h3><p>${t('Your tastes, dietary needs and kitchen preferences are ready for your first visit.')}</p></div></div></div><div class="dock"><button class="btn pri" data-act="setup-home">${t('Go to AEO')}</button></div>`};
-  if (step === 'settings') return `${signupStatus()}<div class="hd auth-heading"><button class="ib" data-go="A1" aria-label="${t('Back to AEO')}">${svg(icons.back)}</button><h4>${t('Profile Settings')}</h4>${languageButton()}</div>
+  F.O6=()=>{const d=draft;return `${head(5)}<div class="sc" data-sc><div class="onbody success"><div class="success-icon">${svg(icons.check,36)}</div>${title('You’re all set',I18N.lang === 'ko' ? `${esc(d.name)}님,<br>환영해요!` : `Welcome to your<br>kitchen${d.name?', '+esc(d.name):''}.`,'Your profile is ready. Let’s make everyday cooking a little more you.')}<span class="saved-badge">${svg(icons.check,15)}${t('Profile setup complete')}</span><div class="profile-tile"><span class="avatar">${esc((d.name.trim()[0]||'M').toUpperCase())}</span><div><b translate="no">${esc(d.name || t('Your name'))}</b><p>${esc(d.exp ? (I18N.lang === 'ko' ? '요리 경험 · ' + SEG.exp[SETUP_EXP.indexOf(d.exp)] : d.exp + ' cook') : t('Your cooking journey starts here'))}</p></div></div><div class="mini-overview"><h3>${t('A profile that grows with you')}</h3><p>${t('Your tastes, dietary needs and kitchen preferences are ready for your first visit.')}</p></div></div></div><div class="dock"><button class="btn pri" data-act="setup-home">${t('Go to Chat')}</button></div>`};
+  if (step === 'settings') return `${signupStatus()}<div class="hd auth-heading"><button class="ib" data-go="A1" aria-label="${t('Back to Chat')}">${svg(icons.back)}</button><h4>${t('Profile Settings')}</h4>${languageButton()}</div>
     <div class="sc" data-sc><div class="pform">${namefield()}${experience()}
     ${chips('pref','Cooking preferences','What kinds of recipes do you enjoy?')}
     ${chips('diet','Dietary restrictions','Recipes that do not fit are hidden from your recommendations.')}
