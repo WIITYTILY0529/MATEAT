@@ -260,11 +260,7 @@ def recipe_time_displays(ids) -> dict[str, dict]:
 
 
 def browse_categories():
-    return {r['recipe_id']: r for r in query_all('recipe_browse_categories','recipe_id,cuisine_code,dish_type_code','recipe_id')}
-
-
-def browse_time_ranges():
-    return {r['recipe_id']:r for r in query_all('recipe_time_display','recipe_id,min:estimate->cooking_minutes_min,max:estimate->cooking_minutes_max','recipe_id')}
+    return {r['recipe_id']: r for r in query_all('recipe_browse_categories','recipe_id,cuisine_code,dish_type_code,estimated_cooking_min,estimated_cooking_max','recipe_id',page_size=1000)}
 
 
 def list_recipe(recipe_id: str) -> list[dict]:

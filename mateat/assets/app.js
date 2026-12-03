@@ -255,14 +255,15 @@ F.A2 = () => {
   const d=S.browse,f=S.browseFilters,cat=d?.categories.find(c=>c.code===f.category);
   const title=f.category==='all'?(f.cuisine==='all'&&f.minutes==='0'&&!f.q?'당신을 위한 추천':'조건에 맞는 레시피'):(cat?.label||'선택한 요리')+' 레시피';
   return `${tabs('A')}
+    <div class="browse-intro"><div class="browse-heading"><div><p class="eyebrow">${f.category==='all'?'FOR YOU':'EXPLORE'}</p><h3 class="h2">${esc(title)}</h3></div><span>${d&&!S.browseLoading?d.total.toLocaleString()+'개':''}</span></div>
+    <p class="note">${f.minutes!=='0'?'AI 예상시간은 범위의 최대값 기준이며 별도 대기는 제외해요.':f.fridge?'내 냉장고의 재료 충족률이 높은 순서로 보여드려요.':'프로필과 요리 취향을 반영해 골랐어요. 카드를 눌러 바로 확인하세요.'}</p>
+
+</div>
   <form class="browse-search" data-form="browse">${svg(P.search,18)}<input id="browse-query" type="text" aria-label="레시피 이름 검색" placeholder="어떤 요리가 생각나세요?" maxlength="80" value="${esc(f.q)}"><button class="ib" type="submit" aria-label="레시피 찾기">${svg(P.search,18)}</button></form>
   <div class="sc browse-scroll" data-sc>
     <div class="browse-categories" aria-label="요리 카테고리">${(d?.categories||[]).map(c=>`<button class="browse-category" data-act="browseCategory" data-code="${esc(c.code)}" aria-pressed="${f.category===c.code}"><span aria-hidden="true">${c.emoji}</span><small>${esc(c.label)}</small></button>`).join('')}</div>
-    <p class="browse-swipe">카테고리를 옆으로 넘겨 더 찾아보세요 →</p>
-    <div class="browse-filters"><select id="browse-cuisine" aria-label="음식 문화">${Object.entries(d?.cuisines||{all:'모든 음식 문화'}).map(([code,label])=>`<option value="${esc(code)}" ${f.cuisine===code?'selected':''}>${esc(label)}</option>`).join('')}</select><select id="browse-minutes" aria-label="조리시간"><option value="0">시간 전체</option>${[15,30,60].map(n=>`<option value="${n}" ${f.minutes===String(n)?'selected':''}>${n}분 이내</option>`).join('')}</select><button data-act="browseFridge" aria-pressed="${f.fridge}">${svg(P.fridge,13)} 내 재료 우선</button></div>
-    <div class="browse-body"><div class="browse-heading"><div><p class="eyebrow">${f.category==='all'?'FOR YOU':'EXPLORE'}</p><h3 class="h2">${esc(title)}</h3></div><span>${d&&!S.browseLoading?d.total.toLocaleString()+'개':''}</span></div>
-    <p class="note">${f.minutes!=='0'?'AI 예상시간은 범위의 최대값 기준이며 별도 대기는 제외해요.':f.fridge?'내 냉장고의 재료 충족률이 높은 순서로 보여드려요.':'프로필과 요리 취향을 반영해 골랐어요. 카드를 눌러 바로 확인하세요.'}</p>
-    ${filterLine()}
+    <div class="browse-filters"><select id="browse-cuisine" aria-label="음식 문화">${Object.entries(d?.cuisines||{all:'모든 음식 문화'}).map(([code,label])=>`<option value="${esc(code)}" ${f.cuisine===code?'selected':''}>${esc(label)}</option>`).join('')}</select><select id="browse-minutes" aria-label="조리시간"><option value="0">시간 전체</option>${[15,30,60].map(n=>`<option value="${n}" ${f.minutes===String(n)?'selected':''}>${n}분 이내</option>`).join('')}</select><button data-act="browseFridge" aria-pressed="${f.fridge}">${svg(P.fridge,13)} 내 재료 우선</button>${S.user?`<button data-go="C2" aria-label="내 프로필 수정">${svg(P.user,13)} 내 프로필 적용</button>`:''}</div>
+    <div class="browse-body">
     ${S.browseErr?emp('레시피를 불러오지 못했어요',esc(S.browseErr),'<br><button class="btn sm2" data-act="reloadBrowse">다시 불러오기</button>'):S.browseLoading&&!d?emp('불러오는 중','레시피 분류와 목록을 가져오고 있어요.'):d?`${S.browseLoading?'<p class="note" role="status">목록을 갱신하고 있어요.</p>':''}<div class="browse-grid" ${S.browseLoading?'aria-busy="true"':''}>${d.recipes.map(browseCard).join('')||emp('조건에 맞는 레시피가 없어요','카테고리나 필터를 바꿔보세요.','<br><button class="btn sm2" data-act="browseReset">필터 초기화</button>')}</div>${d.has_more?`<button class="btn browse-more" data-act="browseMore" ${S.browseLoading?'disabled':''}>레시피 더 보기</button>`:''}`:''}
     </div></div>${nav('A1')}`;
 };
