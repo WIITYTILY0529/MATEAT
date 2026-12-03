@@ -141,6 +141,9 @@ def search_result_rank(row, args, session, fridge_match):
     if fridge_match is not None:
         total = fridge_match["total"] or 1
         personal = (fridge_match["covered"] / total, fridge_match["present"] / total)
+        # 냉장고 모드에서는 같은 요리 중 재료 충족률을 시간 확인 여부보다 먼저 비교합니다.
+        engagement = recipe.get("engagement") or {}
+        return (exact, *personal, time_confirmed, engagement.get("likes") or 0, engagement.get("comments") or 0)
     else:
         favorite = bool(session.recipes.get(row["recipe_id"], {}).get("favorite"))
         personal = (cuisine_score(row["cuisine"], session.preferences) / 5, favorite)
