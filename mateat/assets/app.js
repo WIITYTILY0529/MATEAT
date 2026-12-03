@@ -619,7 +619,11 @@ ${S.sel ? `<form class="edit" data-form="editItem"><b>${esc(S.sel)}</b><input cl
 <div class="sc" data-sc><div class="fridge"><div class="lt"></div>${S.shelves.map(sh => `<div class="shelf">${sh.map(item).join('')}</div>`).join('')}</div><div style="height:8px"></div></div>
 <div class="bar"><button class="btn" data-act="customize">냉장고 꾸미기</button><button class="btn pri" data-go="B3">+ 재료 추가</button></div>`;
 F.B3 = () => `${hd('재료 추가', 'B2')}
-<div class="cats">${Object.keys(CATS).map(c => `<button class="pill ${c === S.cat ? 'on' : ''}" data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>
+<div class="cat-strip">
+  <button class="cat-arrow" data-act="scrollCats" data-dir="-1" aria-controls="ingredient-categories" aria-label="이전 카테고리 보기" disabled>${svg(P.chev, 18)}</button>
+  <div class="cats" id="ingredient-categories" role="group" aria-label="재료 카테고리">${Object.keys(CATS).map(c => `<button class="pill ${c === S.cat ? 'on' : ''}" data-act="cat" data-c="${c}" aria-pressed="${c === S.cat}">${c}</button>`).join('')}</div>
+  <button class="cat-arrow" data-act="scrollCats" data-dir="1" aria-controls="ingredient-categories" aria-label="다음 카테고리 보기">${svg(P.chev, 18)}</button>
+</div>
 <div class="sc" data-sc><div class="fg">${CATS[S.cat].map(n => { const have = !!itemOf(n); return `<div class="fc ${have ? 'have' : ''}"><span class="e">${icoFor(n)}</span><b>${esc(n)}</b><button data-act="addPick" data-n="${esc(n)}" aria-label="${esc(n)} ${have ? '수량 바꾸기' : '추가'}">${svg(have ? P.check : P.plus, 16)}</button></div>`; }).join('')}</div>
 <div style="padding:0 16px 16px"><button class="btn soft" style="width:100%" data-act="addPick" data-n="">찾는 재료가 없나요? 직접 입력하기</button></div></div>`;
 F.B4 = () => `${hd('새 재료 추가', 'B3')}
@@ -818,13 +822,35 @@ ${nav('C1')}`; };
 
 /* ---------- 그리기와 이동 ---------- */
 const app = $('#app');
+function syncCategoryArrows(row) {
+  row.previousElementSibling.disabled = row.scrollLeft <= 1;
+  row.nextElementSibling.disabled = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
+}
 function render(keep) {
   const sc = $('[data-sc]', app), y = keep && sc ? sc.scrollTop : 0;
+  const categoryLeft = $('#ingredient-categories', app)?.scrollLeft;
   const setupScreen = ['O1', 'O5', 'C2'].includes(S.cur);
   app.classList.toggle('signup-screen', setupScreen || (!S.user && ['C1', 'L2'].includes(S.cur)));
   app.setAttribute('translate', setupScreen || (!S.user && ['C1', 'L2'].includes(S.cur)) ? 'no' : 'yes');
   app.innerHTML = F[S.cur](); app.dataset.screen = S.cur;
   const n = $('[data-sc]', app); if (n) n.scrollTop = y;
+  if (S.cur === 'B3') {
+    const row = $('#ingredient-categories', app);
+    row.addEventListener('scroll', () => syncCategoryArrows(row), { passive: true });
+    row.addEventListener('wheel', event => {
+      if (event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+      const step = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? row.clientWidth : 1;
+      const before = row.scrollLeft;
+      row.scrollLeft += event.deltaY * step;
+      if (row.scrollLeft !== before) event.preventDefault();
+    }, { passive: false });
+    requestAnimationFrame(() => {
+      if (!row.isConnected) return;
+      if (categoryLeft === undefined) $('.pill.on', row).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      else row.scrollLeft = categoryLeft;
+      syncCategoryArrows(row);
+    });
+  }
   if (S.cur === 'A3' && !keep) showLastQuestion($('#chatsc'));
   if (S.cur === 'B4') renderSug();
 }
@@ -1152,7 +1178,12 @@ const A = {
   openBook(d) { S.bookTab = d.t; go('B7'); },
   bookTab(d) { S.bookTab = d.t; render(); },
   mark(d) { busy(async () => { S.book = (await api('/api/book', { recipe_id: d.r, action: d.m })).recipes; S.home = null; render(true); }); },
-  cat(d) { S.cat = d.c; render(); },
+  scrollCats(d) {
+    const row = $('#ingredient-categories', app);
+    row.scrollBy({ left: Number(d.dir) * row.clientWidth * .8,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  },
+  cat(d) { if (S.cat !== d.c) { S.cat = d.c; render(); $('.cats .pill.on', app).focus({ preventScroll: true }); } },
   addPick(d) { if (d.n && itemOf(d.n)) { go('B2'); S.sel = d.n; render(); } else { S.add = d.n; go('B4'); (S.add ? $('#amt') : $('#ing4')).focus(); } },
   pickSug(d) { $('#ing4').value = I18N.t(d.n); renderSug(); $('#amt').focus(); },
   removeItem() { changeItem({ action: 'delete', name: S.sel }, `${josa(S.sel, '을', '를')} 뺐어요`); },
@@ -1239,7 +1270,11 @@ document.addEventListener('pointerup', e => endDrag(e, true));
 document.addEventListener('pointercancel', e => endDrag(e, false));
 
 /* ---------- 시작 ---------- */
-const fit = () => document.documentElement.style.setProperty('--app-height', `${window.visualViewport ? visualViewport.height : innerHeight}px`);
+const fit = () => {
+  document.documentElement.style.setProperty('--app-height', `${window.visualViewport ? visualViewport.height : innerHeight}px`);
+  const row = $('#ingredient-categories', app);
+  if (row) syncCategoryArrows(row);
+};
 addEventListener('resize', fit); if (window.visualViewport) visualViewport.addEventListener('resize', fit);
 fit(); applyFridge(); render();
 const splashReady = new Promise(resolve => setTimeout(resolve, 2000));
