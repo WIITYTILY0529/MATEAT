@@ -719,3 +719,19 @@ a.tag{text-decoration:none}
 .recipe-time-dialog{box-sizing:border-box;width:min(360px,calc(100vw - 32px));max-height:80dvh;overflow:auto;border:1px solid var(--f-line);border-radius:24px;background:var(--f-card);color:var(--f-ink);padding:20px;font:400 13px/1.7 var(--body);box-shadow:0 18px 44px rgba(70,50,38,.18)}
 .recipe-time-dialog::backdrop{background:rgba(55,43,33,.36)}.time-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.time-dialog-heading h3{margin:0;font:600 23px/1.2 var(--disp)}.time-dialog-heading .ib{width:32px;height:32px;flex-basis:32px}
 .time-basis-row{border-top:1px solid var(--f-line);padding:14px 0}.time-basis-row>b{display:block;margin-bottom:6px}.time-basis-row>p,.recipe-time-dialog li{font-size:12px;color:var(--f-sub)}.time-basis-row blockquote{margin:10px 0 0;padding-left:10px;border-left:2px solid var(--sage);font-size:12px;color:var(--f-sub)}.recipe-time-dialog summary{cursor:pointer;color:var(--sage-deep)}.recipe-time-dialog .time-basis-note{font-size:11px;color:var(--f-sub);padding:10px 12px;border-radius:12px;background:var(--f-surface)}
+
+/* Recent conversations drawer; existing app fonts, colors and controls. */
+.recent-chat-dialog{position:fixed;inset:auto;margin:0;padding:20px 16px;border:1px solid var(--f-line);border-radius:28px 18px 18px 28px;max-width:none;max-height:none;box-sizing:border-box;background:var(--f-bg);color:var(--f-ink);font:15px/1.4 var(--body);box-shadow:12px 0 40px #2e262025}
+.recent-chat-dialog[open]{display:flex;flex-direction:column;gap:20px}
+.recent-chat-dialog::backdrop{background:#2e262064}
+.recent-chat-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.recent-chat-heading small{color:var(--sage-deep);font-size:11px;letter-spacing:1.5px;font-weight:700}
+.recent-chat-heading h2{font:600 25px/1.2 var(--disp);margin:4px 0 0}
+.recent-chat-new{width:100%;flex-shrink:0}
+.recent-chat-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.recent-chat-item{display:flex;align-items:flex-start;gap:9px;width:100%;border:1px solid transparent;border-radius:14px;padding:13px 10px;background:transparent;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.recent-chat-item:hover{background:var(--f-surface)}.recent-chat-item.on{background:var(--sage-soft);border-color:#9db08a60}
+.recent-chat-item>span:nth-child(2){min-width:0;flex:1}.recent-chat-item b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.recent-chat-item small{display:block;font-size:11px;color:var(--f-sub);margin-top:5px}.recent-chat-item i{font-size:10px;color:var(--sage-deep);font-style:normal;margin-top:3px}
+.recent-chat-icon{padding-top:1px;color:var(--sage-deep)}.recent-chat-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:42px 12px;color:var(--f-sub)}.recent-chat-empty p{font-size:13px;margin:0}
+.recent-chat-note{font-size:11px;line-height:1.7;color:var(--f-sub);margin:0;padding-top:12px;border-top:1px solid var(--f-line)}
+.recent-chat-trigger:disabled{opacity:.45}.recent-chat-dialog :focus-visible{outline:2px solid var(--sage-deep);outline-offset:3px}

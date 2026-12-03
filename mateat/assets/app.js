@@ -52,7 +52,7 @@ function readRecentAccounts() {
   } catch { return []; }
 }
 const S = { cur: 'S0', fridgeOn: false, user: null, items: [], shelves: [[], [], [], []], design: clone(DESIGN), draftDesign: null, target: 'ext', cuisines: [],
-  home: null, homeErr: null, chat: [], busy: false, selected: null, from: 'A3', cook: null, mods: {}, voice: { paused: false, speaking: false },
+  home: null, homeErr: null, chat: [], chatThreads: [], chatId: null, busy: false, selected: null, from: 'A3', cook: null, mods: {}, voice: { paused: false, speaking: false },
   cat: '채소', add: null, sel: null, banner: null, newItem: null, book: null, bookTab: 'saved', draft: null, history: null, histTab: 'search', authErr: '', authName: '', authBusy: false, recentAccounts: readRecentAccounts() };
 
 const CHAT_STREAM = 'application/x-ndjson';
@@ -171,7 +171,7 @@ const fmt = text => text.replace(/^#{1,6}\s+(.+)$/gm, (_, t) => '**' + t.replace
 const noteMissing = row => { for (const n of (row && row.missing) || []) missing.add(n); };
 
 /* ---------- 공통 조각 ---------- */
-const tabs = a => `<div class="topbar"><span class="sp"></span><div class="tabs"><button class="tab ${a === 'A' ? 'on' : ''}" data-go="A1">Chat</button><button class="tab ${a === 'B' ? 'on' : ''}" data-go="B1">내 냉장고</button></div><button class="sp langb" data-act="lang" aria-label="한국어·영어 바꾸기" translate="no"><span class="ko">EN</span><span class="en">한</span></button></div>`;
+const tabs = a => `<div class="topbar">${a === 'A' ? recentChatButton('sp') : '<span class="sp"></span>'}<div class="tabs"><button class="tab ${a === 'A' ? 'on' : ''}" data-go="A1">Chat</button><button class="tab ${a === 'B' ? 'on' : ''}" data-go="B1">내 냉장고</button></div><button class="sp langb" data-act="lang" aria-label="한국어·영어 바꾸기" translate="no"><span class="ko">EN</span><span class="en">한</span></button></div>`;
 const langSeg = () => `<div class="segf langs" role="group" aria-label="언어">${[['ko', '한국어'], ['en', 'English']].map(([v, l]) => `<button data-act="lang" data-v="${v}" translate="no" lang="${v}">${l}</button>`).join('')}</div>`;
 const nav = a => `<nav class="nav" aria-label="메인 메뉴">${[['A1', 'Chat', 'aeo'], ['B1', '내 냉장고', 'fridge'], ['B7', '레시피북', 'book'], ['C1', '프로필', 'user']].map(([id, l, ic]) => `<button class="${a === id ? 'on' : ''}" data-go="${id}" ${a === id ? 'aria-current="page"' : ''}><span>${svg(P[ic], 20)}</span>${l}</button>`).join('')}</nav>`;
 const hd = (t, back, right = '') => `<div class="hd"><button class="ib" data-go="${back}" aria-label="뒤로">${svg(P.back)}</button><h4>${esc(t)}</h4>${right}</div>`;
@@ -181,6 +181,37 @@ const myName = () => S.user ? S.user.profile.name || S.user.username : '';
 const ini = () => esc((myName()[0] || 'M').toUpperCase());
 const loginHint = what => emp('로그인이 필요해요', what, '<br><br><button class="btn pri sm2" data-go="C1">로그인하러 가기</button>');
 const askBar = (id, form, ph) => `<form class="ask" data-form="${form}"><input id="${id}" type="text" placeholder="${ph}" aria-label="${ph}" maxlength="1200" autocomplete="off" enterkeyhint="send" ${S.busy ? 'disabled' : ''}>${micB(form)}<button type="submit" aria-label="보내기" ${S.busy ? 'disabled' : ''}>${svg(P.send, 18)}</button></form>`;
+
+/* 최근 대화 UI: 현재 창의 대화만 보관하며 서버 저장과는 분리한다. */
+let chatThreadSequence = 0;
+const recentChatButton = (extra = '') => `<button class="ib recent-chat-trigger ${extra}" data-act="recentChats" aria-label="최근 채팅" aria-haspopup="dialog" ${S.busy ? 'disabled' : ''}>${svg('<path d="M4 6h16M4 12h16M4 18h10"/>')}</button>`;
+function keepChatThread(q) {
+  if (!S.chatId) {
+    S.chatId = String(++chatThreadSequence);
+    S.chatThreads.push({id:S.chatId, title:q.slice(0,64), updated:Date.now(), turns:S.chat});
+  }
+  const thread = S.chatThreads.find(t => t.id === S.chatId);
+  if (thread) thread.updated = Date.now();
+}
+function closeRecentChats() { $('#recent-chat-dialog')?.close(); }
+function showRecentChats(trigger) {
+  if (S.busy) return;
+  $('#recent-chat-dialog')?.remove();
+  const dialog = document.createElement('dialog');
+  dialog.id = 'recent-chat-dialog'; dialog.className = 'recent-chat-dialog';
+  dialog.setAttribute('aria-labelledby', 'recent-chat-title');
+  const threads = [...S.chatThreads].sort((a,b) => b.updated-a.updated);
+  dialog.innerHTML = `<header class="recent-chat-heading"><div><small>MATEAT</small><h2 id="recent-chat-title">최근 채팅</h2></div><button class="ib" data-act="closeRecentChats" aria-label="최근 채팅 닫기">${svg(P.x)}</button></header>
+    <button class="btn pri recent-chat-new" data-act="newChat">${svg(P.plus)} 새 채팅</button>
+    <nav class="recent-chat-list" aria-label="최근 대화 목록">${threads.length ? threads.map(t => `<button class="recent-chat-item ${t.id===S.chatId?'on':''}" data-act="openChat" data-id="${esc(t.id)}" ${t.id===S.chatId?'aria-current="true"':''}><span class="recent-chat-icon">${svg('<path d="M20 11a8 8 0 01-8 8H5l-3 3V11a9 9 0 0118 0Z"/>',18)}</span><span><b>${esc(t.title)}</b><small>${day(t.updated)} · 질문 ${t.turns.length}개</small></span>${t.id===S.chatId?'<i>현재</i>':''}</button>`).join('') : '<div class="recent-chat-empty">'+svg(P.aeo,30)+'<b>아직 채팅이 없어요</b><p>새 채팅으로 요리 이야기를 시작해 보세요.</p></div>'}</nav>
+    <p class="recent-chat-note">이 창에서 나눈 대화만 표시돼요.<br>새로고침하면 기록이 사라져요.</p>`;
+  app.append(dialog);
+  const rect=app.getBoundingClientRect();
+  Object.assign(dialog.style,{left:rect.left+'px',top:rect.top+'px',height:rect.height+'px',width:Math.min(300,rect.width-32)+'px'});
+  dialog.addEventListener('click',e=>{if(e.target===dialog) {const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
+  dialog.addEventListener('close',()=>{dialog.remove();if(trigger?.isConnected)trigger.focus({preventScroll:true});},{once:true});
+  dialog.showModal();
+}
 
 /* ---------- 화면 ---------- */
 const F = {};
@@ -309,7 +340,7 @@ function turnHTML(t, i) {
   }
   return `<div class="u">${esc(t.q)}</div><div class="ai">${label}${ai}</div>`;
 }
-F.A3 = () => `${hd('MATEAT', 'A1', fchip())}
+F.A3 = () => `${hd('MATEAT', 'A1', recentChatButton() + fchip())}
 <div class="sc" data-sc id="chatsc"><div class="chat">${S.chat.map((turn, i) => `<div class="chat-turn">${turnHTML(turn, i)}</div>`).join('') || '<p class="welcome">궁금한 요리를 물어보세요.</p>'}</div></div>
 <div class="dock">${askBar('fq', 'follow', '이어서 물어보세요')}</div>`;
 
@@ -957,6 +988,7 @@ async function busy(fn) { if (S.busy) return; S.busy = true; try { await fn(); }
 /* ---------- 대화 ---------- */
 async function ask(q) {
   q = I18N.back(q.trim()); if (!q || S.busy) return;
+  keepChatThread(q);
   await send(S.chat, q, null, 'A3');
 }
 async function send(list, q, recipe, screen, confirmation) {
@@ -1135,7 +1167,7 @@ async function login(path) {
   const f = $('#account-form'); if (!f?.reportValidity() || S.authBusy) return;
   const body = { username: $('#lu').value.trim().toLowerCase(), password: $('#lp').value };
   S.authName = body.username; S.authBusy = true; S.authErr = ''; $$('button', app).forEach(b => { b.disabled = true; });
-  try { applyAccount(await api(path, body)); S.chat = []; S.cook = null; S.mods = {}; S.authName = ''; }
+  try { applyAccount(await api(path, body)); S.chat = []; S.chatThreads = []; S.chatId = null; S.cook = null; S.mods = {}; S.authName = ''; }
   catch (e) { S.authErr = e.message; }
   S.authBusy = false;
   if (S.authErr) render();
@@ -1145,6 +1177,10 @@ async function login(path) {
 /* ---------- 동작 ---------- */
 let pendingLanguage = Promise.resolve();
 const A = {
+  recentChats(d, trigger) { showRecentChats(trigger); },
+  closeRecentChats() { closeRecentChats(); },
+  newChat() { if(S.busy)return;closeRecentChats();S.chat=[];S.chatId=null;go('A3');$('#fq')?.focus(); },
+  openChat(d) { if(S.busy)return;const thread=S.chatThreads.find(t=>t.id===d.id);if(!thread)return;closeRecentChats();S.chat=thread.turns;S.chatId=thread.id;go('A3'); },
   timeInfo(d, trigger) { const r = S.selected?.recipe_id === d.r ? S.selected : S.chat.flatMap(t => t.res?.cards || []).find(r => r.recipe_id === d.r); if (r) showTimeInfo(r, trigger); },
   closeTimeInfo(d, trigger) { trigger.closest('dialog').close(); },
   'settings-save'() {
@@ -1170,7 +1206,7 @@ const A = {
     buttons.forEach(button => { button.disabled = true; });
     try {
       applyAccount(await api('/api/demo', {}));
-      S.chat = []; S.cook = null; S.mods = {};
+      S.chat = []; S.chatThreads = []; S.chatId = null; S.cook = null; S.mods = {};
       go('A1');
     } catch (error) { toast(error.message); }
     finally { S.authBusy = false; buttons.forEach(button => { button.disabled = false; }); }
@@ -1288,7 +1324,7 @@ const A = {
     a.push(PRESET[d.k].find(x => norm(x) === norm(v) || norm(I18N.t(x)) === norm(v)) || (d.k === 'allergy' ? v : I18N.back(v))); render(true); $(`#add-${d.k}`).focus({ preventScroll: true }); },
   psave() { const { liked, disliked, cuisines, ...profile } = S.draft; if (!profile.name.trim()) { toast('이름을 입력해 주세요'); return $('#pn').focus(); }
     busy(async () => { applyAccount(await api('/api/profile', { profile, preferred_foods: liked, disliked_ingredients: disliked, cuisines })); go('C1'); toast('프로필을 저장했어요. 추천에 반영돼요.'); }); },
-  logout() { busy(async () => { const user = S.user; applyAccount(await api('/api/logout', {})); if (user && !user.demo) rememberAccount(user); S.authChoice = null; S.chat = []; S.cook = null; S.mods = {}; go('C1'); toast('로그아웃했어요'); }); },
+  logout() { busy(async () => { const user = S.user; applyAccount(await api('/api/logout', {})); if (user && !user.demo) rememberAccount(user); S.authChoice = null; S.chat = []; S.chatThreads = []; S.chatId = null; S.cook = null; S.mods = {}; go('C1'); toast('로그아웃했어요'); }); },
   hopen(d) { S.histTab = d.v; go('C3'); },
   htab(d) { S.histTab = d.v; go('C3'); },
   hdel(d) { const l = searches(); l.splice(+d.i, 1); setSearches(l); render(true); },
