@@ -12,9 +12,9 @@ def recipe(rid, title, cuisine='한식', ingredients=('쌀',), likes=0):
 
 
 class BrowseWeightTests(unittest.TestCase):
-    def ranked(self, recipes, shares, *, on, disliked=(), preferences=None, allergy=()):
+    def ranked(self, recipes, shares, *, on, disliked=(), preferences=None, allergy=(), preferred=('선호요리',)):
         session=SimpleNamespace(user_profile={'time':'상관없음'},
-            profile={'preferred_foods':['선호요리'],'disliked_ingredients':list(disliked)},
+            profile={'preferred_foods':list(preferred),'disliked_ingredients':list(disliked)},
             preferences=preferences or {},favorites=set(),fridge={},signed_in=True,
             diet=DietFilter({'allergy':list(allergy)}))
         token=cards._catalog.set({r['recipe_id']:r for r in recipes})
@@ -23,6 +23,13 @@ class BrowseWeightTests(unittest.TestCase):
                 return [r['recipe_id'] for r in cards.home_rows(session,prefer_fridge=on)]
         finally:
             cards._catalog.reset(token)
+
+    def test_custom_preference_matches_recipe_name_or_category(self):
+        rows=[recipe('popular','다른요리',likes=100),recipe('pasta','토마토 파스타')]
+        self.assertEqual(self.ranked(rows,{'popular':0,'pasta':0},on=False,preferred=['파스타']),['pasta','popular'])
+        rows[1]['category']='면'
+        self.assertEqual(self.ranked(rows,{'popular':0,'pasta':0},on=False,preferred=['면']),['pasta','popular'])
+        self.assertEqual(self.ranked(rows,{'popular':0,'pasta':0},on=False,preferred=['든든한 요리']),['popular','pasta'])
 
     def test_on_boosts_fridge_weight_while_off_keeps_existing_weight(self):
         rows=[recipe('liked','선호요리'),recipe('stock','다른요리')]
