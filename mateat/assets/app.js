@@ -892,7 +892,6 @@ ${c.err ? `<p class="errp" role="alert">${esc(c.err)}</p>` : ''}</div>
 /* B 내 냉장고 */
 const extFridge = d => `${d.logo ? '<img class="lg" src="/logo.png" alt="MATEat">' : ''}<span class="hd2"></span>`;
 F.B1 = () => `${pageHeader('내 냉장고')}
-<div class="top-sh"><div class="shelf1"><div class="cap2">나의 요리 노트</div><div class="books"><button class="book b1" data-act="openBook" data-t="saved">만든 요리</button><button class="book b2" data-act="openBook" data-t="favorite">찜한 요리</button><span class="book b3"></span></div><div class="plank"></div></div></div>
 <div class="b1c"><button class="ext" data-go="B2" aria-label="냉장고 열기" style="cursor:pointer;--w:238px">${extFridge(S.design)}</button><div class="plinth" style="width:214px"></div><p class="tap">냉장고를 눌러 안을 확인하세요</p></div>
 ${nav('B1')}`;
 const item = n => `<button class="item ${S.newItem === n ? 'new' : ''} ${S.sel === n ? 'sel' : ''}" type="button" data-act="editFridgeItem" aria-expanded="${S.sel === n}" data-name="${esc(n)}" aria-label="${esc(n)} ${esc(amountText(itemOf(n)))}"><span class="ico" aria-hidden="true">${icoFor(n)}</span><span class="nm">${esc(n)}</span><span class="am2">${esc(amountText(itemOf(n)))}</span></button>`;
