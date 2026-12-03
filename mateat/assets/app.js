@@ -247,7 +247,7 @@ function turnHTML(t, i) {
   return `<div class="u">${esc(t.q)}</div><div class="ai">${label}${ai}</div>`;
 }
 F.A3 = () => `${hd('MATEAT', 'A1', fchip())}
-<div class="sc" data-sc id="chatsc"><div class="chat">${S.chat.map(turnHTML).join('') || '<p class="welcome">궁금한 요리를 물어보세요.</p>'}</div></div>
+<div class="sc" data-sc id="chatsc"><div class="chat">${S.chat.map((turn, i) => `<div class="chat-turn">${turnHTML(turn, i)}</div>`).join('') || '<p class="welcome">궁금한 요리를 물어보세요.</p>'}</div></div>
 <div class="dock">${askBar('fq', 'follow', '이어서 물어보세요')}</div>`;
 
 /* A5 레시피 소개 */
@@ -828,6 +828,8 @@ function syncCategoryArrows(row) {
 }
 function render(keep) {
   const sc = $('[data-sc]', app), y = keep && sc ? sc.scrollTop : 0;
+  const question = keep && sc?.id === 'chatsc' ? $('.chat-turn:last-child .u', sc) : null;
+  const questionTop = question ? question.getBoundingClientRect().top - sc.getBoundingClientRect().top : null;
   const categoryLeft = $('#ingredient-categories', app)?.scrollLeft;
   const setupScreen = ['O1', 'O5', 'C2'].includes(S.cur);
   app.classList.toggle('signup-screen', setupScreen || (!S.user && ['C1', 'L2'].includes(S.cur)));
@@ -851,10 +853,13 @@ function render(keep) {
       syncCategoryArrows(row);
     });
   }
-  if (S.cur === 'A3' && !keep) showLastQuestion($('#chatsc'));
+  if (S.cur === 'A3') {
+    if (!keep) showLastQuestion(n);
+    else if (questionTop !== null && questionTop <= 9) showLastQuestion(n, questionTop);
+  }
   if (S.cur === 'B4') renderSug();
 }
-function showLastQuestion(box) { const us = $$('.u', box), last = us[us.length - 1]; if (last) box.scrollTop += last.getBoundingClientRect().top - box.getBoundingClientRect().top - 8; }
+function showLastQuestion(box, offset = 8) { const last = $$('.u', box).at(-1); if (last) box.scrollTop += last.getBoundingClientRect().top - box.getBoundingClientRect().top - offset; }
 const load = (path, key, screen) => api(path).then(d => { S[key] = d.recipes; if (S.cur === screen) render(true); });
 function loadHome() { S.homeErr = null; load('/api/home', 'home', 'A2').catch(e => { S.homeErr = e.message; if (S.cur === 'A2') render(); }); }
 function go(id) {
@@ -925,7 +930,7 @@ async function send(list, q, recipe, screen, confirmation) {
     d.cards.forEach(c => noteMissing(c.fridge));
   } catch (e) { t.err = e.message; }
   t.wait = false; S.busy = false;
-  if (S.cur === screen) { render(screen !== 'A3'); if (screen === 'A6') showLastQuestion(box()); }
+  if (S.cur === screen) { render(true); if (screen === 'A6') showLastQuestion(box()); }
 }
 async function select(id, from) { await busy(async () => { const d = await api('/api/recipe?id=' + encodeURIComponent(id)); noteMissing(d.card.fridge); S.selected = d.card; S.from = from; go('A5'); }); }
 const turnOf = t => String(t).startsWith('qa') ? S.cook.qa[+t.slice(2)] : S.chat[+t];
