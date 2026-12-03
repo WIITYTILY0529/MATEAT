@@ -187,7 +187,7 @@ const fmt = text => text.replace(/^#{1,6}\s+(.+)$/gm, (_, t) => '**' + t.replace
 const noteMissing = row => { for (const n of (row && row.missing) || []) missing.add(n); };
 
 /* ---------- 공통 조각 ---------- */
-const tabs = (a, showRecent = false) => `<div class="topbar">${showRecent ? recentChatButton('sp') : '<span class="sp"></span>'}<div class="tabs"><button class="tab ${a === 'A' ? 'on' : ''}" data-go="A1">Chat</button><button class="tab ${a === 'B' ? 'on' : ''}" data-go="B1">내 냉장고</button></div><button class="sp langb" data-act="lang" aria-label="한국어·영어 바꾸기" translate="no"><span class="ko">EN</span><span class="en">한</span></button></div>`;
+const pageHeader = (title, showRecent = false) => `<header class="topbar">${showRecent ? recentChatButton('sp') : '<span class="sp" aria-hidden="true"></span>'}<h4 class="page-header-title">${esc(title)}</h4><button class="sp langb" data-act="lang" aria-label="한국어·영어 바꾸기" translate="no"><span class="ko">EN</span><span class="en">한</span></button></header>`;
 const langSeg = () => `<div class="segf langs" role="group" aria-label="언어">${[['ko', '한국어'], ['en', 'English']].map(([v, l]) => `<button data-act="lang" data-v="${v}" translate="no" lang="${v}">${l}</button>`).join('')}</div>`;
 const nav = a => `<nav class="nav" aria-label="메인 메뉴">${[['A1', 'Chat', 'aeo'], ['B1', '내 냉장고', 'fridge'], ['B7', '레시피북', 'book'], ['C1', '프로필', 'user']].map(([id, l, ic]) => `<button class="${a === id ? 'on' : ''}" data-go="${id}" ${a === id ? 'aria-current="page"' : ''}><span>${svg(P[ic], 20)}</span>${l}</button>`).join('')}</nav>`;
 const hd = (t, back, right = '') => `<div class="hd"><button class="ib" data-go="${back}" aria-label="뒤로">${svg(P.back)}</button><h4>${esc(t)}</h4>${right}</div>`;
@@ -244,7 +244,7 @@ async function loadRecentThreads(dialog, more=false) {
 /* ---------- 화면 ---------- */
 const F = {};
 F.S0 = () => '<div class="splash"><img src="/logo_ivory.png" alt="MATEat"></div>';
-F.A1 = () => `${tabs('A', true)}
+F.A1 = () => `${pageHeader('MATEAT', true)}
 <div class="a1">
   <img class="logo" src="/logo.png" alt="MATEat">
   <form class="search" data-form="home"><input id="q" type="text" placeholder="레시피를 검색하거나 무엇이든 물어보세요" aria-label="검색" maxlength="1200" autocomplete="off" enterkeyhint="search"><button type="button" class="search-clear" data-act="clearSearch" data-input="q" aria-label="검색어 지우기" hidden>${svg(P.x,16)}</button>${micB('home')}<button type="submit" aria-label="검색">${svg(P.search)}</button></form>
@@ -279,7 +279,7 @@ const browseCard = (r,i) => recipeListCard(r,'A2',S.browseLoading);
 F.A2 = () => {
   const d=S.browse,f=S.browseFilters,cat=BROWSE_CATEGORIES.find(c=>c.code===f.category);
   const title=f.category==='all'?(f.cuisine==='all'&&f.minutes==='0'&&f.difficulty==='all'&&!f.q?'당신을 위한 추천':'조건에 맞는 레시피'):(cat?.label||'선택한 요리')+' 레시피';
-  return `${tabs('A')}
+  return `${pageHeader('레시피 탐색')}
     <div class="browse-intro"><div class="browse-heading"><div><p class="eyebrow">${f.category==='all'?'FOR YOU':'EXPLORE'}</p><h3 class="h2">${esc(title)}</h3></div><span>${d&&!S.browseLoading?d.total.toLocaleString()+'개':'메뉴 확인 중'}</span></div>
     <p class="note">${f.minutes!=='0'?'AI 예상시간은 범위의 최대값 기준이며 별도 대기는 제외해요.':f.fridge?'내 냉장고 재료를 더 반영하고, 취향도 함께 고려했어요.':'프로필과 요리 취향을 반영해 골랐어요.'}</p>
 
@@ -866,7 +866,7 @@ ${c.err ? `<p class="errp" role="alert">${esc(c.err)}</p>` : ''}</div>
 
 /* B 내 냉장고 */
 const extFridge = d => `${d.logo ? '<img class="lg" src="/logo.png" alt="MATEat">' : ''}<span class="hd2"></span>`;
-F.B1 = () => `${tabs('B')}
+F.B1 = () => `${pageHeader('내 냉장고')}
 <div class="top-sh"><div class="shelf1"><div class="cap2">나의 레시피북</div><div class="books"><button class="book b1" data-act="openBook" data-t="saved">집밥 레시피</button><button class="book b2" data-act="openBook" data-t="favorite">즐겨찾기</button><span class="book b3"></span></div><div class="plank"></div></div></div>
 <div class="b1c"><button class="ext" data-go="B2" aria-label="냉장고 열기" style="cursor:pointer;--w:238px">${extFridge(S.design)}</button><div class="plinth" style="width:214px"></div><p class="tap">냉장고를 눌러 안을 확인하세요</p></div>
 ${nav('B1')}`;
