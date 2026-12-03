@@ -430,7 +430,7 @@ player.onended = () => { const v = S.voice; if (v.audio && !v.paused) { v.speaki
 function browserSpeak(text, mine) {
   mine.audio = false;
   if (!koVoice()) { mine.speaking = false; mine.ok = false; if (S.cur === 'A7') render(true); return; }
-  const u = new SpeechSynthesisUtterance(text); u.voice = koVoice(); u.lang = u.voice.lang; u.rate = .95; mine.u = u;
+  const u = new SpeechSynthesisUtterance(text); u.voice = koVoice(); u.lang = u.voice.lang; u.rate = .95 * RATES[rateAt]; mine.u = u;
   u.onend = u.onerror = () => { if (S.voice !== mine || mine.paused) return; mine.speaking = false; syncVoice(); };
   speechSynthesis.cancel(); speakSoon(u);
 }
@@ -439,7 +439,7 @@ function speakText(text, mine) {
   mine.speaking = true; mine.u = { text }; player.pause(); if (canSpeak) speechSynthesis.cancel();
   if (!S.speech) return browserSpeak(text, mine);
   mine.audio = true;
-  ttsUrl(text).then(url => { if (S.voice !== mine) return; player.src = url; if (!mine.paused) return player.play(); })
+  ttsUrl(text).then(url => { if (S.voice !== mine) return; player.src = url; player.defaultPlaybackRate = player.playbackRate = RATES[rateAt]; if (!mine.paused) return player.play(); })
     .catch(() => { if (S.voice === mine) browserSpeak(text, mine); });
 }
 F.A7 = () => { const c = S.cook, n = c.r.steps.length, v = S.voice;
@@ -449,9 +449,10 @@ ${progress()}
 <div class="spk"><span class="aib">${svg(P.mic, 13)} 보이스 메이트</span><span id="vst">${voiceText()}</span></div>
 <div class="orb ${v.paused || !v.speaking ? 'paused' : ''}" id="orb" style="margin-top:30px"><b></b><b></b><b></b><b></b><b></b></div>
 <div class="cap" id="cap"><small>자막</small>${esc(c.r.steps[c.step].text)}</div>
+${timer.end ? `<p class="vhint tmrl"><span>타이머</span><b id="tmrt" translate="no">${clock((timer.end - Date.now()) / 1000)}</b><button class="btn sm2" data-act="tmrOff">타이머 끄기</button></p>` : ''}
 ${canListen ? `<div class="hf">${S.hfAsk ? `<div class="opt hfask"><p>${S.speech ? '켜 두는 동안 말소리가 음성 인식을 위해 MATEat 서버를 거쳐 음성 인식 서비스(Groq)로 전송돼요. 그동안 화면은 꺼지지 않아요.' : '켜 두는 동안 주변 소리가 음성 인식을 위해 브라우저의 음성 인식 서버(Chrome은 Google)로 전송돼요. 그동안 화면은 꺼지지 않아요.'}</p><div class="rowb"><button class="btn pri sm2" data-act="hfYes">켜기</button><button class="btn sm2" data-act="hfNo">취소</button></div></div>`
   : `<button class="btn ${hands.on ? 'pri' : ''} hfb" data-act="handsfree" aria-pressed="${hands.on}">${svg(P.mic, 18)} ${hands.on ? '불러서 말하기 끄기' : '불러서 말하기 켜기'}</button>${hands.stuck ? `<button class="btn pri hftap" data-act="hfRestart">${svg(P.mic, 24)}<b>탭해서 계속 듣기</b><small>아이폰은 대답을 들은 뒤 한 번 눌러야 다시 들을 수 있어요</small></button>` : ''}`}<p class="vhint hfst" id="hfst" aria-live="polite">${hfText()}</p><p class="vhint hfheard" id="hfheard" translate="no"></p></div>` : ''}
-${canListen ? `<div style="padding:16px 20px 0"><button class="btn ai micbig" data-act="mic" data-w="voice" ${S.busy ? 'disabled' : ''}>${svg(P.mic, 20)} <span id="micl">말로 하기</span></button><p class="vhint">“다음 단계”, “이전 단계”, “다시 들려줘”라고 말하거나 궁금한 점을 물어보세요.</p></div>` : ''}
+${canListen ? `<div style="padding:16px 20px 0"><button class="btn ai micbig" data-act="mic" data-w="voice" ${S.busy ? 'disabled' : ''}>${svg(P.mic, 20)} <span id="micl">말로 하기</span></button><p class="vhint">“다음 단계”, “3단계로”, “5분 타이머”라고 말하거나 궁금한 점을 물어보세요.</p></div>` : ''}
 ${c.heard ? `<div class="cap vqa"><small>내가 한 말</small><span translate="no">${esc(c.heard.q)}</span>${c.heard.a === undefined ? '' : `<small>답</small>${c.heard.a === null ? '답을 찾고 있어요…' : fmt(c.heard.a)}`}</div>` : ''}
 <div class="two" style="padding-top:16px"><button class="btn" data-act="vpause" id="vp" ${v.ok ? '' : 'disabled'}>${svg(P.pause, 18)} ${v.paused ? '계속' : '일시정지'}</button><button class="btn" data-act="vreplay" ${v.ok ? '' : 'disabled'}>${svg(P.replay, 18)} 다시 듣기</button></div>
 <div class="two" style="padding-top:12px"><button class="btn" data-act="vstep" data-d="-1" ${c.step === 0 ? 'disabled' : ''}>이전 단계</button><button class="btn" data-act="vstep" data-d="1" ${c.step >= n - 1 ? 'disabled' : ''}>다음 단계</button></div>
@@ -514,15 +515,112 @@ function micNote(err) {
 }
 // 보이스 메이트의 짧은 명령. 길거나 맞지 않으면 조리 질문으로 봅니다.
 // 공백·문장부호를 뺀 말에 맞춥니다. '전자레인지…', '다시 끓여?' 같은 질문은 명령이 아닙니다.
-const VOICE_CMDS = [['prev', /^이전(단계|$)|^(앞|전)단계|이전단계|^previous|^goback|^back$/], ['next', /^다음(단계|$)|다음단계|^next/],
-  ['again', /^(다시|한번더)(들려|말해|읽어|알려)?(줘|주세요|줄래)?$|^repeat|again$/],
+const VOICE_CMDS = [['prev', /^이전(단계|$)|^(앞|전)단계|이전단계|^previous|^goback|^back$|^뒤로(가|가줘|가자)?$|^(이전|전)으로|^돌아가(줘)?$|^아까단계/],
+  ['next', /^다음(단계|$)|다음단계|^next|^다음(거|꺼|것|은|으로|이요|요|가자|가|넘어가|보여줘|읽어줘|알려줘|말해줘|해줘)|^그다음|^넘어가|^넘겨|^(됐어|됐다|오케이|좋아|했어|다했어)다음|^goon$|^moveon|^whatsnext/],
+  ['again', /^(다시|한번더)(들려|말해|읽어|알려)?(줘|주세요|줄래)?$|^repeat|again$|^뭐라고(요|했어|했지|했어요|하셨어요)?$|^방금뭐라|^(잘)?못들었어|^안들려|^다시한번(만)?(더)?(들려|말해|읽어|알려)?(줘|주세요|줄래)?$|^한번만더|^아까거|^(이|지금)단계(다시)?(들려|말해|읽어|알려)?(줘|주세요)?$|^what$|^pardon|^comeagain|^onemoretime/],
   ['hfoff', /^(이제)?(그만들어|듣지마|호출꺼)|^stoplistening/],
   ['pause', /^(멈춰|정지|그만|일시정지|잠깐)|^stop|^pause/], ['resume', /^계속(해|해줘|읽어|읽어줘)?$|^resume|^continue/],
   ['ingredients', /^재료(알려|읽어|뭐|말해|가뭐|$)|^ingredients|^whataretheingredients/], ['where', /^(지금)?몇(번째)?단계|어디까지|^whatstep|^whichstep/],
   ['first', /^처음부터|^첫단계|^맨처음|^startover|^fromthebeginning|^fromthetop/],
   ['finish', /^(요리)?(끝났어|끝났어요|다했어|다만들었어|완료)$|^요리끝|^(im)?done$|^finished$/]];
+// 말 속 숫자: '3', '삼십', '세', '열두', 'three', 'twenty five'.
+const KNUM = '\\d+|[일이삼사오육칠팔구십]+|(?:열|스물|스무|서른|마흔|쉰)?(?:하나|한|둘|두|셋|세|석|넷|네|다섯|여섯|일곱|여덟|아홉)|열|스물|스무|서른|마흔|쉰';
+const ENUM = '\\d+|(?:twenty|thirty|forty|fifty|sixty)(?:one|two|three|four|five|six|seven|eight|nine)?|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|eleven|twelve|one|two|three|four|five|six|seven|eight|nine|ten|an|a';
+const KO_N = { 하나: 1, 한: 1, 둘: 2, 두: 2, 셋: 3, 세: 3, 석: 3, 넷: 4, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10, 스물: 20, 스무: 20, 서른: 30, 마흔: 40, 쉰: 50 };
+const EN_N = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13,
+  fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60 };
+const ORD = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+function toNum(s) {
+  if (/^\d+$/.test(s)) return +s;
+  if (/^[일이삼사오육칠팔구십]+$/.test(s)) { const D = '_일이삼사오육칠팔구', m = /^(?:([이삼사오육칠팔구])?(십))?([일이삼사오육칠팔구])?$/.exec(s);
+    return m ? (m[2] ? (m[1] ? D.indexOf(m[1]) : 1) * 10 : 0) + (m[3] ? D.indexOf(m[3]) : 0) : NaN; }
+  let m = /^(열|스물|스무|서른|마흔|쉰)?(하나|한|둘|두|셋|세|석|넷|네|다섯|여섯|일곱|여덟|아홉)?$/.exec(s);
+  if (m && s) return (KO_N[m[1]] || 0) + (KO_N[m[2]] || 0);
+  m = /^(twenty|thirty|forty|fifty|sixty)?(.*)$/.exec(s);
+  return ((EN_N[m[1]] || 0) + (m[2] ? EN_N[m[2]] ?? NaN : 0)) || NaN;
+}
+// '5분', '1분30초', '3분반', '한시간', '5minutes' → 초(최대 6시간). 없으면 0.
+function durOf(n) {
+  const at = (num, unit) => { const m = new RegExp(`(${num})(?:${unit})`).exec(n); return m ? toNum(m[1]) : 0; };
+  const sec = (at(KNUM, '시간') || at(ENUM, 'hours?|hrs?')) * 3600 + (at(KNUM, '분') || at(ENUM, 'minutes?|mins?')) * 60 + (at(KNUM, '초') || at(ENUM, 'seconds?|secs?'))
+    + (/시간반|halfanhour/.test(n) ? 1800 : /분반|andahalfminutes?$/.test(n) ? 30 : 0);
+  return sec > 0 && sec <= 6 * 3600 ? sec : 0;
+}
+// 요리 타이머(하나). 끝나면 삐 소리와 음성으로 알립니다.
+const timer = { end: 0, id: 0, tick: 0 };
+const clock = sec => { sec = Math.max(0, Math.ceil(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
+const durText = sec => [[3600, '시간'], [60, '분'], [1, '초']].map(([u, w]) => { const v = Math.floor(sec / u); sec %= u; return v ? v + w : ''; }).filter(Boolean).join(' ');
+let beepCtx = null;
+function timerOff() { clearTimeout(timer.id); clearInterval(timer.tick); timer.end = 0; }
+function timerSet(sec) {
+  timerOff(); timer.end = Date.now() + sec * 1000; timer.id = setTimeout(timerDone, sec * 1000);
+  timer.tick = setInterval(() => { const el = $('#tmrt'); if (el) el.textContent = clock((timer.end - Date.now()) / 1000); }, 1000);
+  try { if (!cap.ctx && !beepCtx) beepCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* 소리를 못 내는 브라우저 */ }
+}
+function timerDone() {
+  timerOff(); toast(I18N.t('타이머가 끝났어요!'));
+  try { const ctx = cap.ctx || beepCtx; ctx.resume();
+    [0, .35, .7].forEach(t => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.value = .25;
+      o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + .2); }); } catch { /* 소리를 못 내는 브라우저 */ }
+  if (S.cur === 'A7') render(true);
+  if (hasVoice()) say(I18N.t('타이머가 끝났어요!'));
+}
+// 안내 음성 속도: 천천히·빠르게 말하면 한 칸씩 바꿉니다.
+const RATES = [.7, .85, 1, 1.15, 1.3];
+let rateAt = 2;
+// '간장 얼마나 넣어?'처럼 재료 양을 물으면 레시피에서 바로 답합니다. '대신', '없으면'이 들어간 말은 조리 질문으로 넘깁니다.
+function ingredientAmount(n) {
+  if (!/얼마|몇|양은|양이|얼만큼|어느정도|만큼|howmuch|howmany|amountof/.test(n) || /몇(분|초|시간|번|단계|도)|대신|말고|없으면|insteadof|without|minutes|seconds/.test(n)) return null;
+  const c = S.cook, mods = modsOf(c.r.recipe_id);
+  let best = null;
+  c.r.ingredients.forEach((g, k) => { const m = mods[k];
+    for (const name of [g.name, m && m.sub].filter(Boolean)) for (const w of [name, I18N.t(name)]) {
+      const key = w.toLowerCase().replace(/[\s.,!?~'’-]+/g, '');
+      if (key && n.includes(key) && (!best || key.length > best.len)) best = { g, m, len: key.length };
+    } });
+  if (!best) return null;
+  const { g, m } = best, topic = josa(m && m.sub ? m.sub : g.name, '은', '는');
+  return m && m.skip ? `${topic} 빼기로 했어요.` : g.amount ? `${topic} ${g.amount} 넣어요.` : `${topic} 양이 적혀 있지 않아요.`;
+}
+// 정해진 짧은 명령보다 먼저 보는 명령: 타이머, N단계로 이동, 몇 단계 앞뒤로, 읽기 속도, 재료 양.
+function voiceExtra(n, c, last) {
+  const rel = d => () => { const to = c.step + d;
+    if (to < 0 || to > last) return say(I18N.t(to < 0 ? '첫 번째 단계예요.' : '마지막 단계예요. 다 만들었으면 요리 완료를 눌러 주세요.'));
+    c.step = to; speakStep(); };
+  const goTo = to => to >= 0 && to <= last ? rel(to - c.step) : () => say(I18N.t(`그 단계는 없어요. 전체 ${last + 1}단계예요.`));
+  const left = () => say(I18N.t(timer.end ? `타이머 ${durText(Math.max(1, Math.ceil((timer.end - Date.now()) / 1000)))} 남았어요.` : '타이머가 없어요.'));
+  if (/타이머|알람|timer|alarm/.test(n)) {
+    if (/꺼|끄|취소|멈춰|중지|그만|없애|지워|해제|cancel|stop|clear|turnoff|delete/.test(n)) return () => { const had = timer.end; timerOff(); render(true); say(I18N.t(had ? '타이머를 껐어요.' : '타이머가 없어요.')); };
+    const sec = durOf(n);
+    if (sec) return () => { timerSet(sec); render(true); say(I18N.t(`타이머 ${durText(sec)} 맞췄어요.`)); };
+    if (/맞춰|설정|켜|시작|^set|start/.test(n)) return () => say(I18N.t('시간을 같이 말해 주세요. 예: 5분 타이머'));
+    return left;
+  }
+  if (/(재|알려|깨워)(줘|주세요|줄래)$|remindme/.test(n) && durOf(n)) { const sec = durOf(n); return () => { timerSet(sec); render(true); say(I18N.t(`타이머 ${durText(sec)} 맞췄어요.`)); }; }
+  if (/^(남은시간|얼마남았|몇분남았)|time(is)?left|howlong(is)?(it)?left|timeremaining/.test(n)) return left;
+  const SUF = '(?:로|으로)?(?:가|가줘|가자|이동|이동해|이동해줘|넘어가|넘어가줘|보여줘|읽어줘|들려줘|알려줘|말해줘)?(?:요|주세요)?$';
+  let m = new RegExp(`^(${KNUM}|첫)(번째)?단계${SUF}`).exec(n);  // '두 단계'는 몇 단계 앞뒤로, '이 단계'는 지금 단계라서 '2단계', '두 번째 단계'만 이동으로 봅니다.
+  if (m && (m[2] || /^\d+$/.test(m[1]) || /^(?!이$)[일이삼사오육칠팔구십]+$/.test(m[1]))) return goTo((m[1] === '첫' ? 1 : toNum(m[1])) - 1);
+  if (new RegExp(`^맨?마지막단계${SUF}`).test(n)) return goTo(last);
+  m = new RegExp(`^(?:goto|jumpto|skipto|moveto|go)?(?:the)?(?:step(${ENUM})|(${ORD.join('|')}|last)step)(?:please)?$`).exec(n);
+  if (m) return goTo(m[1] ? toNum(m[1]) - 1 : m[2] === 'last' ? last : ORD.indexOf(m[2]));
+  m = new RegExp(`^(${KNUM})(?:개)?단계(?:씩)?(?:더)?(앞으로|넘어가|건너뛰|다음으로|뒤로|이전으로|전으로|돌아가)`).exec(n);
+  if (m && toNum(m[1])) return rel(toNum(m[1]) * (/뒤로|이전|전으로|돌아가/.test(m[2]) ? -1 : 1));
+  m = new RegExp(`^(go|skip|move|jump)?(back|forward|ahead)?(${ENUM})steps?(back|backwards|forward|ahead)?(?:please)?$`).exec(n);
+  if (m && toNum(m[3]) && (m[2] || m[4] || m[1] === 'skip')) return rel(toNum(m[3]) * (/back/.test((m[2] || '') + (m[4] || '')) ? -1 : 1));
+  const sp = /^(좀|조금|더|약간|너무)*(천천히|느리게)(말해|읽어|해|얘기해)?(줘|주세요|줄래)?$|^너무빨라|^속도(좀)?(줄여|낮춰)|^(speak|talk|read)?(abit|alittle)?slower|^slowdown/.test(n) ? -1
+    : /^(좀|조금|더|약간)*(빨리|빠르게)(말해|읽어|해|얘기해)?(줘|주세요|줄래)?$|^너무느려|^속도(좀)?(올려|높여)|^(speak|talk|read)?(abit|alittle)?faster|^speedup/.test(n) ? 1
+    : /^(원래|보통|기본)속도|^normalspeed/.test(n) ? 0 : null;
+  if (sp !== null) return () => { const to = sp ? rateAt + sp : 2;
+    if (to < 0 || to >= RATES.length) return say(I18N.t(to < 0 ? '가장 느린 속도예요.' : '가장 빠른 속도예요.'));
+    rateAt = to; speakStep(); };
+  const amt = ingredientAmount(n);
+  return amt && (() => say(I18N.t(amt)));
+}
 function voiceCommand(said) {
-  const n = said.toLowerCase().replace(/[\s.,!?~]+/g, ''), c = S.cook, last = c.r.steps.length - 1;
+  const n = said.toLowerCase().replace(/[\s.,!?~'’-]+/g, ''), c = S.cook, last = c.r.steps.length - 1;
+  const extra = n.length <= 24 && voiceExtra(n, c, last);
+  if (extra) { c.heard = null; return extra(); }
   const cmd = n.length <= 16 && (VOICE_CMDS.find(([, re]) => re.test(n)) || [])[0];
   if (!cmd) return voiceAsk(said);
   c.heard = null;
@@ -1096,6 +1194,7 @@ async function changeItem(change, banner) {
   });
 }
 async function finish() { await busy(async () => {
+  timerOff();
   const c = S.cook; c.done = await api('/api/fridge/complete?id=' + encodeURIComponent(c.r.recipe_id));
   const b = c.done.book; c.save = !!(b && b.saved_at); c.rating = (b && b.rating) || 0; c.note = (b && b.note) || ''; c.used = {}; c.err = '';
   go('A8');
@@ -1326,7 +1425,7 @@ const A = {
   hfYes() { S.hfAsk = false; startHands(); },
   hfNo() { S.hfAsk = false; render(true); },
   hfRestart() { hands.stuck = false; if (S.speech) capOpen().then(() => { hfListen(); render(true); }, () => micNote('not-allowed')); else hfListen(); render(true); },  // 화면을 누른 순간 다시 켜야 아이폰에서 소리를 받습니다.
-  vpause() { pauseVoice(); }, vreplay() { speakStep(); },
+  vpause() { pauseVoice(); }, vreplay() { speakStep(); }, tmrOff() { timerOff(); render(true); },
   finish() { finish(); },
   star(d) { S.cook.rating = +d.n; S.cook.save = true; S.cook.note = $('#fb').value; render(true); },
   save(d) { S.cook.save = !!d.v; S.cook.note = $('#fb').value; render(true); },
