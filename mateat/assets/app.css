@@ -29,7 +29,7 @@
 .sbi u:after{content:"";position:absolute;inset:1.5px 5px 1.5px 1.5px;background:var(--f-ink);border-radius:1px}
 .sc{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin}
 .pad{padding-inline:20px}
-.hd{display:flex;align-items:center;gap:10px;padding:4px 16px 10px;min-height:54px}
+.hd{display:flex;align-items:center;gap:10px;padding:10px 16px 10px;min-height:64px}
 .phone>.cover{padding-top:8px}
 .phone[data-screen="A5"]{--screen-top-gap:12px}
 .phone[data-screen="A6"],.phone[data-screen="A7"]{--screen-top-gap:16px}
