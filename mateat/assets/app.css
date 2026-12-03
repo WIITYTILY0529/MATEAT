@@ -805,3 +805,5 @@ html[lang=en] .a1>.sub{font-size:clamp(9px,2.6vw,12px)}
 .custom-choice:has(.ch.on) .choice-delete{color:var(--f-bg)}
 
 .custom-choice:has(.ch.warn.on){background:var(--red)}
+.phone[data-screen="B1"]>.topbar{padding-top:14px;height:68px;flex-shrink:0}
+.phone[data-screen="B2"]>.hd{padding-top:14px;min-height:64px}
