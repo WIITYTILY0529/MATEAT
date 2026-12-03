@@ -396,6 +396,7 @@ textarea.fb{width:100%;height:56px;border:1.5px solid var(--f-line);border-radiu
 .opt small{color:var(--olive);letter-spacing:.14em}
 .opt b{font:600 20px var(--disp)}
 .dock{padding:12px 18px 22px;border-top:0;background:var(--f-bg);box-shadow:0 -10px 22px rgba(251,247,239,.95);gap:10px}
+.dock.cook-dock{box-shadow:none}
 .ask{border:0;background:var(--f-surface);height:52px;color:#9a8c7e}
 .ask i{background:var(--red);color:#fff}
 .jump{border:0;background:var(--f-card);box-shadow:0 4px 14px rgba(90,66,48,.12);color:var(--f-ink)}
@@ -429,7 +430,7 @@ textarea.fb{width:100%;height:56px;border:1.5px solid var(--f-line);border-radiu
 .two{padding:14px 20px 0}
 .cook-controls{flex:none;padding:0 20px}
 .cook-controls .two{padding-inline:0}
-.cook-controls>.btn{display:flex;width:100%;margin-top:12px}
+.cook-controls>.btn{display:flex;width:100%;margin-top:8px}
 .cap{border:0;background:var(--f-card);box-shadow:0 8px 24px rgba(90,66,48,.08);border-radius:22px}
 .spk{color:var(--sage-deep)}
 .done h3{font:600 29px/1.1 var(--disp)}

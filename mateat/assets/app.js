@@ -457,7 +457,7 @@ ${c.qa.length ? `<div class="chat qa">${c.qa.map((t, i) => turnHTML(t, 'qa' + i)
 <div class="two"><button class="btn" data-act="step" data-d="-1" ${c.step === 0 ? 'disabled' : ''}>이전</button>${c.step < n - 1 ? '<button class="btn pri" data-act="step" data-d="1">다음 단계</button>' : '<button class="btn pri" data-act="finish">요리 완료</button>'}</div>
 <button class="btn ai" data-go="A7">${svg(P.mic, 20)} 보이스 메이트 켜기</button>
 </div>
-<div class="dock">${askBar('cq', 'cook', '조리 중 궁금한 점을 물어보세요')}</div>`; };
+<div class="dock cook-dock">${askBar('cq', 'cook', '조리 중 궁금한 점을 물어보세요')}</div>`; };
 
 /* A7 보이스 메이트 */
 const canSpeak = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
