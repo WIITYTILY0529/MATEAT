@@ -259,7 +259,10 @@ const CHAT_PROGRESS_DELAY = 350;
 function turnHTML(t, i) {
   const label = `<span class="aib">${svg(P.aeo, 13)} <span>MATEAT AI · <span>${t.fridge ? '내 냉장고와 비교' : '네이버 메이트 레시피 데이터'}</span></span></span>`;
   let ai;
-  if (t.wait) ai = `<div class="am wait" data-wait-turn="${i}" role="status" aria-atomic="true" ${t.progress ? '' : 'hidden'}><span>${t.progress || ''}</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>`;
+  if (t.wait) ai = `<div class="am chat-progress" data-wait-turn="${i}" role="status" aria-atomic="true" ${t.progress ? '' : 'hidden'}>
+    <span class="chat-progress-label">${t.progress || ''}</span>
+    <span class="chat-progress-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+  </div>`;
   else if (t.err) ai = `<div class="am err">${esc(t.err)}</div><button class="btn sm2 retry" data-act="retry" data-i="${i}">다시 보내기</button>`;
   else {
     const d = t.res, parts = [];
@@ -962,7 +965,7 @@ async function send(list, q, recipe, screen, confirmation) {
       t.progress = CHAT_PROGRESS_TEXT[stage];
       const bubble = $(`[data-wait-turn="${waitTurn}"]`, app);
       if (bubble) {
-        bubble.firstElementChild.textContent = t.progress;
+        $('.chat-progress-label', bubble).textContent = t.progress;
         bubble.hidden = false;
       }
     }, CHAT_PROGRESS_DELAY);

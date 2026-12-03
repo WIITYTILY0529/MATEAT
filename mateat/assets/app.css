@@ -520,11 +520,14 @@ button{cursor:pointer}
 a.btn{text-decoration:none}
 .ing li .tag{flex:0 0 auto}
 .am.err{background:var(--warn-soft);color:var(--warn)}
-.am.wait{color:var(--f-sub)}
-.dots{display:inline-flex;gap:4px;margin-left:6px;vertical-align:middle}
-.dots i{width:6px;height:6px;border-radius:50%;background:var(--sage-deep);opacity:.35;animation:dt 1s infinite}
-.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
-@keyframes dt{50%{opacity:1}}
+.chat-progress{color:var(--f-sub)}
+.chat-progress:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}
+.chat-progress-dots{display:flex;gap:4px;align-items:center;height:1lh}
+.chat-progress-dots > span{width:6px;height:6px;border-radius:50%;background:var(--sage-deep);opacity:.35;animation:chat-progress-pulse 1s infinite}
+.chat-progress-dots > span:nth-child(2){animation-delay:.15s}
+.chat-progress-dots > span:nth-child(3){animation-delay:.3s}
+@keyframes chat-progress-pulse{50%{opacity:1}}
+@media (max-width:374px){.chat-progress-label{min-height:2lh}}
 .retry{align-self:flex-start}
 .src{margin-top:12px;color:var(--f-sub)}
 .rowb{flex-wrap:wrap}
@@ -579,7 +582,7 @@ a.btn{text-decoration:none}
 .post button.open:focus-visible{outline:3px solid var(--f-ink);outline-offset:-3px}
 .post .stars-s{color:var(--red);font-size:13px;letter-spacing:1px}
 
-@media (prefers-reduced-motion:reduce){.dots i,.orb b,.splash img{animation:none}.toast{transition:none}}
+@media (prefers-reduced-motion:reduce){.chat-progress-dots > span,.orb b,.splash img{animation:none}.toast{transition:none}}
 
 /* ===== 현재 앱에서 더한 것 ===== */
 .splash{background:#E84138}
