@@ -16,7 +16,7 @@ def browse(session, params):
         raise InputError('검색 조건을 확인해 주세요.')
     facets=browse_categories()
     rows=[]
-    for row in home_rows(session):
+    for row in home_rows(session, prefer_fridge=fridge=='1'):
         if difficulty!='all' and row.get('difficulty_info',{}).get('code','unknown')!=difficulty:continue
         facet=facets.get(row['recipe_id'],{})
         dish=facet.get('dish_type_code','unknown');culture=facet.get('cuisine_code','unknown')
@@ -26,8 +26,6 @@ def browse(session, params):
             time=row['time'];duration=time['minutes'] if time['time_known'] else facet.get('estimated_cooking_max')
             if type(duration) is not int or duration>minutes:continue
         row['browse_cuisine']=CUISINES.get(culture,'미분류');rows.append(row)
-    if fridge=='1':
-        rows.sort(key=lambda r:-(r['fridge']['present']/r['fridge']['total'] if r.get('fridge') and r['fridge']['total'] else 0))
     page=add_time_displays(rows[offset:offset+24])
     return {'recipes':page,'total':len(rows),'has_more':offset+len(page)<len(rows),'next_offset':offset+len(page),
             'categories':[{'code':code,'label':label,'emoji':emoji} for code,(label,emoji) in CATEGORIES.items()], 'cuisines':CUISINES}

@@ -101,7 +101,7 @@ def add_search_metrics(cards, candidate_ids):
             }
 
 
-def home_rows(session):
+def home_rows(session, *, prefer_fridge=False):
     """홈 추천: 알레르기·식단에 맞지 않는 것을 빼고, 내 설정 점수 → 공감 수 순입니다."""
     profile, diet = session.user_profile, session.diet
     limit = {"15분 이내": 15, "30분 이내": 30}.get(profile.get("time"))
@@ -128,7 +128,8 @@ def home_rows(session):
         meal_ingredients = {exclusion_key(name) for name in row["art"]}
         hated = bool(disliked & meal_ingredients)
         uses_available = bool(available & meal_ingredients)
-        score = 2 * likes_food + (taste - NEUTRAL_SCORE) + favorite + 2 * share + fits_time - 2 * hated + 0.5 * uses_available
+        fridge_weight = 4 if prefer_fridge else 2
+        score = 2 * likes_food + (taste - NEUTRAL_SCORE) + favorite + fridge_weight * share + fits_time - 2 * hated + 0.5 * uses_available
         if limit and known and minutes > limit:
             score -= 1
         row["badge"] = (["내 냉장고 재료 %d/%d" % (match["present"], match["total"]), "olive"] if share >= 0.5 else

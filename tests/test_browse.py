@@ -25,10 +25,11 @@ class BrowseTests(unittest.TestCase):
 
     def test_pagination_and_fridge_priority_keep_stable_recipe_order(self):
         rows=[row('r'+str(n),present=n%5) for n in range(30)]
-        with patch.object(module,'home_rows',return_value=rows),patch.object(module,'browse_categories',return_value={}),patch.object(module,'add_time_displays',side_effect=lambda r:r):
+        with patch.object(module,'home_rows',return_value=rows) as ranking,patch.object(module,'browse_categories',return_value={}),patch.object(module,'add_time_displays',side_effect=lambda r:r):
             first=module.browse(None,{'fridge':'1'});second=module.browse(None,{'fridge':'1','offset':'24'})
         self.assertEqual(first['total'],30);self.assertEqual(len(first['recipes']),24);self.assertTrue(first['has_more']);self.assertFalse(second['has_more'])
-        self.assertEqual(first['recipes'][0]['fridge']['present'],4)
+        ranking.assert_called_with(None,prefer_fridge=True)
+        self.assertEqual(first['recipes'][0]['recipe_id'],'r0')  # Keep weighted preference order, not raw fridge ratio.
         self.assertEqual(len({r['recipe_id'] for r in first['recipes']+second['recipes']}),30)
 
     def test_invalid_filters_rejected_before_database_queries(self):
