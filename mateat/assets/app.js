@@ -280,7 +280,12 @@ function favoriteStar(r) {
   return `<button type="button" class="recipe-favorite ${on?'on':''}" data-act="toggleFavorite" data-r="${esc(r.recipe_id)}" aria-label="${esc(r.recipe_name)} ${on?'즐겨찾기 해제':'즐겨찾기 추가'}" aria-pressed="${on}" ${pending?'disabled':''}>${svg('<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/>',22)}</button>`;
 }
 function updateFavoriteState(book) { S.book=book;S.favoriteIds=book.filter(r=>r.favorite).map(r=>r.recipe_id);S.home=null; }
-const cuisineBadge = r => `<span class="recipe-cuisine">${esc(r.browse_cuisine || r.cuisine || '미분류')}</span>`;
+const cuisineLabel = r => {
+  const raw=String(r.browse_cuisine || r.cuisine || '').trim();
+  const code=raw.toLowerCase().replace(/[\s-]+/g,'_').replace(/_(?:cuisine|food)$/,'');
+  return BROWSE_CUISINES[code] || (code==='fusion'?'퓨전':raw) || '미분류';
+};
+const cuisineBadge = r => `<span class="recipe-cuisine">${esc(cuisineLabel(r))}</span>`;
 function homeCard(r, i, n) {
   const feat = i === 0, wide = !feat && i === n - 1 && (n - 1) % 2 === 1;
   const [h, pl, k] = feat ? [216, 136, 1.4] : wide ? [124, 74, .8] : i % 2 ? [150, 86, 1] : [178, 100, 1.1];
