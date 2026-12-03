@@ -443,6 +443,10 @@ function browserSpeak(text, mine) {
 }
 // S.voice(mine)를 정한 뒤 부릅니다. 서버 음성이 있으면 파일로, 없거나 실패하면 브라우저 음성으로 읽습니다.
 function speakText(text, mine) {
+  if (I18N.lang === 'ko') {
+    text = text.replace(/(?<![a-z0-9])(\d+(?:[.,]\d+)*)[ \t]*(ml|l|㎖|ℓ)(?![a-z0-9])/gi,
+      (_, amount, unit) => `${amount} ${/^(ml|㎖)$/i.test(unit) ? '밀리리터' : '리터'}`);
+  }
   mine.speaking = true; mine.u = { text }; player.pause(); if (canSpeak) speechSynthesis.cancel();
   if (!S.speech) return browserSpeak(text, mine);
   mine.audio = true;
