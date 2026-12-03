@@ -9,8 +9,14 @@ class AnswerAPIError(Exception):
 
 
 def api_config() -> tuple[str, str, str]:
-    base_url = os.environ.get("ANSWER_API_BASE_URL", "").strip().rstrip("/")
-    api_key = os.environ.get("ANSWER_API_KEY", "").strip()
+    hub_url = os.environ.get("MINIAPP_LLM_BASE_URL", "").strip().rstrip("/")
+    hub_key = os.environ.get("MINIAPP_LLM_API_KEY", "").strip()
+    if hub_url and hub_key:
+        base_url = hub_url if hub_url.endswith("/v1") else f"{hub_url}/v1"
+        api_key = hub_key
+    else:
+        base_url = os.environ.get("ANSWER_API_BASE_URL", "").strip().rstrip("/")
+        api_key = os.environ.get("ANSWER_API_KEY", "").strip()
     model = os.environ.get("ANSWER_API_MODEL", "").strip()
     if not all((base_url, api_key, model)):
         raise AnswerAPIError(
