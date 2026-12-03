@@ -33,6 +33,9 @@
 .phone:has(#chatsc)>.hd{padding-top:14px;min-height:64px}
 .phone>.sc:has(>.prof){padding-top:10px}
 .phone>.cover{padding-top:18px}
+.phone[data-screen="A5"]{box-sizing:border-box;padding-top:12px}
+.phone[data-screen="A6"],.phone[data-screen="A7"]{box-sizing:border-box;padding-top:16px}
+.phone[data-screen="A8"]{box-sizing:border-box;padding-top:24px}
 .hd h4{font:600 22px/1.15 var(--disp);margin:0;flex:1;min-width:0}
 .ib{width:42px;height:42px;flex:0 0 42px;border-radius:14px;border:0;background:var(--f-surface);color:var(--f-ink);display:grid;place-items:center}
 .btn{height:52px;border-radius:16px;border:1.5px solid var(--f-line);background:var(--f-card);color:var(--f-ink);font-weight:700;font-size:16px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}

@@ -855,7 +855,7 @@ ${d.logged_in ? `<div class="blk"><h5>이 레시피는 어땠나요?</h5><div cl
     : '<div class="blk"><h5>레시피북</h5><p>로그인하면 레시피북에 저장하고 요리 횟수를 기록할 수 있어요.</p></div>'}
 <div class="blk" id="cons"><h5>냉장고 재료 업데이트</h5>${stock.length ? `<p>쓴 재료를 누르고 사용량을 적어 주세요. 쓴 만큼 냉장고에서 빠져요.</p><div class="uses">${stock.map(useRow).join('')}</div>` : '<p>이 레시피에 쓰인 재료 중 내 냉장고에 있는 재료가 없어요.</p>'}</div>
 ${c.err ? `<p class="errp" role="alert">${esc(c.err)}</p>` : ''}</div>
-<div class="dock"><button class="btn pri" data-act="complete" ${S.busy ? 'disabled' : ''}>완료</button><button class="btn" data-go="A6">돌아가기</button></div>`; };
+<div class="dock"><button class="btn pri" data-act="complete" aria-busy="${S.busy}" ${S.busy ? 'disabled' : ''}>${S.busy ? '저장 중…' : '완료'}</button><button class="btn" data-go="A6" ${S.busy ? 'disabled' : ''}>돌아가기</button></div>`; };
 
 /* B 내 냉장고 */
 const extFridge = d => `${d.logo ? '<img class="lg" src="/logo.png" alt="MATEat">' : ''}<span class="hd2"></span>`;

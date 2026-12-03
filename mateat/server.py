@@ -289,7 +289,10 @@ class DemoHandler(BaseHTTPRequestHandler):
                 self.session().save_preferences(scores)
                 return self.respond(200, {"cuisines": CUISINES, "preferences": scores})
             if self.path == "/api/fridge/complete":
-                with recipe_catalog():
+                recipe_id = data.get("recipe_id") if isinstance(data, dict) else None
+                if not isinstance(recipe_id, str) or not recipe_id.strip() or len(recipe_id) > 500:
+                    raise InputError("레시피를 찾을 수 없습니다.")
+                with recipe_catalog(recipe_id=recipe_id):
                     return self.complete_cooking(data)
             if self.path == "/api/fridge/confirm":
                 if not isinstance(data, dict):
