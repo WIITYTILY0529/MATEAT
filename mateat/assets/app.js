@@ -411,7 +411,8 @@ F.A5 = () => { const r = S.selected, f = r.fridge;
 /* A6 따라 하기 */
 const progress = () => `<div class="prog">${S.cook.r.steps.map((_, k) => `<i class="${k <= S.cook.step ? 'd' : ''}"></i>`).join('')}</div><p class="stp">STEP ${S.cook.step + 1} / ${S.cook.r.steps.length}</p>`;
 F.A6 = () => { const c = S.cook, r = c.r, n = r.steps.length, s = r.steps[c.step];
-  return `${hd(r.recipe_name, 'A5')}
+  const home = `<button class="ib" data-go="A1" aria-label="홈으로">${svg('<path d="m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9"/>', 17)}</button>`;
+  return `${hd(r.recipe_name, 'A5', home)}
 ${progress()}
 <div class="sc" data-sc role="region" aria-labelledby="cook-step-title" tabindex="0">
 <details class="box prep" ${c.prepOpen ? 'open' : ''}><summary class="sec">재료 준비</summary>${r.ingredients.map((g, k) => { const m = modsOf(r.recipe_id)[k]; if (m && m.skip) return '';
