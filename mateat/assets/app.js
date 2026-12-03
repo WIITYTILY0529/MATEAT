@@ -118,8 +118,16 @@ function setSearches(list) { try { localStorage.setItem(searchKey(), JSON.string
 
 /* ---------- 레시피 표시 ---------- */
 const timeEstimate = r => !r.time.time_known && r.time_estimate?.status === 'estimated' ? r.time_estimate : null;
-const timeRange = (lo, hi) => `${lo === hi ? lo : lo + '~' + hi}분`;
-const timeText = r => timeEstimate(r) ? `예상 ${timeRange(r.time_estimate.cooking_minutes_min, r.time_estimate.cooking_minutes_max)}` : r.time.time_known ? `${r.time.minutes}분` : r.time.minutes ? `${r.time.minutes}분 이상` : '시간 미확인';
+const minuteText = value => {
+  if (value == null || !Number.isFinite(Number(value)) || Number(value) < 0) return '시간 미확인';
+  const totalSeconds = Math.round(Number(value) * 60), minutes = Math.floor(totalSeconds / 60), seconds = totalSeconds % 60;
+  return seconds ? `${minutes ? minutes + '분 ' : ''}${seconds}초` : `${minutes}분`;
+};
+const timeRange = (lo, hi) => {
+  if (hi == null || lo === hi) return minuteText(lo);
+  return Number.isInteger(lo) && Number.isInteger(hi) ? `${lo}~${hi}분` : `${minuteText(lo)}~${minuteText(hi)}`;
+};
+const timeText = r => timeEstimate(r) ? `예상 ${timeRange(r.time_estimate.cooking_minutes_min, r.time_estimate.cooking_minutes_max)}` : r.time.time_known ? minuteText(r.time.minutes) : r.time.minutes ? `${minuteText(r.time.minutes)} 이상` : '시간 미확인';
 const waitingLine = (r, detailed = false) => {
   const e = timeEstimate(r); if (!e) return '';
   const items = (e.waiting_details || []).filter(w => Number.isFinite(w.minutes_min) && Number.isFinite(w.minutes_max) && w.minutes_min >= 0 && w.minutes_max >= w.minutes_min);
@@ -336,7 +344,7 @@ function recipeCard(r, ti) {
   if (!r.open) return `<div class="opt cand">
     <div class="search-card-heading"><div><b class="search-card-name">${esc(r.recipe_name)}</b>${metaRow(r)}${r.fridge ? `<p>${r.fridge.total}개 중 ${r.fridge.covered}개 충족</p>` : ''}</div>${metrics}${favoriteStar(r)}</div>
     ${dietNote(r)}${r.recipe_summary ? `<p>${esc(r.recipe_summary)}</p>` : ''}<div class="rowb"><button class="btn sm2" data-act="openCard" ${key}>조리 카드 보기</button><button class="btn pri sm2" data-act="select" ${key}>이 레시피 선택</button></div></div>`;
-  const timed = r.timed_steps.filter(t => t.minutes_min != null).map(t => `${t.label} ${t.minutes_max == null || t.minutes_max === t.minutes_min ? t.minutes_min : `${t.minutes_min}~${t.minutes_max}`}분`).join(' · ');
+  const timed = r.timed_steps.filter(t => t.minutes_min != null).map(t => `${t.label} ${timeRange(t.minutes_min,t.minutes_max)}`).join(' · ');
   return `<div class="rc favorite-card-shell">${favoriteStar(r)}${scene(r, 216, 124, 1.3)}<div class="in">
     <div><h5 class="search-card-name">${esc(r.recipe_name)}</h5><div class="search-card-heading detail-meta">${metaRow(r)}${metrics}</div>${timeInfoLink(r)}${srcRow(r)}${dietNote(r)}${r.recipe_summary ? `<p class="rsum">${esc(r.recipe_summary)}</p>` : ''}${timed ? `<p class="rsum">${esc(timed)}</p>` : ''}</div>
     ${r.cooking_tools.length ? `<div><p class="sec">도구</p><div class="tl">${r.cooking_tools.map(t => `<span class="pill">${esc(t.name)}${t.required === false ? ' (선택)' : ''}</span>`).join('')}</div></div>` : ''}
