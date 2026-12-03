@@ -258,7 +258,7 @@ F.A2 = () => {
   const title=f.category==='all'?(f.cuisine==='all'&&f.minutes==='0'&&!f.q?'당신을 위한 추천':'조건에 맞는 레시피'):(cat?.label||'선택한 요리')+' 레시피';
   return `${tabs('A')}
     <div class="browse-intro"><div class="browse-heading"><div><p class="eyebrow">${f.category==='all'?'FOR YOU':'EXPLORE'}</p><h3 class="h2">${esc(title)}</h3></div><span>${d&&!S.browseLoading?d.total.toLocaleString()+'개':'메뉴 확인 중'}</span></div>
-    <p class="note">${f.minutes!=='0'?'AI 예상시간은 범위의 최대값 기준이며 별도 대기는 제외해요.':f.fridge?'내 냉장고의 재료 충족률이 높은 순서로 보여드려요.':'프로필과 요리 취향을 반영해 골랐어요. 카드를 눌러 바로 확인하세요.'}</p>
+    <p class="note">${f.minutes!=='0'?'AI 예상시간은 범위의 최대값 기준이며 별도 대기는 제외해요.':f.fridge?'내 냉장고의 재료 충족률이 높은 순서로 보여드려요.':'프로필과 요리 취향을 반영해 골랐어요.'}</p>
 
 </div>
   <form class="browse-search" data-form="browse">${svg(P.search,18)}<input id="browse-query" type="text" aria-label="레시피 이름 검색" placeholder="어떤 요리가 생각나세요?" maxlength="80" value="${esc(f.q)}"><button type="button" class="search-clear" data-act="clearSearch" data-input="browse-query" aria-label="검색어 지우기" ${f.q?'':'hidden'}>${svg(P.x,16)}</button><button class="ib" type="submit" aria-label="레시피 찾기">${svg(P.search,18)}</button></form>
