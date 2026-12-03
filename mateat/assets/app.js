@@ -215,6 +215,7 @@ const fchip = () => `<button class="fchip ${S.fridgeOn ? 'on' : 'off'}" data-act
 const emp = (t, s, extra = '') => `<div class="emp"><b>${t}</b>${s}${extra}</div>`;
 const myName = () => S.user ? S.user.profile.name || S.user.username : '';
 const ini = () => esc((myName()[0] || 'M').toUpperCase());
+const avatarMarkup = (photo=S.user?.profile?.avatar) => photo && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo) ? `<img class="profile-photo" src="${photo}" alt="프로필 사진">` : ini();
 const loginHint = what => emp('로그인이 필요해요', what, '<br><br><button class="btn pri sm2" data-go="C1">로그인하러 가기</button>');
 const askBar = (id, form, ph) => `<form class="ask" data-form="${form}"><input id="${id}" type="text" placeholder="${ph}" aria-label="${ph}" maxlength="1200" autocomplete="off" enterkeyhint="send" ${S.busy ? 'disabled' : ''}>${micB(form)}<button type="submit" aria-label="보내기" ${S.busy ? 'disabled' : ''}>${svg(P.send, 18)}</button></form>`;
 
@@ -937,7 +938,7 @@ function applyFridge(d = S.design) { for (const [k, v] of [['--ext', d.ext], ['-
 const stars = n => n ? `<div class="stars-s" aria-label="별점 ${n}점">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</div>` : '';
 F.B7 = () => { if (!S.user) return `<div class="sc" data-sc>${loginHint('로그인하면 레시피를 저장하고 찜한 요리를 모을 수 있어요.')}</div>${nav('B7')}`;
   const fav = S.bookTab === 'favorite', all = S.book || [], list = all.filter(r => fav ? r.favorite : r.saved_at);
-  return `<div class="cover"><span class="av">${ini()}</span><div><h3>나의 요리 노트</h3><p>${esc(myName())}의 부엌 · 저장 ${all.filter(r => r.saved_at).length} · 찜한 요리 ${all.filter(r => r.favorite).length}</p></div></div>
+  return `<div class="cover"><span class="av">${avatarMarkup()}</span><div><h3>나의 요리 노트</h3><p>${esc(myName())}의 부엌 · 저장 ${all.filter(r => r.saved_at).length} · 찜한 요리 ${all.filter(r => r.favorite).length}</p></div></div>
 <div class="segf hseg" role="tablist"><button class="${fav ? '' : 'on'}" role="tab" aria-selected="${!fav}" data-act="bookTab" data-t="saved">만든 요리</button><button class="${fav ? 'on' : ''}" role="tab" aria-selected="${fav}" data-act="bookTab" data-t="favorite">찜한 요리</button></div>
 <div class="sc blog" data-sc>${!S.book ? emp('불러오는 중', '요리 노트을 가져오고 있어요.') : list.length ? `<div class="browse-grid recipe-book-grid">${list.map(r => recipeListCard(r,'B7')).join('')}</div>`
     : emp(fav ? '아직 찜한 요리가 없어요' : '아직 만든 요리가 없어요', fav ? '레시피 카드의 별을 누르면 여기에 모여요.' : '요리를 마치고 저장하면 여기에 모여요.', '<br><br><button class="btn sm2" data-go="A2">추천 레시피 보기</button>')}</div>
@@ -980,13 +981,14 @@ F.C1 = () => { if (!S.user) return accountForm(false);
   const p = S.user.profile, score = Object.entries(S.user.cuisines).map(([k, v]) => `${k} ${v}점`), row = (k, v) => v ? `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>` : '';
   return `<div class="sc" data-sc>
 ${pageHeader('프로필')}
-<div class="prof"><span class="av">${ini()}</span><div><h3 translate="no">${esc(S.user.demo && !p.name ? (I18N.lang === 'en' ? 'Demo account' : '데모 계정') : myName())}</h3><p>${esc([`요리 ${p.exp}`, p.household && `${p.household} 가구`].filter(Boolean).join(' · '))}</p></div></div>
-<button class="btn pri pe" data-go="C2">프로필 설정</button>
+<div class="prof"><span class="av">${avatarMarkup()}</span><div><h3 translate="no">${esc(S.user.demo && !p.name ? (I18N.lang === 'en' ? 'Demo account' : '데모 계정') : myName())}</h3><p>${esc([`요리 ${p.exp}`, p.household && `${p.household} 가구`].filter(Boolean).join(' · '))}</p></div></div>
+
 <dl class="info" style="margin-bottom:14px">
 ${row('아이디', S.user.username)}${row('이름', p.name)}${row('성별', p.gender)}${row('연령대', p.age)}${row('가구', p.household)}${row('요리 경험', p.exp)}
 <div><dt>좋아하는 음식</dt><dd>${pills(S.user.preferred_foods)}</dd></div><div><dt>싫어하는 재료</dt><dd>${pills(S.user.disliked_ingredients)}</dd></div><div><dt>요리 유형 점수</dt><dd>${pills(score)}</dd></div>
 <div><dt>식단</dt><dd>${pills([...p.diet, ...(p.custom_diet || [])])}</dd></div><div><dt>알레르기</dt><dd>${pills(p.allergy)}</dd></div>
 <div><dt>보유 재료</dt><dd>${pills([...new Set([...S.items.map(i => i.name), ...(p.available_ingredients || [])])])}</dd></div><div><dt>조리 시간</dt><dd>${esc(p.time)}</dd></div>${row('기타', p.other)}</dl>
+<button class="btn pri pe" data-go="C2">프로필 설정</button>
 <div class="list"><button data-act="hopen"><span>나의 기록</span>${svg(P.chev,18)}</button><button data-act="logout"><span>로그아웃</span>${svg(P.chev,18)}</button></div>
 </div>
 ${nav('C1')}`; };
@@ -998,7 +1000,7 @@ const SETUP_KO = {pref:['한식','건강식','빠른 요리','가성비','매운
   diet:PRESET.diet, allergy:PRESET.allergy, avail:['밥','계란','김치','두부','양파','스팸']};
 const SETUP_PRESET={pref:['Korean food','Healthy food','Quick meals','Budget-friendly','Spicy','One-pan'],diet:['Vegetarian','Vegan','Pescatarian','Low-carb'],allergy:['Nuts','Dairy','Eggs','Seafood','Gluten'],avail:['Rice','Egg','Kimchi','Tofu','Onion','Spam']};
 const SETUP_EXP=['Beginner','Intermediate','Advanced'], SETUP_TIMES=['Any','15 min or less','30 min or less'];
-const emptySetup = () => ({name:'', exp:'', pref:[], diet:[], allergy:[], avail:[], time:'', other:'', none:{diet:false, allergy:false}});
+const emptySetup = () => ({name:'', exp:'', pref:[], diet:[], allergy:[], avail:[], time:'', time_options:[], avatar:null, other:'', none:{diet:false, allergy:false}});
 const setupKo = {
   Back:'이전 단계', 'Save &amp; exit':'저장하고 나가기', 'Skip setup':'설정 건너뛰기', 'Skip this step':'이 단계만 건너뛰기',
   Continue:'계속', 'Complete setup':'설정 완료', 'Go to Chat':'Chat 시작하기', 'Profile setup complete':'프로필 설정 완료',
@@ -1038,7 +1040,7 @@ const setupKo = {
   'Recipes that use what you have are ranked first.':'가지고 있는 재료를 쓰는 레시피를 먼저 보여드려요.',
 };
 const setupText = value => I18N.lang === 'ko' ? setupKo[value] || value : value;
-const languageButton = () => `<button class="text-btn setup-language" data-act="lang" lang="${I18N.lang === 'ko' ? 'en' : 'ko'}">${I18N.lang === 'ko' ? 'English' : '한국어'}</button>`;
+const languageButton = () => `<button class="sp langb setup-language" data-act="lang" aria-label="한국어·영어 바꾸기" translate="no"><span class="ko">EN</span><span class="en">한</span></button>`;
 function renderSetup(step, draft, error) {
   const t = setupText;
   const svg=(path,size=20)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -1051,19 +1053,24 @@ function renderSetup(step, draft, error) {
    <button class="btn pri" data-act="setup-next">${t(label)}</button>
    <button class="btn skip-setup" data-act="setup-skip">${t('Skip this step')}</button>
   </div>`;
-  function experience(){return `<section class="fs"><h6>${t('Cooking experience')} <small>${t('Optional')}</small></h6><div class="exp-list" role="group" aria-label="${t('Cooking experience')}">${SETUP_EXP.map((v,i)=>`<button class="exp-card ${draft.exp===v?'on':''}" aria-pressed="${draft.exp===v}" data-act="setup-single" data-single="exp" data-value="${v}"><span class="level-icon">${svg(icons[['leaf','pan','heart'][i]])}</span><span><b>${I18N.lang === 'ko' ? SEG.exp[i] : v}</b><small>${t(['I’m just getting started','I cook a few times a week','I feel at home in the kitchen'][i])}</small></span><span class="radio-dot"></span></button>`).join('')}</div></section>`}
-  function chips(key,label,hint){const d=draft,values=[...SETUP_PRESET[key],...d[key].filter(v=>!SETUP_PRESET[key].includes(v))];return `<section class="fs"><h6>${t(label)} <small>${t('Optional · Select all that apply')}</small></h6><p class="hnt">${t(hint)}</p><div class="chs" role="group" aria-label="${t(label)}">${['diet','allergy'].includes(key)?`<button class="ch nonechip ${d.none[key]?'on':''}" data-act="setup-none" data-none="${key}" aria-pressed="${d.none[key]}">${d.none[key]?svg(icons.check,14):''}${t(key==='diet'?'No restrictions':'No known allergies')}</button>`:''}${values.map(v=>`<button class="ch ${key==='allergy'?'warn':''} ${d[key].includes(v)?'on':''}" data-act="setup-toggle" data-toggle="${key}" data-value="${esc(v)}" aria-pressed="${d[key].includes(v)}">${d[key].includes(v)?svg(icons.check,14):''}${esc(I18N.lang === 'ko' ? SETUP_KO[key][SETUP_PRESET[key].indexOf(v)] ?? v : v)}</button>`).join('')}</div><div class="addrow"><input class="inp" data-custom="${key}" maxlength="30" placeholder="${t('Add your own…')}" aria-label="${I18N.lang === 'ko' ? t(label) + ' 직접 추가' : 'Add custom ' + label}"><button class="btn sm2" data-act="setup-add" data-add="${key}">${t('Add')}</button></div></section>`}
-  function time(){return `<section class="fs"><h6>${t('Preferred cooking time')} <small>${t('Optional')}</small></h6><div class="segf" role="group" aria-label="${t('Preferred cooking time')}">${SETUP_TIMES.map((v,i)=>`<button class="${draft.time===v?'on':''}" data-act="setup-single" data-single="time" data-value="${v}" aria-pressed="${draft.time===v}">${I18N.lang === 'ko' ? SEG.time[i] : v==='Any'?'Any time':v.replace(' or less','<br>or less')}</button>`).join('')}</div></section>`}
+  function experience(){if(step==='settings')return `<section class="fs"><h6>${t('Cooking experience')}</h6><div class="chs" role="group" aria-label="${t('Cooking experience')}">${SETUP_EXP.map((v,i)=>`<button class="ch ${draft.exp===v?'on':''}" data-act="setup-single" data-single="exp" data-value="${v}" aria-pressed="${draft.exp===v}">${I18N.lang==='ko'?SEG.exp[i]:v}</button>`).join('')}</div></section>`;return `<section class="fs"><h6>${t('Cooking experience')} <small>${t('Optional')}</small></h6><div class="exp-list" role="group" aria-label="${t('Cooking experience')}">${SETUP_EXP.map((v,i)=>`<button class="exp-card ${draft.exp===v?'on':''}" aria-pressed="${draft.exp===v}" data-act="setup-single" data-single="exp" data-value="${v}"><span class="level-icon">${svg(icons[['leaf','pan','heart'][i]])}</span><span><b>${I18N.lang === 'ko' ? SEG.exp[i] : v}</b><small>${t(['I’m just getting started','I cook a few times a week','I feel at home in the kitchen'][i])}</small></span><span class="radio-dot"></span></button>`).join('')}</div></section>`}
+  function chips(key,label,hint){const d=draft,values=[...SETUP_PRESET[key],...d[key].filter(v=>!SETUP_PRESET[key].includes(v))];return `<section class="fs"><h6>${t(label)} ${step==='settings'?'':`<small>${t('Optional · Select all that apply')}</small>`}</h6>${step==='settings'?'':`<p class="hnt">${t(hint)}</p>`}<div class="chs" role="group" aria-label="${t(label)}">${['diet','allergy'].includes(key)?`<button class="ch nonechip ${d.none[key]?'on':''}" data-act="setup-none" data-none="${key}" aria-pressed="${d.none[key]}">${d.none[key]?svg(icons.check,14):''}${t(key==='diet'?'No restrictions':'No known allergies')}</button>`:''}${values.map(v=>`<button class="ch ${key==='allergy'?'warn':''} ${d[key].includes(v)?'on':''}" data-act="setup-toggle" data-toggle="${key}" data-value="${esc(v)}" aria-pressed="${d[key].includes(v)}">${d[key].includes(v)?svg(icons.check,14):''}${esc(I18N.lang === 'ko' ? SETUP_KO[key][SETUP_PRESET[key].indexOf(v)] ?? v : v)}</button>`).join('')}</div><div class="addrow"><input class="inp" data-custom="${key}" maxlength="30" placeholder="${t('Add your own…')}" aria-label="${I18N.lang === 'ko' ? t(label) + ' 직접 추가' : 'Add custom ' + label}"><button class="btn sm2" data-act="setup-add" data-add="${key}">${t('Add')}</button></div></section>`}
+  function time(){
+    const own=[...new Set(draft.time_options||[])];
+    if(draft.time&&!SETUP_TIMES.includes(draft.time)&&!own.includes(draft.time))own.push(draft.time);
+    const values=[...SETUP_TIMES,...own.filter(v=>!SEG.time.includes(v))];
+    return `<section class="fs"><h6>${t('Preferred cooking time')}</h6><div class="chs" id="setup-time-options" role="group" aria-label="${t('Preferred cooking time')}">${values.map((v,i)=>`<button class="ch ${draft.time===v?'on':''}" data-act="setup-single" data-single="time" data-value="${esc(v)}" aria-pressed="${draft.time===v}">${esc(i<3?(I18N.lang==='ko'?SEG.time[i]:v==='Any'?'Any time':v):I18N.lang==='ko'?v:v.replace('분 이내',' min or less'))}</button>`).join('')}</div><button class="btn sm2" style="margin-top:10px" data-act="setup-time-open">${t('Add')}</button><div class="addrow" id="setup-time-editor" ${S.timeEditor?'':'hidden'}><label for="setup-custom-minutes" class="sr-only">${t('Preferred cooking time')}</label><input class="inp" id="setup-custom-minutes" type="number" min="1" max="1440" step="1" inputmode="numeric" placeholder="${I18N.lang==='ko'?'분 단위 입력':'Minutes'}"><span>${I18N.lang==='ko'?'분 이내':'min or less'}</span></div><p id="setup-time-error" class="errp" role="alert" hidden></p></section>`;
+  }
   const namefield=()=>`<section class="fs"><label class="field-label" for="setup-name">${t('Name')} <small>${t('Required')}</small></label><input class="inp" id="setup-name" data-setup-field="name" value="${esc(draft.name)}" maxlength="24" placeholder="${t('What should we call you?')}" autocomplete="given-name" aria-required="true" ${error?'aria-invalid="true" aria-describedby="setup-name-error"':''}>${error?`<span class="error" id="setup-name-error" role="alert">${t('Please enter your name to continue.')}</span>`:''}</section>`;
-  const otherfield=()=>`<section class="fs"><label class="field-label" for="setup-other">${t('Other preferences')} <small>${t('Optional')}</small></label><p class="hnt">${t('Anything else you’d like us to know?')}</p><textarea class="inp" id="setup-other" data-setup-field="other" maxlength="140" placeholder="${t('e.g. less salty, no deep-frying')}">${esc(draft.other)}</textarea></section>`;
+  const otherfield=()=>`<section class="fs"><label class="field-label" for="setup-other">${t('Other preferences')} ${step==='settings'?'':`<small>${t('Optional')}</small>`}</label>${step==='settings'?'':`<p class="hnt">${t('Anything else you’d like us to know?')}</p>`}<textarea class="inp" id="setup-other" data-setup-field="other" maxlength="140" placeholder="${t('e.g. less salty, no deep-frying')}">${esc(draft.other)}</textarea></section>`;
   const F = {};
   F.O1=()=>`${head(1)}<div class="sc" data-sc><div class="onbody">${title('Welcome to MATEAT','A little about you.<br>A better way to cook.','Let’s set up your kitchen profile for recipes that feel like you.')}${namefield()}${experience()}</div></div>${dock('Continue')}`;
   F.O2=()=>`${head(2,'O1')}<div class="sc" data-sc><div class="onbody">${title('Your cooking style','What sounds good<br>to you?','Tell us what you enjoy and how much time you have.')}${chips('pref','Cooking preferences','Choose the recipes you’d like to see more often.')}${time()}<div class="notice">${svg(icons.heart)}<span>${t('Your tastes help us find your next everyday favorite.')}</span></div></div></div>${dock('Continue')}`;
   F.O3=()=>`${head(3,'O2')}<div class="sc" data-sc><div class="onbody">${title('Made for your needs','What works<br>for your plate?','Share any dietary restrictions and ingredients you need to avoid.')}${chips('diet','Dietary restrictions','Help us recommend recipes that fit your diet.')}${chips('allergy','Allergies','Tell us which ingredients to exclude.')}<div class="notice allergy">${svg(icons.shield)}<span>${t('We’ll use these choices to filter recommendations. Always check recipe ingredients yourself.')}</span></div></div></div>${dock('Continue')}`;
   F.O4=()=>`${head(4,'O3')}<div class="sc" data-sc><div class="onbody">${title('Your kitchen, your way','Start with what<br>you already have.','Add a few ingredients and any final preferences. You can fine-tune these later.')}${chips('avail','Available ingredients','We’ll prioritize recipes that use these ingredients.')}${otherfield()}<div class="notice">${svg(icons.leaf)}<span>${t('A little less food waste.<br>A little more possibility.')}</span></div></div></div>${dock('Complete setup')}`;
   F.O6=()=>{const d=draft;return `${head(5)}<div class="sc" data-sc><div class="onbody success"><div class="success-icon">${svg(icons.check,36)}</div>${title('You’re all set',I18N.lang === 'ko' ? `${esc(d.name)}님,<br>환영해요!` : `Welcome to your<br>kitchen${d.name?', '+esc(d.name):''}.`,'Your profile is ready. Let’s make everyday cooking a little more you.')}<span class="saved-badge">${svg(icons.check,15)}${t('Profile setup complete')}</span><div class="profile-tile"><span class="avatar">${esc((d.name.trim()[0]||'M').toUpperCase())}</span><div><b translate="no">${esc(d.name || t('Your name'))}</b><p>${esc(d.exp ? (I18N.lang === 'ko' ? '요리 경험 · ' + SEG.exp[SETUP_EXP.indexOf(d.exp)] : d.exp + ' cook') : t('Your cooking journey starts here'))}</p></div></div><div class="mini-overview"><h3>${t('A profile that grows with you')}</h3><p>${t('Your tastes, dietary needs and kitchen preferences are ready for your first visit.')}</p></div></div></div><div class="dock"><button class="btn pri" data-act="setup-home">${t('Go to Chat')}</button></div>`};
-  if (step === 'settings') return `${signupStatus()}<div class="hd auth-heading"><button class="ib" data-go="A1" aria-label="${t('Back to Chat')}">${svg(icons.back)}</button><h4>${t('Profile Settings')}</h4>${languageButton()}</div>
-    <div class="sc" data-sc><div class="pform">${namefield()}${experience()}
+  if (step === 'settings') return `<header class="topbar"><button class="ib sp" data-go="C1" aria-label="${t('Back')}">${svg(icons.back)}</button><h4 class="page-header-title">${t('Profile Settings')}</h4>${languageButton()}</header>
+    <div class="sc" data-sc><div class="pform"><section class="fs profile-photo-editor"><span class="av" id="setup-avatar-preview">${avatarMarkup(draft.avatar)}</span><div><button class="btn sm2" data-act="setup-photo-pick">${I18N.lang==='ko'?'사진 변경':'Change photo'}</button><button class="text-btn" data-act="setup-photo-remove">${I18N.lang==='ko'?'사진 삭제':'Remove photo'}</button><input id="setup-photo-file" type="file" accept="image/jpeg,image/png,image/webp" hidden></div></section>${namefield()}${experience()}
     ${chips('pref','Cooking preferences','What kinds of recipes do you enjoy?')}
     ${chips('diet','Dietary restrictions','Recipes that do not fit are hidden from your recommendations.')}
     ${chips('allergy','Allergies','Recipes containing these are removed from your recommendations.')}
@@ -1114,7 +1121,7 @@ function render(keep) {
   const browseLeft=$('.browse-categories',app)?.scrollLeft;
   const categoryLeft = $('#ingredient-categories', app)?.scrollLeft;
   const setupScreen = ['O1', 'O5', 'C2'].includes(S.cur);
-  app.classList.toggle('signup-screen', setupScreen || (!S.user && ['C1', 'L2'].includes(S.cur)));
+  app.classList.toggle('signup-screen', ['O1','O5'].includes(S.cur) || (!S.user && ['C1', 'L2'].includes(S.cur)));
   app.setAttribute('translate', setupScreen || (!S.user && ['C1', 'L2'].includes(S.cur)) ? 'no' : 'yes');
   app.innerHTML = F[S.cur](); app.dataset.screen = S.cur;
   if(browseFocus!==null){const input=$('#browse-query',app);input?.focus({preventScroll:true});input?.setSelectionRange(browseFocus,browseFocus);}
@@ -1156,7 +1163,7 @@ function go(id) {
   if (id === 'C2') {
     const p = S.user.profile;
     S.setupDraft = setupFields({...p, name:myName(), pref:S.user.preferred_foods, diet:[...p.diet, ...(p.custom_diet || [])], avail:p.available_ingredients || [], none:p.restriction_choices});
-    S.setupError = false;
+    S.setupError = false; S.timeEditor=false;
   }
   if (id === 'C4') { const p = S.user.profile; S.draft = clone({ ...p, available_ingredients: p.available_ingredients || [], name: myName(), liked: S.user.preferred_foods, disliked: S.user.disliked_ingredients, cuisines: S.user.cuisines }); }
   if (S.cur === 'B6' && id !== 'B6') applyFridge();
@@ -1288,7 +1295,7 @@ function setupFields(draft) {
     fields[key] = fields[key].map(value => SETUP_PRESET[key][SETUP_KO[key].indexOf(value)] ?? value);
   }
   fields.exp = SETUP_EXP[SEG.exp.indexOf(fields.exp)] || '';
-  fields.time = SETUP_TIMES[SEG.time.indexOf(fields.time)] || '';
+  fields.time = SETUP_TIMES[SEG.time.indexOf(fields.time)] || (/^[1-9]\d{0,3}분 이내$/.test(fields.time)?fields.time:'');
   return fields;
 }
 function displaySetup() {
@@ -1308,12 +1315,12 @@ function setupPayload() {
   }
   if (draft.exp) draft.exp = SEG.exp[SETUP_EXP.indexOf(draft.exp)];
   else delete draft.exp;
-  if (draft.time) draft.time = SEG.time[SETUP_TIMES.indexOf(draft.time)];
+  if (draft.time) draft.time = SEG.time[SETUP_TIMES.indexOf(draft.time)] || draft.time;
   else delete draft.time;
   return draft;
 }
 async function saveSetup(action) {
-  if (S.setupBusy || !S.user?.onboarding) return;
+  if (S.setupBusy || !S.user?.onboarding || !commitCustomTime()) return;
   const step = S.user.onboarding.step;
   if (action === 'next' && step === 1 && !S.setupDraft.name.trim()) {
     S.setupError = true;
@@ -1394,6 +1401,7 @@ const A = {
   timeInfo(d, trigger) { const r = S.selected?.recipe_id === d.r ? S.selected : S.chat.flatMap(t => t.res?.cards || []).find(r => r.recipe_id === d.r); if (r) showTimeInfo(r, trigger); },
   closeTimeInfo(d, trigger) { trigger.closest('dialog').close(); },
   'settings-save'() {
+    if(S.photoBusy || !commitCustomTime())return;
     const {pref, avail, none, ...profile} = setupPayload();
     if (!profile.name.trim()) { S.setupError = true; render(true); $('#setup-name')?.focus(); return; }
     const extraDiet = profile.diet.filter(value => !SETUP_KO.diet.includes(value));
@@ -1431,6 +1439,7 @@ const A = {
     const username = account ? $('#lu')?.value : undefined;
     const password = account ? $('#lp')?.value : undefined;
     const pending = setup ? $$('[data-custom]', app).map(el => [el.dataset.custom, el.value]) : [];
+    if (setup && !commitCustomTime()) return;
     I18N.set(v); stopVoice(); hfPause();
     if (setup) {
       render(true);
@@ -1450,6 +1459,9 @@ const A = {
   'setup-skip'() { saveSetup('skip'); },
   'setup-pause'() { saveSetup('pause'); },
   'setup-home'() { go('A1'); },
+  'setup-time-open'() { S.timeEditor=true; render(true); $('#setup-custom-minutes')?.focus(); },
+  'setup-photo-pick'() { $('#setup-photo-file')?.click(); },
+  'setup-photo-remove'() { S.setupDraft.avatar=null; render(true); },
   'setup-single'(d) { editSetup('setup-single', d); },
   'setup-toggle'(d) { editSetup('setup-toggle', d); },
   'setup-none'(d) { editSetup('setup-none', d); },
@@ -1551,7 +1563,7 @@ document.addEventListener('submit', e => { if(e.target.dataset.form==='browse'){
   if (f === 'signup') login('/api/signup');
   if (f === 'editItem') changeItem({ action: 'save', name: S.sel, amount: $('#amt').valueAsNumber, unit: $('#unit').value }, `${S.sel} 수량을 바꿨어요`);
   if (f === 'addItem') { const name = I18N.back($('#ing4').value.trim()); changeItem({ action: 'save', name, amount: $('#amt').valueAsNumber, unit: $('#unit').value }, `${josa(name, '을', '를')} 냉장고에 넣었어요`); } });
-document.addEventListener('input', e => { if(e.target.id==='q'||e.target.id==='browse-query'){const clear=e.target.closest('form')?.querySelector('.search-clear');if(clear)clear.hidden=!e.target.value;} const d = e.target.dataset;
+document.addEventListener('input', e => { if(e.target.id==='setup-custom-minutes'){previewCustomTime();return;} if(e.target.id==='q'||e.target.id==='browse-query'){const clear=e.target.closest('form')?.querySelector('.search-clear');if(clear)clear.hidden=!e.target.value;} const d = e.target.dataset;
   if (d.used) { S.cook.used[d.used].amount = e.target.valueAsNumber || 0; e.target.closest('.use').querySelector('.left').textContent = leftText(d.used); }
   if (d.setupField) {
     S.setupDraft[d.setupField] = e.target.value;
@@ -1564,11 +1576,12 @@ document.addEventListener('input', e => { if(e.target.id==='q'||e.target.id==='b
   }
   if (d.in) S.draft[d.in] = e.target.value; if (e.target.id === 'ing4') renderSug();
   if (e.target.id === 'fb' && e.target.value.trim() && !S.cook.save) { S.cook.save = true; S.cook.note = e.target.value; const at = e.target.selectionStart; render(true); $('#fb').focus(); $('#fb').setSelectionRange(at, at); } });
-document.addEventListener('change', e => { if(['browse-cuisine','browse-minutes','browse-difficulty'].includes(e.target.id)){S.browseFilters[e.target.id==='browse-cuisine'?'cuisine':e.target.id==='browse-minutes'?'minutes':'difficulty']=e.target.value;loadBrowse();return;} const n = e.target.dataset.usedunit;
+document.addEventListener('change', e => { if(e.target.id==='setup-photo-file'){changeProfilePhoto(e.target.files[0]);return;} if(['browse-cuisine','browse-minutes','browse-difficulty'].includes(e.target.id)){S.browseFilters[e.target.id==='browse-cuisine'?'cuisine':e.target.id==='browse-minutes'?'minutes':'difficulty']=e.target.value;loadBrowse();return;} const n = e.target.dataset.usedunit;
   if (n) { const u = S.cook.used[n]; u.amount = inUnit(u.amount, u.unit, e.target.value); u.unit = e.target.value; if ($('#fb')) S.cook.note = $('#fb').value; render(true); return; }
   const c = e.target.dataset.cuisine; if (c) { const v = +e.target.value; v ? S.draft.cuisines[c] = v : delete S.draft.cuisines[c]; } });
 document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('prep') && S.cook) S.cook.prepOpen = e.target.open; }, true);
 document.addEventListener('keydown', e => {
+  if(e.target.id==='setup-custom-minutes'&&e.key==='Enter'){e.preventDefault();commitCustomTime();return;}
   if (e.key === 'Enter' && !e.isComposing && (e.target.dataset.custom || e.target.dataset.setupField === 'name')) {
     e.preventDefault();
     if (e.target.dataset.custom) editSetup('setup-add', {add:e.target.dataset.custom});
@@ -1600,3 +1613,31 @@ Promise.all([splashReady, loadMe().catch(e => toast(e.message))]).then(() => {
   const signup = new URLSearchParams(location.search).get('signup') === '1';
   go(S.user ? 'A1' : signup ? 'L2' : 'C1');
 });
+
+function previewCustomTime(){
+ const input=$('#setup-custom-minutes');if(!input)return;
+ const n=Number(input.value),valid=/^[1-9]\d{0,3}$/.test(input.value)&&n<=1440;
+ $('#setup-time-preview')?.remove();const error=$('#setup-time-error');error.hidden=!input.value||valid;error.textContent=I18N.lang==='ko'?'1~1440분 사이의 정수를 입력해 주세요.':'Enter whole minutes from 1 to 1440.';
+ if(!valid)return;
+ const canonical=`${n}분 이내`,value=SETUP_TIMES[SEG.time.indexOf(canonical)]||canonical;S.setupDraft.time=value;
+ const existing=$$('[data-single="time"]',app);existing.forEach(b=>{const on=b.dataset.value===value;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});
+ if(existing.some(b=>b.dataset.value===value))return;
+ const chip=document.createElement('button');chip.id='setup-time-preview';chip.className='ch on';chip.dataset.act='setup-single';chip.dataset.single='time';chip.dataset.value=value;chip.setAttribute('aria-pressed','true');chip.textContent=I18N.lang==='ko'?value:`${n} min or less`;$('#setup-time-options').append(chip);
+}
+function commitCustomTime(){
+ const input=$('#setup-custom-minutes');if(!input||!input.value)return true;
+ const n=Number(input.value);if(!/^[1-9]\d{0,3}$/.test(input.value)||n>1440){previewCustomTime();return false;}
+ const value=`${n}분 이내`;const d=S.setupDraft;d.time_options||=[];
+ if(!SEG.time.includes(value)&&!d.time_options.includes(value)){if(d.time_options.length>=20){toast('조리 시간은 20개까지 추가할 수 있어요.');return false;}d.time_options.push(value);}
+ d.time=SETUP_TIMES[SEG.time.indexOf(value)]||value;input.value='';return true;
+}
+document.addEventListener('focusout',e=>{if(e.target.id==='setup-custom-minutes')commitCustomTime();});
+async function changeProfilePhoto(file){
+ if(!file)return;
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024){toast('10MB 이하 JPG·PNG·WebP 사진을 선택해 주세요.');return;}
+ const draft=S.setupDraft,url=URL.createObjectURL(file);S.photoBusy=true;
+ try{const image=new Image();image.src=url;await image.decode();if(S.setupDraft!==draft)return;
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const c=canvas.getContext('2d');const size=Math.min(image.naturalWidth,image.naturalHeight);c.drawImage(image,(image.naturalWidth-size)/2,(image.naturalHeight-size)/2,size,size,0,0,128,128);
+ let value=canvas.toDataURL('image/jpeg',0.75);if(value.length>32000)value=canvas.toDataURL('image/jpeg',0.45);if(value.length>32000)throw Error();draft.avatar=value;if(S.cur==='C2')render(true);
+ }catch{toast('사진을 읽지 못했어요. 다른 사진을 선택해 주세요.');}finally{S.photoBusy=false;URL.revokeObjectURL(url);}
+}

@@ -45,7 +45,7 @@ def save_setup(session, data):
         if not name.strip() and action == "next" and step == 1:
             raise InputError("이름을 입력해 주세요.")
         diets = preference_list(draft.get("diet", []), "식단 제한")
-        clean = validate_profile({**profile, **{key: draft[key] for key in ("exp", "time", "allergy", "other") if key in draft},
+        clean = validate_profile({**profile, **{key: draft[key] for key in ("exp", "time", "time_options", "allergy", "other") if key in draft},
                                   "diet": [diet for diet in diets if diet in DIETS],
                                   "name": name.strip() or session.profile["username"]})
         liked = preference_list(draft.get("pref", []), "좋아하는 요리")
@@ -59,7 +59,7 @@ def save_setup(session, data):
             next_step = step + (1 if action in ("next", "skip") else -1 if action == "back" else 0)
             answers = {key: clean[key] for key in ("allergy", "other")}
             answers.update(name=name.strip(), diet=diets, pref=liked, avail=available)
-            for key in ("exp", "time"):
+            for key in ("exp", "time", "time_options"):
                 if key in draft:
                     answers[key] = clean[key]
             answers["none"] = none

@@ -23,6 +23,16 @@ class OnboardingTest(unittest.TestCase):
             save_setup(self.session, {"step": step, "action": action, "draft": self.draft if draft is None else draft})
         return write.call_count
 
+    def test_custom_time_choices_survive_pause_and_completion(self):
+        self.draft.update(time="45분 이내", time_options=["45분 이내", "90분 이내"])
+        self.save(1, "next")
+        self.save(2, "pause")
+        self.assertEqual(pending_setup(self.session)["draft"]["time_options"], ["45분 이내", "90분 이내"])
+        for step in (2, 3, 4):
+            self.save(step, "next")
+        self.assertEqual(self.session.user_profile["time"], "45분 이내")
+        self.assertEqual(self.session.user_profile["time_options"], ["45분 이내", "90분 이내"])
+
     def test_signup_marker_is_sent_to_supabase_and_read_from_session(self):
         response = {"access_token": "test", "refresh_token": "test",
                     "user": {"user_metadata": {"mateat_new_profile_setup": True}}}

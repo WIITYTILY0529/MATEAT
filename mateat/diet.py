@@ -1,4 +1,6 @@
 """프로필 검증과 알레르기·식단 판단(mateat_mock.ingredient_tags)."""
+import re
+import base64
 from .catalog import exclusion_key, exclusion_names, normalize
 from .errors import InputError
 from .recipe_store import RecipeStoreError, query_all
@@ -19,6 +21,11 @@ DEFAULT = {"name": "", "exp": "초보", "time": "상관없음", "gender": "", "a
            "diet": [], "allergy": [], "other": ""}
 
 
+def preferred_minutes(value):
+    match = re.fullmatch(r"([1-9][0-9]{0,3})분 이내", value) if isinstance(value, str) else None
+    return int(match[1]) if match and int(match[1]) <= 1440 else None
+
+
 def validate_profile(value):
     if not isinstance(value, dict):
         raise InputError("프로필 형식을 확인해 주세요.")
@@ -32,8 +39,25 @@ def validate_profile(value):
         raise InputError("이름을 입력해 주세요.")
     for key, choices in CHOICES.items():
         profile[key] = value.get(key, DEFAULT[key])
-        if profile[key] not in choices:
+        if profile[key] not in choices and not (key == 'time' and preferred_minutes(profile[key]) is not None):
             raise InputError("프로필에서 고를 수 없는 값이 있어요.")
+    if 'time_options' in value:
+        options = value['time_options']
+        if not isinstance(options, list) or len(options)>20 or any(preferred_minutes(x) is None for x in options):
+            raise InputError('직접 입력한 조리 시간은 1~1440분으로 20개까지 저장할 수 있어요.')
+        profile['time_options'] = list(dict.fromkeys(options))
+    if 'avatar' in value:
+        avatar = value['avatar']
+        if avatar is not None:
+            if not isinstance(avatar,str) or not avatar.startswith('data:image/jpeg;base64,') or len(avatar)>33000:
+                raise InputError('프로필 사진을 다시 선택해 주세요.')
+            try:
+                image = base64.b64decode(avatar.split(',',1)[1],validate=True)
+            except (ValueError,base64.binascii.Error):
+                raise InputError('프로필 사진을 다시 선택해 주세요.') from None
+            if len(image)>24576 or not image.startswith(b'\xff\xd8\xff') or not image.endswith(b'\xff\xd9'):
+                raise InputError('프로필 사진을 다시 선택해 주세요.')
+        profile['avatar'] = avatar
     diets, allergies = value.get("diet", []), value.get("allergy", [])
     if not isinstance(diets, list) or any(item not in tuple(DIETS) for item in diets):
         raise InputError("식단은 목록에서 골라 주세요.")

@@ -6,6 +6,7 @@ from .catalog import (_catalog, exclusion_key, get_recipe_record, lookup_substit
                       recipe_time)
 from .fridge import compare_recipe_to_fridge
 from .difficulty import normalize_difficulty
+from .diet import preferred_minutes
 from .preferences import NEUTRAL_SCORE, cuisine_score
 from .recipe_store import RecipeStoreError, recipe_blogger_citations, recipe_time_displays
 
@@ -104,7 +105,7 @@ def add_search_metrics(cards, candidate_ids):
 def home_rows(session, *, prefer_fridge=False):
     """홈 추천: 알레르기·식단에 맞지 않는 것을 빼고, 내 설정 점수 → 공감 수 순입니다."""
     profile, diet = session.user_profile, session.diet
-    limit = {"15분 이내": 15, "30분 이내": 30}.get(profile.get("time"))
+    limit = preferred_minutes(profile.get("time"))
     liked = [normalize(item) for item in session.profile.get("preferred_foods") or []]
     disliked = {exclusion_key(item) for item in session.profile.get("disliked_ingredients") or []}
     available = {exclusion_key(item) for item in profile.get("available_ingredients", [])}
