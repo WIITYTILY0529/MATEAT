@@ -174,7 +174,10 @@ class Session:
     def mark_recipe(self, recipe_id, action):
         with self.fridge_lock:
             if self.demo:
-                row = self.recipes[recipe_id]
+                if recipe_id not in self.recipes and action != 'favorite':
+                    return
+                row = self.recipes.setdefault(recipe_id, {"recipe_id": recipe_id, "cook_count": 0, "saved_at": None,
+                                                          "favorite": False, "favorite_asked": False, "rating": None, "note": None})
                 row.update(favorite=(action == "favorite"), favorite_asked=True)
                 if action == "remove":
                     row.update(saved_at=None, rating=None, note=None)

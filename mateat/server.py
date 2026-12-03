@@ -126,7 +126,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                 "onboarding": pending_setup(session), "demo": session.demo} if session.profile else None
         return {"user": user, "items": list_fridge_items(fridge=session.fridge),
                 "design": session.design, "layout": session.layout, "cuisines": CUISINES,
-                "language": session.language,
+                "language": session.language, "favorite_ids": sorted(session.favorites),
                 "speech": bool(os.environ.get("GROQ_API_KEY", "").strip() and os.environ.get("GOOGLE_TTS_API_KEY", "").strip())}
 
     def do_GET(self):
@@ -168,7 +168,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                     return self.respond(200, {"recipes": self.history(session)})
             if url.path == "/api/book":
                 session = self.book_session()
-                with recipe_catalog():
+                with recipe_catalog(home=True):
                     return self.respond(200, {"recipes": self.book(session)})
             if url.path == "/api/cuisines":
                 return self.respond(200, {"cuisines": CUISINES, "preferences": self.session().preferences})
@@ -282,7 +282,7 @@ class DemoHandler(BaseHTTPRequestHandler):
             if self.path == "/api/fridge/layout":
                 return self.respond(200, self.save_layout(data))
             if self.path == "/api/book":
-                with recipe_catalog():
+                with recipe_catalog(home=True):
                     return self.respond(200, {"recipes": self.mark_recipe(data)})
             if self.path == "/api/cuisines":
                 scores = validate_preferences(data.get("preferences") if isinstance(data, dict) else None)
@@ -440,7 +440,7 @@ class DemoHandler(BaseHTTPRequestHandler):
     def mark_recipe(self, data):
         recipe_id, action = (data.get("recipe_id"), data.get("action")) if isinstance(data, dict) else (None, None)
         session = self.book_session()
-        if action not in ("favorite", "unfavorite", "remove") or not has_recipe(recipe_id) or recipe_id not in session.recipes:
+        if action not in ("favorite", "unfavorite", "remove") or not has_recipe(recipe_id) or (action != "favorite" and recipe_id not in session.recipes):
             raise InputError("레시피북 변경 요청을 확인해 주세요.")
         session.mark_recipe(recipe_id, action)
         return self.book(session)

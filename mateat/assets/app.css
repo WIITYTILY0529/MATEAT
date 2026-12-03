@@ -764,3 +764,9 @@ a.tag{text-decoration:none}
 
 .a1>.sub{max-width:none;white-space:nowrap;font-size:clamp(10px,3vw,13px);letter-spacing:-.3px}
 html[lang=en] .a1>.sub{font-size:clamp(9px,2.6vw,12px)}
+
+/* Favorite buttons are siblings of card links so a star never opens the recipe. */
+.favorite-card-shell{position:relative;min-width:0;display:flex;flex-direction:column}.favorite-card-shell>.browse-card{width:100%;height:100%;flex:1}
+.recipe-favorite{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border:1px solid var(--f-line);border-radius:50%;background:var(--f-card);color:var(--f-sub);padding:7px;z-index:2}
+.favorite-card-shell>.recipe-favorite,.herow>.recipe-favorite{position:absolute;right:10px;top:10px}.recipe-favorite.on{color:var(--red);background:var(--red-soft);border-color:var(--red-soft)}.recipe-favorite.on svg{fill:currentColor}.recipe-favorite:disabled{opacity:.5}
+.search-card-heading>.recipe-favorite{margin-left:auto}.herow{position:relative}

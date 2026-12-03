@@ -40,3 +40,30 @@ class DemoAccountTest(unittest.TestCase):
         self.assertEqual(error.exception.status, 409)
         self.assertFalse(session.demo)
         self.assertEqual(session.auth, {'access': 'test'})
+
+
+class FavoriteCardTest(unittest.TestCase):
+    def test_star_can_favorite_an_uncooked_recipe_and_preserves_book_details(self):
+        demo=Session();demo.start_demo()
+        with patch('mateat.user_store.rpc') as rpc:
+            demo.mark_recipe('new','favorite')
+            self.assertEqual(demo.favorites,{'new'})
+            self.assertEqual(demo.recipes['new']['cook_count'],0)
+            self.assertIsNone(demo.recipes['new']['saved_at'])
+            demo.complete_cooking('new',demo.fridge,True,5,'메모')
+            demo.mark_recipe('new','unfavorite')
+            self.assertEqual(demo.favorites,set())
+            self.assertEqual(demo.recipes['new']['rating'],5)
+            self.assertEqual(demo.recipes['new']['note'],'메모')
+            self.assertEqual(demo.recipes['new']['cook_count'],1)
+            self.assertTrue(demo.recipes['new']['saved_at'])
+            self.assertEqual(DemoHandler.account(None,demo)['favorite_ids'],[])
+            demo.mark_recipe('new','favorite')
+            self.assertEqual(DemoHandler.account(None,demo)['favorite_ids'],['new'])
+            rpc.assert_not_called()
+
+    def test_retracted_second_cook_change_is_not_applied(self):
+        demo=Session();demo.start_demo()
+        self.assertFalse(demo.complete_cooking('recipe',demo.fridge,False,None,None))
+        self.assertFalse(demo.complete_cooking('recipe',demo.fridge,False,None,None))
+        self.assertTrue(demo.complete_cooking('recipe',demo.fridge,False,None,None))
