@@ -6,6 +6,23 @@
 'use strict';
 const I18N = (() => {
   const UI = {
+    "AI 예상": "AI estimate",
+    "AI 예상 · 준비·손질 포함": "AI estimate · includes prep",
+    "시간 안내 ⓘ": "About this time ⓘ",
+    "시간 안내": "About this time",
+    "시간 안내 닫기": "Close time information",
+    "원문 명시": "Stated in source",
+    "원문 시간 + AI 예상": "Source time + AI estimate",
+    "대기 없음": "No extra wait",
+    "출처 미분류": "Source unclassified",
+    "이 예상의 가정 보기": "View estimate assumptions",
+    "조리 시간은 손질·준비를 포함한 AI 예상이에요. 괄호 속 대기는 조리 시간에 포함되지 않아요.": "Cooking time is an AI estimate including preparation. The wait in parentheses is additional.",
+    "원문 명시 구분은 저장된 추출 단계 기준이며, 실제 조리 시간의 정확성을 보증하지 않아요. 이 예상값으로 타이머를 자동 설정하지 않아요.": "Source labels refer to stored extracted steps, not verified cooking accuracy. Estimates do not automatically set timers.",
+    "뜸": "Resting",
+    "양념장 식힘": "Sauce cooling",
+    "무채 절임": "Radish salting",
+    "당면 불림": "Noodle soaking",
+    "닭 핏물 빼기": "Chicken soaking",
     '별점': 'Rating', '리뷰 수': 'Reviews', '블로거 AI 인용수': 'Blogger AI citations', '미확인': 'Unknown',
     '질문을 확인하고 있어요': 'Checking your question', '내 냉장고 재료와 비교하고 있어요': 'Checking the ingredients in My Fridge',
     '대체재를 찾고 있어요': 'Looking for substitutes', '레시피의 조리 단계를 확인하고 있어요': 'Checking the recipe steps',
@@ -41,6 +58,8 @@ const I18N = (() => {
   const times = n => n === '1' ? 'once' : n === '2' ? 'twice' : `${n} times`;
   // [정규식, (이름 번역 함수, ...묶음) => 영어]. 이름 번역 함수는 아직 번역이 없으면 한국어를 돌려줍니다.
   const N = '([\\d.]+)', RULES = [
+    [`^예상 ${N}(?:~${N})?분$`, (t,a,b) => `Est. ${a}${b ? '–'+b : ''} min`],
+    ['^\\((.+) 별도\\)$', (t,x) => `(${x.split(' · ').map(t).join(' · ')} extra)`],
     [`^${N}개$`, (t, n) => pcs(n)], [`^${N}개 → 선택$`, (t, n) => `${pcs(n)} → choose`], ['^(.+) → 선택$', (t, u) => `${u} → choose`],
     [`^${N}분$`, (t, n) => `${n} min`], [`^${N}분 이상$`, (t, n) => `${n}+ min`], [`^${N}단계$`, (t, n) => `Step ${n}`], ['^(\\d+)점$', (t, n) => n], ['^(\\S+) (\\d)점$', (t, c, n) => `${t(c)} ${n}`],
     ['^(\\d)0대$', (t, n) => `${n}0s`], ['^(\\d)인$', (t, n) => `${n} people`], ['^(\\d)인 가구$', (t, n) => n === '1' ? 'Living alone' : `Household of ${n}`], ['^5인 이상 가구$', () => 'Household of 5 or more'], ['^요리 (초보|중급|고급)$', (t, x) => `${t(x)} cook`],

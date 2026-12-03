@@ -10,7 +10,7 @@ from .answer_api import AnswerAPIError
 from .recipe_store import RecipeStoreError
 
 from .agent import chat_result, more_search_results
-from .cards import home, recipe_card, summary
+from .cards import add_time_displays, home, recipe_card, summary
 from .catalog import ASSETS_DIR, get_recipe, has_recipe, recipe_catalog
 from .diet import validate_profile
 from .errors import AgentError, ConfigError, InputError
@@ -314,15 +314,15 @@ class DemoHandler(BaseHTTPRequestHandler):
 
     def book(self, session):
         """즐겨찾기와 저장한 레시피. 카탈로그에서 없어진 레시피는 뺍니다."""
-        return [{**row, **summary(get_recipe(row["recipe_id"]), session.diet)}
+        return add_time_displays([{**row, **summary(get_recipe(row["recipe_id"]), session.diet)}
                 for row in session.recipes.values()
-                if (row["favorite"] or row["saved_at"]) and has_recipe(row["recipe_id"])]
+                if (row["favorite"] or row["saved_at"]) and has_recipe(row["recipe_id"])])
 
     def history(self, session):
         """요리한 레시피를 최근 순으로."""
         rows = [row for row in session.recipes.values() if row["cook_count"] and has_recipe(row["recipe_id"])]
         rows.sort(key=lambda row: row["last_cooked_at"], reverse=True)
-        return [{**row, **summary(get_recipe(row["recipe_id"]), session.diet)} for row in rows]
+        return add_time_displays([{**row, **summary(get_recipe(row["recipe_id"]), session.diet)} for row in rows])
 
     def count_speech(self):
         session = self.session()

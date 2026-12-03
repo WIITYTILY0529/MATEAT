@@ -6,7 +6,7 @@ from .catalog import (_catalog, exclusion_key, get_recipe_record, lookup_substit
                       recipe_time)
 from .fridge import compare_recipe_to_fridge
 from .preferences import NEUTRAL_SCORE, cuisine_score
-from .recipe_store import RecipeStoreError, recipe_blogger_citations
+from .recipe_store import RecipeStoreError, recipe_blogger_citations, recipe_time_displays
 
 HOME_LIMIT = 30
 log = logging.getLogger("mateat")
@@ -30,7 +30,7 @@ def summary(recipe, diet):
     }
 
 
-def recipe_card(recipe_id, session, *, use_fridge=False, fridge=None):
+def recipe_card(recipe_id, session, *, use_fridge=False, fridge=None, include_time_display=True):
     """조리 카드. 냉장고를 쓰면 재료마다 보유 여부와, 원문에 있는 대체재를 붙입니다."""
     recipe, diet = get_recipe_record(recipe_id), session.diet
     if use_fridge and fridge is None:
@@ -51,9 +51,32 @@ def recipe_card(recipe_id, session, *, use_fridge=False, fridge=None):
         row["substitutes"] = list(dict.fromkeys(
             s for entry in found for s in entry["substitutes"]
             if not diet.ingredient(s)[0] and diet.allows_ingredient_recommendation(s)))
-    return {**details, **summary(recipe, diet), "tips": recipe.get("tips") or [],
+    card = {**details, **summary(recipe, diet), "tips": recipe.get("tips") or [],
             "ingredients": details["ingredients"], "fridge": fridge,
             "timed_steps": (recipe.get("time") or {}).get("timed_steps") or []}
+    if include_time_display:
+        add_time_displays([card])
+    return card
+
+
+def add_time_displays(cards):
+    """표시용 예상 시간만 추가합니다. 원문 시간·필터·조리 단계는 바꾸지 않습니다."""
+    ids = [r['recipe_id'] for r in cards if not r['time']['time_known']]
+    if not ids:
+        return cards
+    try:
+        estimates = recipe_time_displays(ids)
+    except RecipeStoreError:
+        log.warning('화면용 예상 시간 조회 실패')
+        return cards
+    for card in cards:
+        e = estimates.get(card['recipe_id'])
+        if card['recipe_id'] not in ids or not e or e.get('status') != 'estimated':
+            continue
+        lo, hi = e.get('cooking_minutes_min'), e.get('cooking_minutes_max')
+        if type(lo) is int and type(hi) is int and 0 < lo <= hi <= 43200:
+            card['time_estimate'] = e
+    return cards
 
 
 def add_search_metrics(cards, candidate_ids):
@@ -116,4 +139,4 @@ def home(session):
                         [row["category"] or "네이버 블로그 레시피", "sand"])
         rows.append((score, row["likes"] or 0, row))
     rows.sort(key=lambda item: (-item[0], -item[1]))
-    return [row for _, _, row in rows[:HOME_LIMIT]]
+    return add_time_displays([row for _, _, row in rows[:HOME_LIMIT]])

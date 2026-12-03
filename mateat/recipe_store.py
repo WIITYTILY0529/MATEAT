@@ -245,6 +245,16 @@ def recipe_blogger_citations(ids) -> dict[str, int]:
     return counts
 
 
+def recipe_time_displays(ids) -> dict[str, dict]:
+    """공개 가능한 화면용 시간만 읽습니다. RLS가 변경된 원본의 이전 추정값을 숨깁니다."""
+    wanted = set(ids)
+    if not wanted:
+        return {}
+    return {row['recipe_id']: row['estimate'] for row in
+            query_all('recipe_time_display', 'recipe_id,estimate', 'recipe_id')
+            if row['recipe_id'] in wanted and isinstance(row.get('estimate'), dict)}
+
+
 def list_recipe(recipe_id: str) -> list[dict]:
     """선택된 레시피 하나의 원본을 읽습니다."""
     if not recipe_id:

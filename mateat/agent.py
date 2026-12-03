@@ -12,7 +12,7 @@ from .catalog import (CATEGORY_ALIASES, MEAL_WORDS, exclusion_key, exclusion_nam
                       has_recipe, load_recipe_records, load_recipe_summaries, recipe_details, resolve_recipe_id,
                       split_dish_name, menu_names, normalize, resolve_substitution, search_recipes,
                       strip_suffixes, substitution_answer)
-from .cards import add_search_metrics, recipe_card
+from .cards import add_search_metrics, add_time_displays, recipe_card
 from .errors import InputError, ToolError
 from .fridge import compare_recipe_to_fridge, find_recipes_by_fridge, list_fridge_items, ranked_fridge_matches
 from .preferences import NEUTRAL_SCORE, cuisine_score
@@ -539,7 +539,8 @@ def recipe_cards(request, answer, results, selected, ranked, candidates, *, sess
     for rid in card_ids:
         # 추천·검색 결과는 모두 접고, 조리법을 물은 레시피 하나만 펼칩니다.
         is_open = wanted and len(details) == 1 and rid in details
-        cards.append({**recipe_card(rid, session, use_fridge=use_fridge, fridge=fridge.get(rid)), "open": is_open})
+        cards.append({**recipe_card(rid, session, use_fridge=use_fridge, fridge=fridge.get(rid), include_time_display=False), "open": is_open})
+    add_time_displays(cards)
     add_search_metrics(cards, (row["recipe_id"] for row in [*ranked, *candidates]))
     if wanted and len(details) == 1 and is_recipe_text(answer):
         answer = intro_only(answer)

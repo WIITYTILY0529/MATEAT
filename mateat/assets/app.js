@@ -117,10 +117,29 @@ function searches() { try { return S.user ? JSON.parse(localStorage.getItem(sear
 function setSearches(list) { try { localStorage.setItem(searchKey(), JSON.stringify(list.slice(0, 30))); } catch { /* 저장할 수 없으면 기록하지 않음 */ } }
 
 /* ---------- 레시피 표시 ---------- */
-const timeText = r => r.time.time_known ? `${r.time.minutes}분` : r.time.minutes ? `${r.time.minutes}분 이상` : '시간 미확인';
+const timeEstimate = r => !r.time.time_known && r.time_estimate?.status === 'estimated' ? r.time_estimate : null;
+const timeRange = (lo, hi) => `${lo === hi ? lo : lo + '~' + hi}분`;
+const timeText = r => timeEstimate(r) ? `예상 ${timeRange(r.time_estimate.cooking_minutes_min, r.time_estimate.cooking_minutes_max)}` : r.time.time_known ? `${r.time.minutes}분` : r.time.minutes ? `${r.time.minutes}분 이상` : '시간 미확인';
+const waitingLine = r => { const e = timeEstimate(r); return e?.waiting_details?.length ? `<p class="time-waiting">(${e.waiting_details.map(w => `${esc(w.label)} ${timeRange(w.minutes_min, w.minutes_max)}`).join(' · ')} 별도)</p>` : ''; };
+const timeInfoLink = r => timeEstimate(r) ? `<button class="time-info-link" data-act="timeInfo" data-r="${esc(r.recipe_id)}">시간 안내 ⓘ</button>` : '';
+const timeBasisLabel = kind => ({source_explicit:'원문 명시', model_estimated:'AI 예상', mixed:'원문 시간 + AI 예상', not_applicable:'대기 없음', unknown:'확인 필요'})[kind] || '출처 미분류';
+function showTimeInfo(r, trigger) {
+  const e = timeEstimate(r); if (!e) return;
+  const dialog = document.createElement('dialog'); dialog.className = 'recipe-time-dialog'; dialog.setAttribute('aria-label', '시간 안내');
+  const basis = e.time_basis?.cooking?.kind;
+  dialog.innerHTML = `<div class="time-dialog-heading"><h3>시간 안내</h3><button class="ib" data-act="closeTimeInfo" aria-label="시간 안내 닫기">${svg(P.x, 18)}</button></div>
+    <p>조리 시간은 손질·준비를 포함한 AI 예상이에요. 괄호 속 대기는 조리 시간에 포함되지 않아요.</p>
+    <div class="time-basis-row"><b>조리 ${timeRange(e.cooking_minutes_min,e.cooking_minutes_max)}</b><span class="time-estimate-badge">${timeBasisLabel(basis)}</span><p>${esc(e.time_basis?.cooking?.reason || e.reason || '')}</p></div>
+    ${(e.waiting_details || []).map(w => `<div class="time-basis-row"><b>${esc(w.label)} ${timeRange(w.minutes_min,w.minutes_max)} 별도</b><span class="time-estimate-badge">${timeBasisLabel(w.time_basis)}</span><blockquote>${esc(w.evidence_text)}</blockquote></div>`).join('')}
+    <details><summary>이 예상의 가정 보기</summary><ul>${(e.assumptions || []).map(a => `<li>${esc(a)}</li>`).join('')}</ul></details>
+    <p class="time-basis-note">원문 명시 구분은 저장된 추출 단계 기준이며, 실제 조리 시간의 정확성을 보증하지 않아요. 이 예상값으로 타이머를 자동 설정하지 않아요.</p>`;
+  dialog.addEventListener('close', () => { dialog.remove(); if (trigger?.isConnected) trigger.focus(); });
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  app.append(dialog); dialog.showModal();
+}
 const servText = r => (r.servings && r.servings.raw) || '';
 const diffClass = d => /하|쉬|초/.test(d) ? 'easy' : 'medium';
-const metaRow = r => `<div class="mt2"><span class="tm">${svg(P.clock, 15)}${timeText(r)}</span>${r.difficulty ? `<span class="df ${diffClass(r.difficulty)}">난이도 ${esc(r.difficulty)}</span>` : ''}</div>`;
+const metaRow = r => `<div class="mt2"><span class="tm">${svg(P.clock, 15)}${timeText(r)}</span>${timeEstimate(r) ? '<span class="time-estimate-badge">AI 예상</span>' : ''}${r.difficulty ? `<span class="df ${diffClass(r.difficulty)}">난이도 ${esc(r.difficulty)}</span>` : ''}</div>${waitingLine(r)}`;
 const TONES = ['#F4E4C1', '#DFE7D2', '#F9DEC6', '#EFDAD5', '#F7D5CA', '#E6E6D2', '#E3EAD3', '#F3E2C8', '#F7DCCF'];
 const MAIN = [[/비빔밥|덮밥|볶음밥|밥$/, '🍚'], [/찌개|국|탕|전골/, '🍲'], [/카스테라|케이크|타르트|빵|쿠키|디저트/, '🍰'], [/떡볶이|떡/, '🍡'], [/닭|강정/, '🍗'], [/불고기|고기|스테이크|갈비/, '🥩'], [/새우/, '🍤'], [/나물|무침|샐러드/, '🥗'], [/면|국수|파스타/, '🍜'], [/전$|부침/, '🥞'], [/볶음/, '🍳']];
 const mainEmoji = r => (MAIN.find(([re]) => re.test(r.recipe_name)) || MAIN.find(([re]) => re.test(r.category || '')) || [0, '🍽️'])[1];
@@ -241,7 +260,7 @@ function recipeCard(r, ti) {
     ${dietNote(r)}${r.recipe_summary ? `<p>${esc(r.recipe_summary)}</p>` : ''}<div class="rowb"><button class="btn sm2" data-act="openCard" ${key}>조리 카드 보기</button><button class="btn pri sm2" data-act="select" ${key}>이 레시피 선택</button></div></div>`;
   const timed = r.timed_steps.filter(t => t.minutes_min != null).map(t => `${t.label} ${t.minutes_max == null || t.minutes_max === t.minutes_min ? t.minutes_min : `${t.minutes_min}~${t.minutes_max}`}분`).join(' · ');
   return `<div class="rc">${scene(r, 216, 124, 1.3)}<div class="in">
-    <div><h5 class="search-card-name">${esc(r.recipe_name)}</h5><div class="search-card-heading detail-meta">${metaRow(r)}${metrics}</div>${srcRow(r)}${dietNote(r)}${r.recipe_summary ? `<p class="rsum">${esc(r.recipe_summary)}</p>` : ''}${timed ? `<p class="rsum">${esc(timed)}</p>` : ''}</div>
+    <div><h5 class="search-card-name">${esc(r.recipe_name)}</h5><div class="search-card-heading detail-meta">${metaRow(r)}${metrics}</div>${timeInfoLink(r)}${srcRow(r)}${dietNote(r)}${r.recipe_summary ? `<p class="rsum">${esc(r.recipe_summary)}</p>` : ''}${timed ? `<p class="rsum">${esc(timed)}</p>` : ''}</div>
     ${r.cooking_tools.length ? `<div><p class="sec">도구</p><div class="tl">${r.cooking_tools.map(t => `<span class="pill">${esc(t.name)}${t.required === false ? ' (선택)' : ''}</span>`).join('')}</div></div>` : ''}
     <div><p class="sec">재료 ${servText(r) ? `<span class="srv">${esc(servText(r))}</span>` : ''}</p>${r.fridge ? `<div class="callout"><span><b>${r.fridge.total}개 중 ${r.fridge.covered}개</b>가 내 냉장고에 충분해요.<!----> ${linkify(r.fridge.details.join(', '))}</span></div>` : ''}<ul class="ing">${r.ingredients.map((g, i) => ingRow(r, g, i)).join('')}</ul></div>
     <div><p class="sec">조리 순서</p><ol class="st">${r.steps.map(s => `<li>${esc(s.text)}</li>`).join('')}</ol></div>
@@ -300,7 +319,7 @@ F.A5 = () => { const r = S.selected, f = r.fridge;
 <div class="showtx"><p class="eyebrow" style="margin:0">${f.covered === f.total ? '냉장고 재료로 만들 수 있어요' : esc(r.category || r.cuisine || '오늘의 레시피')}</p><h3 class="stitle">${esc(r.recipe_name)}</h3>
   <p class="lead">${esc(r.recipe_summary || '')}</p>${dietNote(r)}
   <div class="facts"><div class="fact"><small>시간</small><b>${timeText(r)}</b></div>${r.difficulty ? `<div class="fact"><small>난이도</small><b>${esc(r.difficulty)}</b></div>` : ''}${servText(r) ? `<div class="fact"><small>분량</small><b>${esc(servText(r))}</b></div>` : ''}</div>
-  ${srcRow(r)}</div>
+  ${timeEstimate(r) ? `<div class="time-detail-extra"><span class="time-estimate-badge">AI 예상 · 준비·손질 포함</span>${waitingLine(r)}${timeInfoLink(r)}</div>` : ''}${srcRow(r)}</div>
 <div class="showcta"><button class="btn pri" style="width:100%" data-act="startCook">요리 시작하기 ${svg(P.send, 20)}</button></div>`; };
 
 /* A6 따라 하기 */
@@ -1126,6 +1145,8 @@ async function login(path) {
 /* ---------- 동작 ---------- */
 let pendingLanguage = Promise.resolve();
 const A = {
+  timeInfo(d, trigger) { const r = S.selected?.recipe_id === d.r ? S.selected : S.chat.flatMap(t => t.res?.cards || []).find(r => r.recipe_id === d.r); if (r) showTimeInfo(r, trigger); },
+  closeTimeInfo(d, trigger) { trigger.closest('dialog').close(); },
   'settings-save'() {
     const {pref, avail, none, ...profile} = setupPayload();
     if (!profile.name.trim()) { S.setupError = true; render(true); $('#setup-name')?.focus(); return; }
