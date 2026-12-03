@@ -30,12 +30,10 @@
 .sc{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin}
 .pad{padding-inline:20px}
 .hd{display:flex;align-items:center;gap:10px;padding:4px 16px 10px;min-height:54px}
-.phone:has(#chatsc)>.hd{padding-top:14px;min-height:64px}
-.phone>.sc:has(>.prof){padding-top:10px}
-.phone>.cover{padding-top:18px}
-.phone[data-screen="A5"]{box-sizing:border-box;padding-top:12px}
-.phone[data-screen="A6"],.phone[data-screen="A7"]{box-sizing:border-box;padding-top:16px}
-.phone[data-screen="A8"]{box-sizing:border-box;padding-top:24px}
+.phone>.cover{padding-top:8px}
+.phone[data-screen="A5"]{--screen-top-gap:12px}
+.phone[data-screen="A6"],.phone[data-screen="A7"]{--screen-top-gap:16px}
+.phone[data-screen="A8"]{--screen-top-gap:24px}
 .hd h4{font:600 22px/1.15 var(--disp);margin:0;flex:1;min-width:0}
 .ib{width:42px;height:42px;flex:0 0 42px;border-radius:14px;border:0;background:var(--f-surface);color:var(--f-ink);display:grid;place-items:center}
 .btn{height:52px;border-radius:16px;border:1.5px solid var(--f-line);background:var(--f-card);color:var(--f-ink);font-weight:700;font-size:16px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
@@ -795,7 +793,6 @@ html[lang=en] .a1>.sub{font-size:clamp(9px,2.6vw,12px)}
 #setup-time-editor>.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
 /* Profile choices share app tokens; no-restriction choices remain visually distinct. */
-.phone[data-screen="C2"]>.topbar{padding-top:14px;height:68px;flex-shrink:0}
 .phone[data-screen="C2"] .nonechip{background:transparent;color:var(--sage-deep);box-shadow:inset 0 0 0 1px var(--sage-deep)}
 .phone[data-screen="C2"] .nonechip.on{background:var(--sage-soft);color:var(--sage-deep);box-shadow:inset 0 0 0 1px var(--sage-deep)}
 .custom-choice{display:inline-flex;align-items:center;border-radius:999px;background:var(--f-surface)}
@@ -805,5 +802,7 @@ html[lang=en] .a1>.sub{font-size:clamp(9px,2.6vw,12px)}
 .custom-choice:has(.ch.on) .choice-delete{color:var(--f-bg)}
 
 .custom-choice:has(.ch.warn.on){background:var(--red)}
-.phone[data-screen="B1"]>.topbar{padding-top:14px;height:68px;flex-shrink:0}
-.phone[data-screen="B2"]>.hd{padding-top:14px;min-height:64px}
+
+/* Common top inset for app screens; signup retains its own status/header layout. */
+.phone:not(.signup-screen):not([data-screen="S0"]){padding-top:var(--screen-top-gap,10px)}
+.phone>.topbar,.phone>.hd{flex-shrink:0}
