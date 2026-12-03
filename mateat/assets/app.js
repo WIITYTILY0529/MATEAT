@@ -16,7 +16,7 @@ const P = { search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', ba
 const STAR = '<svg viewBox="0 0 24 24" width="36" height="36" aria-hidden="true"><path d="M12 2.8l2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.4 6.2 20.6l1.3-6.5L2.7 9.6l6.5-.8z"/></svg>';
 
 /* ---------- 재료 그림과 목록 ---------- */
-const ICON = { 밥: '🍚', 쌀: '🍚', 계란: '🥚', 달걀: '🥚', 김치: '🌶️', 고추: '🌶️', 고춧가루: '🌶️', 양파: '🧅', 대파: '🌿', 쪽파: '🌿', 파슬리: '🌿', 마늘: '🧄', 당근: '🥕', 감자: '🥔', 토마토: '🍅', 오이: '🥒', 애호박: '🥒', 단호박: '🎃', 호박잎: '🍃', 양배추: '🥬', 배추: '🥬', 청경채: '🥬', 상추: '🥬', 시금치: '🥬', 무: '🥬', 숙주: '🌱', 브로콜리: '🥦', 버섯: '🍄', 옥수수: '🌽', 가지: '🍆', 파프리카: '🫑', 피망: '🫑', 두부: '🧊', 소고기: '🥩', 돼지고기: '🥓', 닭고기: '🍗', 오리고기: '🍗', 소시지: '🌭', 스팸: '🥫', 햄: '🍖', 베이컨: '🥓', 우유: '🥛', 요거트: '🥛', 생크림: '🥛', 치즈: '🧀', 버터: '🧈', 새우: '🍤', 연어: '🐟', 참치: '🐟', 멸치: '🐟', 오징어: '🦑', 명란젓: '🐟', 어묵: '🍢', 조개: '🦪', 김: '🍙', 다시마: '🌿', 면: '🍜', 떡: '🍡', 빵: '🍞', 밀가루: '🌾', 박력분: '🌾', 강력분: '🌾', 부침가루: '🌾', 사과: '🍎', 배: '🍐', 복숭아: '🍑', 오렌지: '🍊', 귤: '🍊', 포도: '🍇', 레몬: '🍋', 블루베리: '🫐', 딸기: '🍓', 바나나: '🍌', 수박: '🍉', 간장: '🍶', 된장: '🍯', 고추장: '🍯', 쌈장: '🍯', 꿀: '🍯', 올리고당: '🍯', 참기름: '🍶', 들기름: '🍶', 식용유: '🍶', 오일: '🫒', 식초: '🍶', 맛술: '🍶', 미림: '🍶', 설탕: '🧂', 소금: '🧂', 후추: '🧂', 깨: '🌾', 육수: '🍲', 소스: '🥫', 아몬드: '🥜', 견과: '🥜', 땅콩: '🥜', 물: '💧' };
+const ICON = { 콩나물: '🌱', 참치캔: '🥫', 밥: '🍚', 쌀: '🍚', 계란: '🥚', 달걀: '🥚', 김치: '🌶️', 고추: '🌶️', 고춧가루: '🌶️', 양파: '🧅', 대파: '🌿', 쪽파: '🌿', 파슬리: '🌿', 마늘: '🧄', 당근: '🥕', 감자: '🥔', 토마토: '🍅', 오이: '🥒', 애호박: '🥒', 단호박: '🎃', 호박잎: '🍃', 양배추: '🥬', 배추: '🥬', 청경채: '🥬', 상추: '🥬', 시금치: '🥬', 무: '🥬', 숙주: '🌱', 브로콜리: '🥦', 버섯: '🍄', 옥수수: '🌽', 가지: '🍆', 파프리카: '🫑', 피망: '🫑', 두부: '🧊', 소고기: '🥩', 돼지고기: '🥓', 닭고기: '🍗', 오리고기: '🍗', 소시지: '🌭', 스팸: '🥫', 햄: '🍖', 베이컨: '🥓', 우유: '🥛', 요거트: '🥛', 생크림: '🥛', 치즈: '🧀', 버터: '🧈', 새우: '🍤', 연어: '🐟', 참치: '🐟', 멸치: '🐟', 오징어: '🦑', 명란젓: '🐟', 어묵: '🍢', 조개: '🦪', 김: '🍙', 다시마: '🌿', 면: '🍜', 떡: '🍡', 빵: '🍞', 밀가루: '🌾', 박력분: '🌾', 강력분: '🌾', 부침가루: '🌾', 사과: '🍎', 배: '🍐', 복숭아: '🍑', 오렌지: '🍊', 귤: '🍊', 포도: '🍇', 레몬: '🍋', 블루베리: '🫐', 딸기: '🍓', 바나나: '🍌', 수박: '🍉', 간장: '🍶', 된장: '🍯', 고추장: '🍯', 쌈장: '🍯', 꿀: '🍯', 올리고당: '🍯', 참기름: '🍶', 들기름: '🍶', 식용유: '🍶', 오일: '🫒', 식초: '🍶', 맛술: '🍶', 미림: '🍶', 설탕: '🧂', 소금: '🧂', 후추: '🧂', 깨: '🌾', 육수: '🍲', 소스: '🥫', 아몬드: '🥜', 견과: '🥜', 땅콩: '🥜', 물: '💧' };
 const ICON_KEYS = Object.keys(ICON).sort((a, b) => b.length - a.length);
 const icoFor = name => { const n = norm(name), k = ICON_KEYS.find(k => k.length > 1 ? n.includes(k) : n === k || n.endsWith(k)); return k ? ICON[k] : '🍽️'; };
 const CATS = {
@@ -28,6 +28,26 @@ const CATS = {
   '곡물·면': ['밥', '라면', '식빵', '가래떡', '소면', '박력분'],
   '양념·기타': ['김치', '두부', '간장', '고추장', '된장', '참기름', '식용유', '설탕', '고춧가루', '올리브오일'],
 };
+const FRIDGE_GROUPS = {
+  '육류·수산물': ['돼지고기', '소고기', '닭고기', '오리고기', '삼겹살', '돼지목살', '새우', '연어', '오징어', '참치', '조개', '멸치', '고등어', '바지락', '전복', '게살'],
+  '채소·버섯': [...CATS.채소, '콩나물', '주키니', '쥬키니', '주키니호박', '쥬키니호박', '양송이', '가지', '배추', '청경채', '상추', '시금치', '무', '호박', '옥수수', '고구마', '피망', '고추'],
+  '계란·콩류·유제품': [...CATS['유제품·계란'], '달걀', '계란 흰자', '계란 노른자', '두부', '콩', '검은콩', '병아리콩', '두유', '요구르트'],
+  '과일': [...CATS.과일, '수박', '파인애플', '망고', '키위', '라임', '참외'],
+  '곡류·면류': [...CATS['곡물·면'], '쌀', '현미', '현미밥', '밀가루', '강력분', '부침가루', '중면', '파스타면', '스파게티면', '당면', '우동면', '빵'],
+  '가공·저장식품': ['김치', '햄', '소시지', '스팸', '베이컨', '만두', '통조림', '참치캔', '어묵', '명란젓', '김', '김가루', '다시마', '단무지', '피클'],
+  '양념·소스': ['간장', '진간장', '양조간장', '소금', '설탕', '식용유', '참기름', '들기름', '고춧가루', '고추장', '된장', '후추', '식초', '굴소스', '소스', '올리브오일', '카놀라오일', '올리고당', '참치액', '맛술', '청주', '미림', '꿀', '케첩', '마요네즈', '쌈장'],
+  '기타': [],
+};
+const fridgeCategoryByName = new Map(Object.entries(FRIDGE_GROUPS)
+  .flatMap(([category, names]) => names.map(name => [norm(name), category])));
+const fridgeCategorySuffixes = [...fridgeCategoryByName.keys()].filter(name => name.length > 1)
+  .sort((a, b) => b.length - a.length);
+const fridgeSort = new Intl.Collator('ko');
+function fridgeCategory(name) {
+  const key = norm(name);
+  return fridgeCategoryByName.get(key) ??
+    fridgeCategoryByName.get(fridgeCategorySuffixes.find(suffix => key.endsWith(suffix))) ?? '기타';
+}
 const UNITS = ['g', 'kg', 'ml', 'L', '개'];
 const shopUrl = name => 'https://shopping.naver.com/logistics/search?q=' + encodeURIComponent(name) + '&queryType=ac&tomorrowArrival=true&guaranteedDays=1';
 
@@ -51,7 +71,7 @@ function readRecentAccounts() {
     return Array.isArray(accounts) ? accounts.filter(account => account && typeof account.name === 'string' && /^[a-z0-9_]{3,20}$/.test(account.username)).slice(-2) : [];
   } catch { return []; }
 }
-const S = { cur: 'S0', fridgeOn: false, user: null, items: [], shelves: [[], [], [], []], design: clone(DESIGN), draftDesign: null, target: 'ext', cuisines: [],
+const S = { cur: 'S0', fridgeOn: false, user: null, items: [], design: clone(DESIGN), draftDesign: null, target: 'ext', cuisines: [],
   favoriteIds: [], favoriteBusy: [], home: null, homeErr: null, browse: null, browseErr: null, browseLoading: false, browseRequest: 0, browseFilters:{category:'all',cuisine:'all',minutes:'0',difficulty:'all',fridge:false,q:''}, chat: [], chatThreads: [], chatId: null, busy: false, selected: null, from: 'A3', cook: null, mods: {}, voice: { paused: false, speaking: false },
   cat: '채소', add: null, sel: null, banner: null, newItem: null, book: null, bookTab: 'saved', draft: null, history: null, histTab: 'search', authErr: '', authName: '', authBusy: false, recentAccounts: readRecentAccounts() };
 
@@ -96,20 +116,20 @@ async function api(path, data, onProgress) {
   if (status < 200 || status >= 300) throw Object.assign(Error(body.error || '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'), { status });
   return body;
 }
-function applyAccount(d) { if (d.language) I18N.set(d.language); S.speech = !!d.speech; S.user = d.user; S.favoriteIds = d.favorite_ids || []; S.cuisines = d.cuisines; S.design = { ...clone(DESIGN), ...d.design }; setItems(d.items, d.layout); applyFridge(); S.home = null; S.browse=null; S.browseRequest++; S.browseFilters={category:'all',cuisine:'all',minutes:'0',difficulty:'all',fridge:false,q:''}; S.history = null; S.book = null; }
+function applyAccount(d) { if (d.language) I18N.set(d.language); S.speech = !!d.speech; S.user = d.user; S.favoriteIds = d.favorite_ids || []; S.cuisines = d.cuisines; S.design = { ...clone(DESIGN), ...d.design }; setItems(d.items); applyFridge(); S.home = null; S.browse=null; S.browseRequest++; S.browseFilters={category:'all',cuisine:'all',minutes:'0',difficulty:'all',fridge:false,q:''}; S.history = null; S.book = null; }
 async function loadMe() { applyAccount(await api('/api/me')); }
-/* 저장된 선반 배치를 쓰고, 배치가 없는 재료는 가장 빈 선반에 둡니다. */
-function setItems(items, layout) {
-  if (layout) S.layout = layout;
-  S.items = items; missing.clear();
-  const shelves = [[], [], [], []], loose = [];
-  for (const it of items) { const at = (S.layout || {})[it.name]; at ? shelves[at[0]].push([at[1], it.name]) : loose.push(it.name); }
-  S.shelves = shelves.map(s => s.sort((a, b) => a[0] - b[0]).map(x => x[1]));
-  for (const name of loose) S.shelves.reduce((a, b) => b.length < a.length ? b : a).push(name);
+function setItems(items) {
+  S.items = items;
+  missing.clear();
+}
+function fridgeShelves() {
+  const shelves = new Map(Object.keys(FRIDGE_GROUPS).map(category => [category, []]));
+  for (const {name} of S.items) shelves.get(fridgeCategory(name)).push(name);
+  for (const names of shelves.values()) names.sort(fridgeSort.compare);
+  return [...shelves];
 }
 const itemOf = name => S.items.find(i => i.name === name);
 const amountText = i => i ? `${i.amount}${i.unit}` : '';
-async function saveLayout() { try { S.layout = (await api('/api/fridge/layout', { shelves: S.shelves })).layout; } catch (e) { toast(e.message); } }
 
 /* ---------- 검색 기록(이 브라우저에 계정별로) ---------- */
 const searchKey = () => `mateat.searches.${S.user.username}`;
@@ -870,12 +890,12 @@ F.B1 = () => `${pageHeader('내 냉장고')}
 <div class="top-sh"><div class="shelf1"><div class="cap2">나의 레시피북</div><div class="books"><button class="book b1" data-act="openBook" data-t="saved">집밥 레시피</button><button class="book b2" data-act="openBook" data-t="favorite">즐겨찾기</button><span class="book b3"></span></div><div class="plank"></div></div></div>
 <div class="b1c"><button class="ext" data-go="B2" aria-label="냉장고 열기" style="cursor:pointer;--w:238px">${extFridge(S.design)}</button><div class="plinth" style="width:214px"></div><p class="tap">냉장고를 눌러 안을 확인하세요</p></div>
 ${nav('B1')}`;
-const item = n => `<div class="item ${S.newItem === n ? 'new' : ''}" data-name="${esc(n)}" role="button" tabindex="0" aria-label="${esc(n)} ${esc(amountText(itemOf(n)))}"><span class="ico">${icoFor(n)}</span><span class="nm">${esc(n)}</span><span class="am2">${esc(amountText(itemOf(n)))}</span></div>`;
+const item = n => `<button class="item ${S.newItem === n ? 'new' : ''} ${S.sel === n ? 'sel' : ''}" type="button" data-act="editFridgeItem" aria-expanded="${S.sel === n}" data-name="${esc(n)}" aria-label="${esc(n)} ${esc(amountText(itemOf(n)))}"><span class="ico" aria-hidden="true">${icoFor(n)}</span><span class="nm">${esc(n)}</span><span class="am2">${esc(amountText(itemOf(n)))}</span></button>`;
 const unitSel = u => `<select class="in1" id="unit" required aria-label="단위">${u && !UNITS.includes(u) ? `<option value="">${esc(u)} → 선택</option>` : ''}${UNITS.map(x => `<option ${x === (u || 'g') ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
 F.B2 = () => `${hd('내 냉장고', 'B1')}
-${S.banner ? `<div class="banner">${svg(P.check, 18)} <span>${esc(S.banner)}</span></div>` : `<p class="hint">${S.user ? '끌어서 선반을 옮기고, 눌러서 수량을 바꾸세요.' : '예시 냉장고예요. 로그인하면 내 냉장고가 저장돼요.'}</p>`}
+${S.banner ? `<div class="banner">${svg(P.check, 18)} <span>${esc(S.banner)}</span></div>` : `<p class="hint">${S.user ? '재료를 눌러 수량을 바꿀 수 있어요.' : '예시 냉장고예요. 로그인하면 내 냉장고가 저장돼요.'}</p>`}
 ${S.sel ? `<form class="edit" data-form="editItem"><b>${esc(S.sel)}</b><input class="in1" id="amt" type="number" step="any" min="0" required value="${itemOf(S.sel).amount}" aria-label="수량">${unitSel(itemOf(S.sel).unit)}<div class="rowb"><button class="btn pri sm2" type="submit">저장</button><button class="btn sm2" type="button" data-act="removeItem">빼기</button><button class="btn sm2" type="button" data-act="unsel">취소</button></div></form>` : ''}
-<div class="sc" data-sc><div class="fridge"><div class="lt"></div>${S.shelves.map(sh => `<div class="shelf">${sh.map(item).join('')}</div>`).join('')}</div><div style="height:8px"></div></div>
+<div class="sc" data-sc><div class="fridge"><div class="lt"></div>${fridgeShelves().map(([category, names]) => `<section class="shelf" data-category="${category}"><h5>${category}${names.length ? `<span class="shelf-count">${names.length}</span>` : ''}</h5><div class="shelf-items">${names.map(item).join('')}</div></section>`).join('')}</div><div style="height:8px"></div></div>
 <div class="bar"><button class="btn" data-act="customize">냉장고 꾸미기</button><button class="btn pri" data-go="B3">+ 재료 추가</button></div>`;
 F.B3 = () => `${hd('재료 추가', 'B2')}
 <div class="cat-strip">
@@ -899,7 +919,7 @@ F.B6 = () => { const D = S.draftDesign, t = D[S.target], ex = S.target === 'ext'
 <div class="segm"><button class="${ex ? 'on' : ''}" data-act="target" data-t="ext">겉면</button><button class="${ex ? '' : 'on'}" data-act="target" data-t="int">안쪽</button></div>
 <div class="sc" data-sc><div class="cust">
 <div class="prev"><div class="pv ${ex ? 'on' : ''}" data-act="target" data-t="ext" role="button" tabindex="0"><div style="width:132px;height:214px;display:grid;place-items:center"><div class="ext mini">${extFridge(D)}</div></div><b>겉면</b></div>
-<div class="pv ${ex ? '' : 'on'}" data-act="target" data-t="int" role="button" tabindex="0"><div class="minin">${S.shelves.map(sh => `<div>${sh.slice(0, 3).map(icoFor).join('')}</div>`).join('')}</div><b>안쪽</b></div></div>
+<div class="pv ${ex ? '' : 'on'}" data-act="target" data-t="int" role="button" tabindex="0"><div class="minin">${fridgeShelves().map(([, names]) => `<div>${names.slice(0, 3).map(icoFor).join('')}</div>`).join('')}</div><b>안쪽</b></div></div>
 ${ex ? `<p class="h6">로고</p><div class="logorow"><img src="/logo.png" alt="MATEat 로고 스티커" class="${D.logo ? '' : 'off'}"><button class="btn sm2 ${D.logo ? '' : 'pri'}" data-act="logo">${D.logo ? '로고 떼기' : '로고 붙이기'}</button></div>` : ''}
 <p class="h6">색상 · ${ex ? '겉면' : '안쪽'}</p>
 <div class="sw">${SWATCH.map((s, i) => `<button style="background:${s[1]}" class="${i === t.c ? 'on' : ''}" data-act="color" data-i="${i}" aria-label="${s[0]}" aria-pressed="${i === t.c}"></button>`).join('')}</div>
@@ -1194,7 +1214,7 @@ async function send(list, q, recipe, screen, confirmation) {
   try {
     if (confirmation) {
       const d = await api('/api/fridge/confirm', {...confirmation, request:q, conversation_id:recipe?undefined:S.chatId, request_id:t.requestId});
-      setItems(d.items, d.layout); S.home = null;
+      setItems(d.items); S.home = null;
       if (S.sel && !itemOf(S.sel)) S.sel = null;
       t.res = { answer: d.answer, results: [], cards: [] };
     } else {
@@ -1221,12 +1241,11 @@ const cardOf = d => turnOf(d.t).res.cards.find(c => c.recipe_id === d.r);
 async function changeItem(change, banner) {
   await busy(async () => {
     const d = await api('/api/fridge', change);
-    const names = d.items.map(i => i.name), added = names.filter(n => !S.shelves.flat().includes(n));
-    S.shelves = S.shelves.map(s => s.filter(n => names.includes(n)));
-    S.items = d.items; missing.clear(); S.home = null;
-    for (const n of added) S.shelves.reduce((a, b) => b.length < a.length ? b : a).push(n);
-    if (added.length) await saveLayout();
-    S.sel = null; S.cur = 'B2'; S.banner = banner; S.newItem = added[0] || null; render();
+    const added = d.items.find(({name}) => !itemOf(name));
+    setItems(d.items);
+    S.home = null;
+    S.sel = null; S.cur = 'B2'; S.banner = banner; S.newItem = added?.name ?? null; render();
+    $('.fridge .item.new', app)?.scrollIntoView({ block: 'nearest' });
   });
 }
 async function finish() { await busy(async () => {
@@ -1498,6 +1517,7 @@ const A = {
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   },
   cat(d) { if (S.cat !== d.c) { S.cat = d.c; render(); $('.cats .pill.on', app).focus({ preventScroll: true }); } },
+  editFridgeItem(d) { S.sel = S.sel === d.name ? null : d.name; render(true); },
   addPick(d) { if (d.n && itemOf(d.n)) { go('B2'); S.sel = d.n; render(); } else { S.add = d.n; go('B4'); (S.add ? $('#amt') : $('#ing4')).focus(); } },
   pickSug(d) { $('#ing4').value = I18N.t(d.n); renderSug(); $('#amt').focus(); },
   removeItem() { changeItem({ action: 'delete', name: S.sel }, `${josa(S.sel, '을', '를')} 뺐어요`); },
@@ -1556,7 +1576,8 @@ document.addEventListener('keydown', e => {
     else saveSetup('next');
   }
   if (e.key === 'Enter' && e.target.dataset.enter) { e.preventDefault(); A.da({ k: e.target.dataset.enter }); }
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.item,.pv')) { e.preventDefault(); const it = e.target.closest('.item'); if (it) { S.sel = it.dataset.name; render(true); } else A.target(e.target.closest('.pv').dataset); } });
+  const preview = e.target.closest('.pv');
+  if ((e.key === 'Enter' || e.key === ' ') && preview) { e.preventDefault(); A.target(preview.dataset); } });
 
 /* 홈에서 아래로 밀면 추천, 추천 맨 위에서 위로 밀면 홈 */
 const atTop = () => { const s = $('[data-sc]', app); return !s || s.scrollTop <= 0; };
@@ -1564,24 +1585,6 @@ document.addEventListener('wheel', e => { if (S.cur === 'A1' && e.deltaY > 25) g
 let ty = null;
 document.addEventListener('touchstart', e => { ty = atTop() ? e.touches[0].clientY : null; }, { passive: true });
 document.addEventListener('touchend', e => { if (ty === null) return; const d = ty - e.changedTouches[0].clientY; if (S.cur === 'A1' && d > 50) go('A2'); else if (S.cur === 'A2' && d < -50) go('A1'); ty = null; });
-
-/* 재료를 끌어 선반 사이로 옮깁니다. 움직이지 않고 떼면 수량 편집입니다. */
-let drag = null;
-document.addEventListener('pointerdown', e => { const it = e.target.closest('.fridge .item'); if (!it) return; const r = it.getBoundingClientRect(); drag = { it, ox: e.clientX - r.left, oy: e.clientY - r.top, x: e.clientX, y: e.clientY }; });
-document.addEventListener('pointermove', e => { if (!drag) return;
-  if (!drag.g) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return; drag.g = drag.it.cloneNode(true); drag.g.classList.add('ghost'); drag.g.classList.remove('new'); document.body.append(drag.g); drag.it.classList.add('lift'); }
-  drag.g.style.left = e.clientX - drag.ox + 'px'; drag.g.style.top = e.clientY - drag.oy + 'px';
-  const hit = document.elementFromPoint(e.clientX, e.clientY), sh = hit && hit.closest('.shelf');
-  if (drag.sh !== sh) { if (drag.sh) drag.sh.classList.remove('hl'); drag.sh = sh; if (sh) sh.classList.add('hl'); } });
-function endDrag(e, ok) { if (!drag) return; const d = drag; drag = null;
-  if (!d.g) { if (ok) { S.sel = S.sel === d.it.dataset.name ? null : d.it.dataset.name; render(true); } return; }
-  d.g.remove(); d.it.classList.remove('lift'); if (d.sh) d.sh.classList.remove('hl');
-  if (!ok || !d.sh) return;
-  const before = $$('.item', d.sh).filter(x => x !== d.it).find(x => { const r = x.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 && e.clientY < r.bottom; });
-  d.sh.insertBefore(d.it, before || null);
-  S.shelves = $$('.shelf', app).map(s => $$('.item', s).map(i => i.dataset.name)); saveLayout(); }
-document.addEventListener('pointerup', e => endDrag(e, true));
-document.addEventListener('pointercancel', e => endDrag(e, false));
 
 /* ---------- 시작 ---------- */
 const fit = () => {

@@ -269,13 +269,13 @@ textarea.fb{width:100%;height:56px;border:1.5px solid var(--f-line);border-radiu
 .hint{margin:0 16px 8px;color:var(--f-sub);font-size:12.5px;text-align:center}
 .fridge{margin:0 16px;border-radius:26px 26px 14px 14px;border:9px solid #f4f6f7;outline:1px solid #cbd2d6;background:var(--int);overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.12)}
 .fridge .lt{height:22px;background:linear-gradient(#fffdf2,#f3f7f9);border-bottom:1px solid rgba(0,0,0,.06)}
-.shelf{height:119px;display:flex;align-items:flex-end;gap:6px;padding:0 10px 3px;border-bottom:7px solid #c5dde6;box-shadow:inset 0 -2px 0 rgba(255,255,255,.7),0 2px 3px rgba(0,0,0,.08)}
-.shelf.hl{background:rgba(253,153,7,.16)}
-.item{flex:0 1 76px;min-width:0;height:76px;background:var(--f-card);border-radius:13px;box-shadow:0 1px 4px rgba(0,0,0,.2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;touch-action:none;cursor:grab;user-select:none;position:relative}
-.item .ico{font-size:30px;line-height:1;display:grid;place-items:center;height:34px}
-.item .nm{font-size:11px;font-weight:600;max-width:100%;padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.item.lift{opacity:.25}
-.item.ghost{position:fixed;z-index:80;pointer-events:none;width:76px;box-shadow:0 10px 24px rgba(0,0,0,.35);transform-origin:0 0}
+.shelf{padding:10px 12px 9px;border-bottom:5px solid #c5dde6;box-shadow:inset 0 -2px 0 rgba(255,255,255,.65)}
+.shelf h5{display:flex;align-items:center;gap:7px;margin:0 0 7px;color:var(--f-ink);font-size:13.5px;font-weight:700}
+.shelf-count{color:var(--f-sub);font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.shelf-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(55px,1fr));gap:7px;min-height:20px}
+.item{min-width:0;height:70px;padding:4px 0;border:0;background:var(--f-card);color:var(--f-ink);border-radius:13px;box-shadow:0 1px 4px rgba(0,0,0,.2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative}
+.item .ico{font-size:26px;line-height:1;display:grid;place-items:center;height:28px;flex:none}
+.item .nm{font-size:11px;font-weight:600;line-height:1.2;flex:none;max-width:100%;padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item.new{outline:3px solid var(--red);outline-offset:1px}
 .item.new:after{content:"NEW";position:absolute;top:-8px;right:-6px;background:var(--red);color:var(--on-red);font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:8px}
 .lime{filter:hue-rotate(62deg) saturate(1.5)}.tang{filter:hue-rotate(-8deg) saturate(1.2)}
@@ -324,7 +324,7 @@ textarea.fb{width:100%;height:56px;border:1.5px solid var(--f-line);border-radiu
 .pv.on{border-color:var(--red);background:var(--red-soft)}
 .pv b{font-size:13px}
 .minin{width:132px;height:214px;border-radius:18px 18px 8px 8px;border:6px solid #f4f6f7;outline:1px solid #cbd2d6;background:var(--int);overflow:hidden;display:flex;flex-direction:column}
-.minin div{flex:1;border-bottom:5px solid #c5dde6;display:flex;gap:4px;align-items:flex-end;justify-content:center;font-size:19px;padding-bottom:2px}
+.minin div{flex:1;min-height:0;border-bottom:3px solid #c5dde6;display:flex;gap:4px;align-items:center;justify-content:center;font-size:13px}
 .sw{display:flex;gap:10px;flex-wrap:wrap}
 .sw button{width:38px;height:38px;border-radius:50%;border:2px solid rgba(0,0,0,.12);position:relative}
 .sw button.on{outline:3px solid var(--red);outline-offset:2px}
@@ -445,9 +445,8 @@ textarea.fb{border:0;background:var(--f-surface);border-radius:16px;height:64px;
 .fridge{border:9px solid #fbf8f1;outline:1px solid #ddd2c0}
 .fridge .lt{background:linear-gradient(#fffdf6,#f3eee4)}
 .shelf{border-bottom:7px solid #d9cdb8}
-.shelf.hl{background:rgba(232,65,56,.10)}
 .minin{border:6px solid #fbf8f1;outline:1px solid #ddd2c0}
-.minin div{border-bottom:5px solid #d9cdb8}
+.minin div{border-bottom-color:#d9cdb8}
 .plinth{background:linear-gradient(#b9ad9c,#968a7a)}
 .item{border-radius:14px;box-shadow:0 2px 7px rgba(90,66,48,.18)}
 .item .nm{font-size:11.5px}
@@ -573,9 +572,7 @@ a.btn{text-decoration:none}
 .vnote{margin:10px 20px 0;color:var(--f-sub);font-size:12.5px;text-align:center}
 
 /* fridge items + editing */
-.item{cursor:grab}
 .item.sel{outline:3px solid var(--red);outline-offset:1px}
-.shelf{min-height:119px;height:auto;flex-wrap:wrap;align-content:flex-end;padding-top:8px;row-gap:6px}
 .edit{margin:0 16px 8px;display:flex;align-items:center;gap:10px;background:var(--f-card);border-radius:14px;padding:8px 10px 8px 14px;box-shadow:0 4px 14px rgba(90,66,48,.12);font-weight:600}
 .edit span{flex:1;min-width:0}
 .fc button{cursor:pointer}

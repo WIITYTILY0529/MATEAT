@@ -6,6 +6,9 @@
 'use strict';
 const I18N = (() => {
   const UI = {
+    '육류·수산물': 'Meat & Seafood', '채소·버섯': 'Vegetables & Mushrooms', '계란·콩류·유제품': 'Eggs, Soy & Dairy',
+    '곡류·면류': 'Grains & Noodles', '가공·저장식품': 'Processed & Preserved', '양념·소스': 'Seasonings & Sauces',
+    '재료를 눌러 수량을 바꿀 수 있어요.': 'Tap an ingredient to change its amount.',
     "AI 예상": "AI estimate",
     "AI 예상 · 준비·손질 포함": "AI estimate · includes prep",
     "시간 안내 ⓘ": "About this time ⓘ",
