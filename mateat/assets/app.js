@@ -120,7 +120,15 @@ function setSearches(list) { try { localStorage.setItem(searchKey(), JSON.string
 const timeEstimate = r => !r.time.time_known && r.time_estimate?.status === 'estimated' ? r.time_estimate : null;
 const timeRange = (lo, hi) => `${lo === hi ? lo : lo + '~' + hi}분`;
 const timeText = r => timeEstimate(r) ? `예상 ${timeRange(r.time_estimate.cooking_minutes_min, r.time_estimate.cooking_minutes_max)}` : r.time.time_known ? `${r.time.minutes}분` : r.time.minutes ? `${r.time.minutes}분 이상` : '시간 미확인';
-const waitingLine = r => { const e = timeEstimate(r); return e?.waiting_details?.length ? `<p class="time-waiting">(${e.waiting_details.map(w => `${esc(w.label)} ${timeRange(w.minutes_min, w.minutes_max)}`).join(' · ')} 별도)</p>` : ''; };
+const waitingLine = (r, detailed = false) => {
+  const e = timeEstimate(r); if (!e) return '';
+  const items = (e.waiting_details || []).filter(w => Number.isFinite(w.minutes_min) && Number.isFinite(w.minutes_max) && w.minutes_min >= 0 && w.minutes_max >= w.minutes_min);
+  const lo = items.length ? items.reduce((n,w) => n + w.minutes_min, 0) : e.waiting_minutes_min;
+  const hi = items.length ? items.reduce((n,w) => n + w.minutes_max, 0) : e.waiting_minutes_max;
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || lo < 0 || hi < lo || hi <= 0) return '';
+  const summary = `<p class="time-waiting">별도: ${timeRange(lo, hi)}</p>`;
+  return detailed ? summary + (items.length ? `<p class="time-waiting">${items.map(w => `${esc(w.label)} ${timeRange(w.minutes_min, w.minutes_max)}`).join(' · ')}</p>` : '') + '<p class="time-waiting">별도 시간은 조리 시간에 포함되지 않아요. 여러 대기는 항목별 합산이며, 동시에 진행하면 실제 소요는 달라질 수 있어요.</p>' : summary;
+};
 const timeInfoLink = r => timeEstimate(r) ? `<button class="time-info-link" data-act="timeInfo" data-r="${esc(r.recipe_id)}">시간 안내 ⓘ</button>` : '';
 const timeBasisLabel = kind => ({source_explicit:'원문 명시', model_estimated:'AI 예상', mixed:'원문 시간 + AI 예상', not_applicable:'대기 없음', unknown:'확인 필요'})[kind] || '출처 미분류';
 function showTimeInfo(r, trigger) {
@@ -128,7 +136,7 @@ function showTimeInfo(r, trigger) {
   const dialog = document.createElement('dialog'); dialog.className = 'recipe-time-dialog'; dialog.setAttribute('aria-label', '시간 안내');
   const basis = e.time_basis?.cooking?.kind;
   dialog.innerHTML = `<div class="time-dialog-heading"><h3>시간 안내</h3><button class="ib" data-act="closeTimeInfo" aria-label="시간 안내 닫기">${svg(P.x, 18)}</button></div>
-    <p>조리 시간은 손질·준비를 포함한 AI 예상이에요. 괄호 속 대기는 조리 시간에 포함되지 않아요.</p>
+    <p>조리 시간은 손질·준비를 포함한 AI 예상이에요. 별도 시간은 조리 시간에 포함되지 않으며, 대기 항목별 합산이에요. 동시에 진행하면 실제 소요는 달라질 수 있어요.</p>
     <div class="time-basis-row"><b>조리 ${timeRange(e.cooking_minutes_min,e.cooking_minutes_max)}</b><span class="time-estimate-badge">${timeBasisLabel(basis)}</span><p>${esc(e.time_basis?.cooking?.reason || e.reason || '')}</p></div>
     ${(e.waiting_details || []).map(w => `<div class="time-basis-row"><b>${esc(w.label)} ${timeRange(w.minutes_min,w.minutes_max)} 별도</b><span class="time-estimate-badge">${timeBasisLabel(w.time_basis)}</span><blockquote>${esc(w.evidence_text)}</blockquote></div>`).join('')}
     <details><summary>이 예상의 가정 보기</summary><ul>${(e.assumptions || []).map(a => `<li>${esc(a)}</li>`).join('')}</ul></details>
@@ -244,6 +252,7 @@ function favoriteStar(r) {
   return `<button type="button" class="recipe-favorite ${on?'on':''}" data-act="toggleFavorite" data-r="${esc(r.recipe_id)}" aria-label="${esc(r.recipe_name)} ${on?'즐겨찾기 해제':'즐겨찾기 추가'}" aria-pressed="${on}" ${pending?'disabled':''}>${svg('<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/>',22)}</button>`;
 }
 function updateFavoriteState(book) { S.book=book;S.favoriteIds=book.filter(r=>r.favorite).map(r=>r.recipe_id);S.home=null; }
+const cuisineBadge = r => `<span class="recipe-cuisine">${esc(r.browse_cuisine || r.cuisine || '미분류')}</span>`;
 function homeCard(r, i, n) {
   const feat = i === 0, wide = !feat && i === n - 1 && (n - 1) % 2 === 1;
   const [h, pl, k] = feat ? [216, 136, 1.4] : wide ? [124, 74, .8] : i % 2 ? [150, 86, 1] : [178, 100, 1.1];
@@ -256,7 +265,7 @@ const BROWSE_CATEGORIES = [{"code": "all", "label": "전체", "emoji": "🍽️"
 const BROWSE_CUISINES = {"all": "모든 음식 문화", "korean": "한식", "western": "양식", "japanese": "일식", "chinese": "중식", "southeast_asian": "동남아식", "south_asian": "남아시아식", "middle_eastern_mediterranean": "중동·지중해식", "latin_american": "중남미식", "other": "기타", "unknown": "미분류"};
 function browseCard(r,i) {
   const f=r.fridge;
-  return `<div class="favorite-card-shell"><button class="browse-card" ${S.browseLoading?'disabled':''} data-act="selectId" data-r="${esc(r.recipe_id)}" data-from="A2">${scene(r,132,87,0.9)}<span class="browse-copy"><b>${esc(r.recipe_name)}</b>${metaRow(r)}<small>${esc(r.browse_cuisine||r.cuisine||'미분류')}</small>${f?`<span class="browse-stock">${svg(P.fridge,12)} 재료 ${f.present}/${f.total}개 있어요</span>`:''}</span></button>${favoriteStar(r)}</div>`;
+  return `<div class="favorite-card-shell"><button class="browse-card" ${S.browseLoading?'disabled':''} data-act="selectId" data-r="${esc(r.recipe_id)}" data-from="A2">${scene(r,132,87,0.9)}<span class="browse-copy"><b>${esc(r.recipe_name)}</b>${metaRow(r)}${f?`<span class="browse-stock">${svg(P.fridge,12)} 재료 ${f.present}/${f.total}개 있어요</span>`:''}</span></button>${cuisineBadge(r)}${favoriteStar(r)}</div>`;
 }
 F.A2 = () => {
   const d=S.browse,f=S.browseFilters,cat=BROWSE_CATEGORIES.find(c=>c.code===f.category);
@@ -388,7 +397,7 @@ F.A5 = () => { const r = S.selected, f = r.fridge;
 <div class="showtx"><p class="eyebrow" style="margin:0">${f.covered === f.total ? '냉장고 재료로 만들 수 있어요' : esc(r.category || r.cuisine || '오늘의 레시피')}</p><h3 class="stitle">${esc(r.recipe_name)}</h3>
   <p class="lead">${esc(r.recipe_summary || '')}</p>${dietNote(r)}
   <div class="facts"><div class="fact"><small>시간</small><b>${timeText(r)}</b></div>${r.difficulty ? `<div class="fact"><small>난이도</small><b>${esc(r.difficulty)}</b></div>` : ''}${servText(r) ? `<div class="fact"><small>분량</small><b>${esc(servText(r))}</b></div>` : ''}</div>
-  ${timeEstimate(r) ? `<div class="time-detail-extra"><span class="time-estimate-badge">AI 예상 · 준비·손질 포함</span>${waitingLine(r)}${timeInfoLink(r)}</div>` : ''}${srcRow(r)}</div>
+  ${timeEstimate(r) ? `<div class="time-detail-extra"><span class="time-estimate-badge">AI 예상 · 준비·손질 포함</span>${waitingLine(r, true)}${timeInfoLink(r)}</div>` : ''}${srcRow(r)}</div>
 <div class="showcta"><button class="btn pri" style="width:100%" data-act="startCook">요리 시작하기 ${svg(P.send, 20)}</button></div>`; };
 
 /* A6 따라 하기 */

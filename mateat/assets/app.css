@@ -772,3 +772,4 @@ html[lang=en] .a1>.sub{font-size:clamp(9px,2.6vw,12px)}
 .search-card-heading>.recipe-favorite{margin-left:auto}.herow{position:relative}
 
 .browse-filters{overflow-x:auto;scrollbar-width:thin}.browse-filters select{flex:1 0 auto;max-width:135px}.browse-filters #browse-difficulty{min-width:90px}.df.hard{background:var(--red-soft);color:var(--red-deep)}.df.unknown{background:var(--f-surface);color:var(--f-sub)}
+.favorite-card-shell>.recipe-cuisine{position:absolute;left:10px;top:10px;min-height:38px;max-width:calc(100% - 66px);display:flex;align-items:center;padding:0 10px;border:1px solid var(--f-line);border-radius:19px;background:var(--f-card);color:var(--f-sub);font:600 11px/1.4 var(--body);pointer-events:none;overflow-wrap:anywhere}
