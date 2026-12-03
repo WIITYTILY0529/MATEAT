@@ -13,6 +13,11 @@ if(setupPayload().time!=='45분 이내')throw Error('custom time lost');
 I18N.lang='ko';S.setupDraft.pref=['파스타'];S.setupDraft.time_options=['45분 이내'];S.setupDraft.time='45분 이내';
 const settings=F.C2();
 assert(settings.includes('1시간 이내'));
+assert(!settings.includes('<path d="<path'));
+assert(settings.includes('<path d="M6 6l12 12M18 6L6 18"'));
+assert(!settings.includes('data-value="Vegan"'));
+S.setupDraft.diet=['Vegan'];assert(F.C2().includes('data-value="Vegan"'));assert(setupPayload().diet.includes('비건'));S.setupDraft.diet=[];
+
 assert(!settings.includes('data-custom="avail"'));
 assert(settings.includes('data-remove="pref" data-value="파스타"'));
 assert(settings.includes('data-remove="time" data-value="45분 이내"'));
