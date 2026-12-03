@@ -73,7 +73,7 @@ function readRecentAccounts() {
 }
 const S = { cur: 'S0', fridgeOn: false, user: null, items: [], design: clone(DESIGN), draftDesign: null, target: 'ext', cuisines: [],
   favoriteIds: [], favoriteBusy: [], home: null, homeErr: null, browse: null, browseErr: null, browseLoading: false, browseRequest: 0, browseFilters:{category:'all',cuisine:'all',minutes:'0',difficulty:'all',fridge:false,q:''}, chat: [], chatThreads: [], chatId: null, busy: false, selected: null, from: 'A3', cook: null, mods: {}, voice: { paused: false, speaking: false },
-  cat: '채소', add: null, sel: null, banner: null, newItem: null, book: null, bookTab: 'saved', draft: null, history: null, histTab: 'search', authErr: '', authName: '', authBusy: false, recentAccounts: readRecentAccounts() };
+  cat: '채소', add: null, sel: null, banner: null, newItem: null, book: null, bookTab: 'saved', draft: null, history: null, historyErr: null, authErr: '', authName: '', authBusy: false, recentAccounts: readRecentAccounts() };
 
 const CHAT_STREAM = 'application/x-ndjson';
 async function readChatStream(response, onProgress) {
@@ -980,15 +980,15 @@ F.L2 = () => accountForm(true);
 F.C1 = () => { if (!S.user) return accountForm(false);
   const p = S.user.profile, score = Object.entries(S.user.cuisines).map(([k, v]) => `${k} ${v}점`), row = (k, v) => v ? `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>` : '';
   return `<div class="sc" data-sc>
-<div class="hd" style="padding-bottom:0"><h4>프로필</h4></div>
+${pageHeader('프로필')}
 <div class="prof"><span class="av">${ini()}</span><div><h3 translate="no">${esc(S.user.demo && !p.name ? (I18N.lang === 'en' ? 'Demo account' : '데모 계정') : myName())}</h3><p>${esc([`요리 ${p.exp}`, p.household && `${p.household} 가구`].filter(Boolean).join(' · '))}</p></div></div>
-<button class="btn pri pe" data-go="C2">프로필 설정</button>${langSeg()}
+<button class="btn pri pe" data-go="C2">프로필 설정</button>
 <dl class="info" style="margin-bottom:14px">
 ${row('아이디', S.user.username)}${row('이름', p.name)}${row('성별', p.gender)}${row('연령대', p.age)}${row('가구', p.household)}${row('요리 경험', p.exp)}
 <div><dt>좋아하는 음식</dt><dd>${pills(S.user.preferred_foods)}</dd></div><div><dt>싫어하는 재료</dt><dd>${pills(S.user.disliked_ingredients)}</dd></div><div><dt>요리 유형 점수</dt><dd>${pills(score)}</dd></div>
 <div><dt>식단</dt><dd>${pills([...p.diet, ...(p.custom_diet || [])])}</dd></div><div><dt>알레르기</dt><dd>${pills(p.allergy)}</dd></div>
 <div><dt>보유 재료</dt><dd>${pills([...new Set([...S.items.map(i => i.name), ...(p.available_ingredients || [])])])}</dd></div><div><dt>조리 시간</dt><dd>${esc(p.time)}</dd></div>${row('기타', p.other)}</dl>
-<div class="list">${[['나의 기록', 'act:hopen:search'], ['검색 기록', 'act:hopen:search'], ['요리 기록', 'act:hopen:cooked'], ['저장한 레시피', 'act:openBook:saved'], ['냉장고 업데이트', 'go:B2']].map(([l, to]) => { const [k, a, v] = to.split(':'); return `<button ${k === 'go' ? `data-go="${a}"` : `data-act="${a}" data-v="${v}" data-t="${v}"`}><span>${l}</span>${svg(P.chev, 18)}</button>`; }).join('')}<button data-act="logout"><span>로그아웃</span>${svg(P.chev, 18)}</button></div>
+<div class="list"><button data-act="hopen"><span>나의 기록</span>${svg(P.chev,18)}</button><button data-act="logout"><span>로그아웃</span>${svg(P.chev,18)}</button></div>
 </div>
 ${nav('C1')}`; };
 const chipsF = (k, label, hint, warn, custom = true) => { const d = S.draft, own = d[k].filter(x => !PRESET[k].includes(x));
@@ -1092,17 +1092,14 @@ ${chipsF('available_ingredients', '보유 재료')}
 <section class="fs"><h6>기타</h6><textarea class="inp" data-in="other" placeholder="예: 덜 짜게, 튀김 요리 제외" maxlength="140" aria-label="기타">${esc(S.draft.other)}</textarea></section>
 </div></div>
 <div class="dock"><button class="btn pri" data-act="psave" ${S.busy ? 'disabled' : ''}>저장</button><button class="btn" data-go="C2">취소</button></div>`;
-F.C3 = () => { const s = S.histTab === 'search', list = searches(), cooked = S.history;
-  const body = s ? list.length ? list.map((r, i) => `<div class="hi"><button class="hgo" data-act="hsearch" data-i="${i}"><span class="htile q">${svg(P.search, 22)}</span><span style="min-width:0"><b>${esc(r.q)}</b><small>${day(r.t)}</small></span></button><button class="hx" data-act="hdel" data-i="${i}" aria-label="기록 지우기">${svg(P.x, 12)}</button></div>`).join('') : emp('검색 기록이 없어요', '검색한 질문이 이 기기에 저장돼요.')
-    : !cooked ? emp('불러오는 중', '요리 기록을 가져오고 있어요.')
-    : cooked.length ? cooked.map(r => `<div class="hi"><button class="hgo" data-act="selectId" data-r="${esc(r.recipe_id)}" data-from="C3"><span class="htile" style="background:${tone(r)}">${mainEmoji(r)}</span><span style="min-width:0"><b>${esc(r.recipe_name)}</b><small>${day(r.last_cooked_at)} · ${r.cook_count}번 요리</small>${r.note ? `<div class="hn" translate="no">“${esc(r.note)}”</div>` : ''}</span></button>${svg(P.chev, 18)}</div>`).join('') : emp('아직 요리한 기록이 없어요', '요리를 완료하면 여기에 남아요.');
-  return `${hd('나의 기록', 'C1')}
-<div class="segf hseg" role="tablist" aria-label="기록 종류"><button class="${s ? 'on' : ''}" role="tab" aria-selected="${s}" data-act="htab" data-v="search">검색</button><button class="${s ? '' : 'on'}" role="tab" aria-selected="${!s}" data-act="htab" data-v="cooked">요리</button></div>
-<div class="sc" data-sc>
-<div class="hmeta"><span>${s ? `최근 검색 ${list.length}개` : `요리한 레시피 ${cooked ? cooked.length : 0}개`}</span>${s && list.length ? '<button data-act="hclear">모두 지우기</button>' : ''}</div>
-<div class="hl">${body}</div>
-</div>
-${nav('C1')}`; };
+F.C3 = () => {
+  const list=searches(),cooked=S.history;
+  const records=[...list.map((r,i)=>({kind:'search',at:r.t,row:r,index:i})),...(cooked||[]).map(r=>({kind:'cooked',at:r.last_cooked_at,row:r}))].sort((a,b)=>(new Date(b.at).getTime()||0)-(new Date(a.at).getTime()||0));
+  const body=records.map(item=>{const r=item.row;
+    return item.kind==='search'?`<div class="hi"><button class="hgo" data-act="hsearch" data-i="${item.index}"><span class="htile q">${svg(P.search,22)}</span><span style="min-width:0"><b>${esc(r.q)}</b><small>검색 · ${day(r.t)}</small></span></button><button class="hx" data-act="hdel" data-i="${item.index}" aria-label="검색 기록 지우기">${svg(P.x,12)}</button></div>`:`<div class="hi"><button class="hgo" data-act="selectId" data-r="${esc(r.recipe_id)}" data-from="C3"><span class="htile" style="background:${tone(r)}">${mainEmoji(r)}</span><span style="min-width:0"><b>${esc(r.recipe_name)}</b><small>요리 · ${day(r.last_cooked_at)} · ${r.cook_count}번 요리</small>${r.note?`<div class="hn" translate="no">“${esc(r.note)}”</div>`:''}</span></button>${svg(P.chev,18)}</div>`;
+  }).join('');
+  return `${hd('나의 기록','C1')}<div class="sc" data-sc><div class="hmeta"><span>검색 ${list.length}개 · 요리 ${cooked?cooked.length:0}개</span>${list.length?'<button data-act="hclear">검색 기록 지우기</button>':''}</div>${S.historyErr?`<p class="errp" role="alert">${esc(S.historyErr)}</p><button class="btn sm2" data-act="hopen">다시 불러오기</button>`:!cooked?'<p class="hint" role="status">요리 기록을 가져오고 있어요.</p>':''}<div class="hl">${body||((cooked&&!S.historyErr)?emp('아직 기록이 없어요','검색하거나 요리를 완료하면 여기에 모여요.'):'')}</div></div>${nav('C1')}`;
+};
 
 /* ---------- 그리기와 이동 ---------- */
 const app = $('#app');
@@ -1173,7 +1170,7 @@ function go(id) {
   if (id === 'A2') loadBrowse();
   if (id === 'B4' && !S.home) load('/api/home', 'home', 'A2').catch(() => {});
   if (id === 'B7' && S.user) load('/api/book', 'book', 'B7').catch(e => toast(e.message));
-  if (id === 'C3' && S.histTab === 'cooked') load('/api/history', 'history', 'C3').catch(e => toast(e.message));
+  if (id === 'C3') { S.historyErr=null; load('/api/history', 'history', 'C3').catch(e => { S.historyErr=e.message; if(S.cur==='C3')render(true); }); }
 }
 let toastTimer;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2400); }
@@ -1508,7 +1505,7 @@ const A = {
   async complete() { const c = S.cook; if ($('#fb')) c.note = $('#fb').value;
     if (S.busy) return; S.busy = true; c.err = ''; render(true);
     try { c.end = await api('/api/fridge/complete', { recipe_id: c.r.recipe_id, revision: c.done.revision, used: c.used, save: !!c.save, rating: c.rating || null, note: c.note.trim() });
-      setItems(c.end.items); c.ask = c.end.ask_favorite; delete S.mods[c.r.recipe_id]; S.home = null; S.fresh = c.save ? c.r.recipe_id : null; }
+      setItems(c.end.items); c.ask = c.end.ask_favorite; S.history=null; delete S.mods[c.r.recipe_id]; S.home = null; S.fresh = c.save ? c.r.recipe_id : null; }
     catch (e) { c.err = e.message; }
     S.busy = false; if (S.cur === 'A8') render(!!c.err); if (c.err) { const s = $('[data-sc]', app); s.scrollTop = s.scrollHeight; } },
   favYes() { busy(async () => { updateFavoriteState((await api('/api/book', { recipe_id: S.cook.r.recipe_id, action: 'favorite' })).recipes); S.cook.ask = false; render(); toast('즐겨찾기에 추가했어요'); }); },
@@ -1541,8 +1538,7 @@ const A = {
   psave() { const { liked, disliked, cuisines, ...profile } = S.draft; if (!profile.name.trim()) { toast('이름을 입력해 주세요'); return $('#pn').focus(); }
     busy(async () => { applyAccount(await api('/api/profile', { profile, preferred_foods: liked, disliked_ingredients: disliked, cuisines })); go('C1'); toast('프로필을 저장했어요. 추천에 반영돼요.'); }); },
   logout() { busy(async () => { const user = S.user; applyAccount(await api('/api/logout', {})); if (user && !user.demo) rememberAccount(user); S.authChoice = null; S.chat = []; S.chatThreads = []; S.chatId = null; S.chatBefore = null; S.cook = null; S.mods = {}; go('C1'); toast('로그아웃했어요'); }); },
-  hopen(d) { S.histTab = d.v; go('C3'); },
-  htab(d) { S.histTab = d.v; go('C3'); },
+  hopen() { go('C3'); },
   hdel(d) { const l = searches(); l.splice(+d.i, 1); setSearches(l); render(true); },
   hclear() { setSearches([]); render(); toast('검색 기록을 지웠어요'); },
   hsearch(d) { const q = I18N.t(searches()[+d.i].q); go('A1'); $('#q').value = q; $('#q').focus(); },
