@@ -279,7 +279,7 @@ const browseCard = (r,i) => recipeListCard(r,'A2',S.browseLoading);
 F.A2 = () => {
   const d=S.browse,f=S.browseFilters,cat=BROWSE_CATEGORIES.find(c=>c.code===f.category);
   const title=f.category==='all'?(f.cuisine==='all'&&f.minutes==='0'&&f.difficulty==='all'&&!f.q?'당신을 위한 추천':'조건에 맞는 레시피'):(cat?.label||'선택한 요리')+' 레시피';
-  return `${pageHeader('레시피 탐색')}
+  return `${pageHeader('레시피 탐색', true)}
     <div class="browse-intro"><div class="browse-heading"><div><p class="eyebrow">${f.category==='all'?'FOR YOU':'EXPLORE'}</p><h3 class="h2">${esc(title)}</h3></div><span>${d&&!S.browseLoading?d.total.toLocaleString()+'개':'메뉴 확인 중'}</span></div>
     <p class="note">${f.minutes!=='0'?'AI 예상시간은 범위의 최대값 기준이며 별도 대기는 제외해요.':f.fridge?'내 냉장고 재료를 더 반영하고, 취향도 함께 고려했어요.':'프로필과 요리 취향을 반영해 골랐어요.'}</p>
 
