@@ -527,7 +527,7 @@ function vlog(...a) {
   if (!VDBG) return;
   const d = new Date(), z = (n, w = 2) => String(n).padStart(w, '0');
   vlogs.push(`${z(d.getMinutes())}:${z(d.getSeconds())}.${z(d.getMilliseconds(), 3)} ${a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')}`);
-  if (vlogs.length > 200) vlogs.shift();
+  if (vlogs.length > 400) vlogs.shift();
   let el = document.getElementById('vdbg');
   if (!el) {
     el = document.createElement('div'); el.id = 'vdbg'; el.setAttribute('translate', 'no');
@@ -544,6 +544,10 @@ function vlog(...a) {
   const pre = el.querySelector('pre'); pre.textContent = vlogs.join('\n'); pre.scrollTop = pre.scrollHeight;
 }
 if (VDBG) addEventListener('load', () => vlog('start', navigator.userAgent, 'speech=' + !!S.speech, 'voices=' + (canSpeak ? speechSynthesis.getVoices().length : 'none'), 'frame=' + (window.self !== window.top)));
+// &as=1: 안내 음성 직전에는 재생 전용, 마이크를 열 때는 녹음+재생으로 오디오 모드를 바꿔 봅니다(아이폰 실험).
+const VAS = VDBG && /[?&]as=1(&|$)/.test(location.search) && 'audioSession' in navigator;
+function vas(type) { if (!VAS) return; try { navigator.audioSession.type = type; vlog('audioSession ->', type, '=', navigator.audioSession.type); } catch (e) { vlog('audioSession fail', type, e.name); } }
+const vlv = { max: 0, at: 0 }, vpos = { at: 0 };
 const vtrk = () => { const tr = cap.stream && cap.stream.getAudioTracks()[0]; return tr ? tr.readyState + (tr.muted ? '/muted' : '') + (tr.enabled ? '' : '/off') : '-'; };
 // 아이폰 등은 화면을 처음 누를 때 음성을 한 번 내야 그 뒤 안내 음성이 나옵니다. 첫 터치에 소리 없는 음성을 냅니다.
 if (canSpeak) document.addEventListener('click', () => { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; vlog('unlock utt speak');
@@ -570,6 +574,8 @@ async function ttsUrl(text) {
   return ttsUrls.get(key);
 }
 player.onended = () => { const v = S.voice; if (v.audio && !v.paused) { v.speaking = false; syncVoice(); } };
+if (VDBG) player.addEventListener('timeupdate', () => { const n = Date.now(); if (n - vpos.at < 1000) return; vpos.at = n;
+  vlog('player at', player.currentTime.toFixed(1) + '/' + (isFinite(player.duration) ? player.duration.toFixed(1) : '?'), 'vol=' + player.volume, player.muted ? 'muted' : ''); });
 if (VDBG) for (const ev of ['play', 'playing', 'pause', 'ended', 'error', 'stalled', 'waiting', 'emptied'])
   player.addEventListener(ev, () => vlog('player', ev, player.src === SILENT ? 'silent' : 'tts', 't=' + player.currentTime.toFixed(2), player.error ? 'err' + player.error.code : ''));
 function browserSpeak(text, mine) {
@@ -591,6 +597,7 @@ function speakText(text, mine) {
   if (!S.speech) return browserSpeak(text, mine);
   mine.audio = true; vlog('speak server', text.slice(0, 24));
   ttsUrl(text).then(url => { vlog('tts ready', S.voice === mine ? '' : '(stale)'); if (S.voice !== mine) return; player.src = url; player.defaultPlaybackRate = player.playbackRate = RATES[rateAt];
+    vas(hands.on ? 'play-and-record' : 'playback');
     if (!mine.paused) return player.play().then(() => vlog('play ok'), e => { vlog('play fail', e.name); throw e; }); })
     .catch(e => { vlog('fallback to browser', (e && (e.name || e.message)) || ''); if (S.voice === mine) browserSpeak(text, mine); });
 }
@@ -648,7 +655,7 @@ function listen(done) {
   r.onerror = e => { vlog('mic error', e.error); if (e.error === 'aborted') return; if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) return micNote(e.error);
     toast(e.error === 'no-speech' ? '말소리를 듣지 못했어요. 다시 눌러 말해 주세요.' : '음성을 알아듣지 못했어요. 다시 눌러 말해 주세요.'); };
   r.onend = () => { vlog('mic end'); if (rec === r) rec = null; mark(false); };
-  vlog('mic start');
+  vas('play-and-record'); vlog('mic start');
   try { r.start(); mark(true); } catch { rec = null; toast('음성을 알아듣지 못했어요. 다시 눌러 말해 주세요.'); }
 }
 // 마이크를 못 쓸 때 이유와 할 일을 알려 줍니다. VibeHub 포털(iframe) 안에서는 포털이 마이크를 막을 수 있습니다.
@@ -828,6 +835,7 @@ async function capOpen() {  // 화면을 누른 순간에 불러야 아이폰에
   const tr = cap.stream && cap.stream.getAudioTracks()[0];
   if (tr && tr.readyState === 'live' && !tr.muted) return;
   if (tr) tr.stop();
+  vas('play-and-record');
   cap.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   if (cap.proc) cap.proc.disconnect();
   cap.proc = cap.ctx.createScriptProcessor(4096, 1, 1); cap.ctx.createMediaStreamSource(cap.stream).connect(cap.proc); cap.proc.connect(cap.ctx.destination);
@@ -841,9 +849,10 @@ function capAudio(e) {
   let s = 0; for (const v of x) s += v * v; const lv = Math.sqrt(s / x.length);
   if (!cap.seg) cap.noise = cap.noise * 0.95 + Math.min(lv, 0.05) * 0.05;
   const loud = lv > Math.max(0.02, cap.noise * 3);
+  if (VDBG) { vlv.max = Math.max(vlv.max, lv); if (now - vlv.at > 1000) { vlog('mic level max=' + vlv.max.toFixed(3), 'noise=' + cap.noise.toFixed(3), 'need>' + Math.max(0.02, cap.noise * 3).toFixed(3), cap.seg ? 'in-speech' : ''); vlv.max = 0; vlv.at = now; } }
   if (!cap.seg) {
     cap.pre.push(x); while (cap.pre.length > Math.ceil(0.3 * rate / x.length)) cap.pre.shift();
-    if (loud) { cap.seg = { chunks: [...cap.pre], start: now }; cap.quiet = 0; }
+    if (loud) { cap.seg = { chunks: [...cap.pre], start: now }; cap.quiet = 0; vlog('speech start'); }
     return;
   }
   cap.seg.chunks.push(x);
@@ -851,6 +860,7 @@ function capAudio(e) {
   const long = now - cap.seg.start;
   if ((cap.quiet && now - cap.quiet > 800) || long > 8000) {
     const done = cap.seg; cap.seg = null; cap.pre = [];
+    vlog('speech end', long + 'ms', long > 1100 ? 'send' : 'too short');
     if (long > 1100) capSend(done.chunks, rate);
   }
 }
