@@ -1047,9 +1047,11 @@ const item = n => `<button class="item ${S.newItem === n ? 'new' : ''} ${S.sel =
 const unitSel = u => `<select class="in1" id="unit" required aria-label="단위">${u && !UNITS.includes(u) ? `<option value="">${esc(u)} → 선택</option>` : ''}${UNITS.map(x => `<option ${x === (u || 'g') ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
 F.B2 = () => `${hd('내 냉장고', 'B1')}
 ${S.banner ? `<div class="banner">${svg(P.check, 18)} <span>${esc(S.banner)}</span></div>` : `<p class="hint">${S.user ? '재료를 눌러 수량을 바꿀 수 있어요.' : '예시 냉장고예요. 로그인하면 내 냉장고가 저장돼요.'}</p>`}
-${S.sel ? `<form class="edit" data-form="editItem"><b>${esc(S.sel)}</b><input class="in1" id="amt" type="number" step="any" min="0" required value="${itemOf(S.sel).amount}" aria-label="수량">${unitSel(itemOf(S.sel).unit)}<div class="rowb"><button class="btn pri sm2" type="submit">저장</button><button class="btn sm2" type="button" data-act="removeItem">빼기</button><button class="btn sm2" type="button" data-act="unsel">취소</button></div></form>` : ''}
 <div class="sc" data-sc><div class="fridge"><div class="lt"></div>${fridgeShelves().map(([category, names]) => `<section class="shelf" data-category="${category}"><h5>${category}${names.length ? `<span class="shelf-count">${names.length}</span>` : ''}</h5><div class="shelf-items">${names.map(item).join('')}</div></section>`).join('')}</div><div style="height:8px"></div></div>
-<div class="bar"><button class="btn" data-act="customize">냉장고 꾸미기</button><button class="btn pri" data-go="B3">+ 재료 추가</button></div>`;
+${S.sel ? `<form class="edit" data-form="editItem" aria-labelledby="fridge-edit-name">
+  <b id="fridge-edit-name" tabindex="-1">${esc(S.sel)}</b><input class="in1" id="amt" type="number" step="any" min="0" required value="${itemOf(S.sel).amount}" aria-label="수량">${unitSel(itemOf(S.sel).unit)}
+  <div class="rowb"><button class="btn pri sm2" type="submit">저장</button><button class="btn sm2" type="button" data-act="removeItem">빼기</button><button class="btn sm2" type="button" data-act="unsel">취소</button></div>
+</form>` : `<div class="bar"><button class="btn" data-act="customize">냉장고 꾸미기</button><button class="btn pri" data-go="B3">+ 재료 추가</button></div>`}`;
 F.B3 = () => `${hd('재료 추가', 'B2')}
 <div class="cat-strip">
   <button class="cat-arrow" data-act="scrollCats" data-dir="-1" aria-controls="ingredient-categories" aria-label="이전 카테고리 보기" disabled>${svg(P.chev, 18)}</button>
@@ -1416,7 +1418,8 @@ async function changeItem(change, banner) {
     const added = d.items.find(({name}) => !itemOf(name));
     setItems(d.items);
     S.home = null;
-    S.sel = null; S.cur = 'B2'; S.banner = banner; S.newItem = added?.name ?? null; render();
+    const editing = S.cur === 'B2' && !!S.sel;
+    S.sel = null; S.cur = 'B2'; S.banner = banner; S.newItem = added?.name ?? null; render(editing);
     $('.fridge .item.new', app)?.scrollIntoView({ block: 'nearest' });
   });
 }
@@ -1709,11 +1712,19 @@ const A = {
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   },
   cat(d) { if (S.cat !== d.c) { S.cat = d.c; render(); $('.cats .pill.on', app).focus({ preventScroll: true }); } },
-  editFridgeItem(d) { S.sel = S.sel === d.name ? null : d.name; render(true); },
-  addPick(d) { if (d.n && itemOf(d.n)) { go('B2'); S.sel = d.n; render(); } else { S.add = d.n; go('B4'); (S.add ? $('#amt') : $('#ing4')).focus(); } },
+  editFridgeItem(d, trigger) {
+    if (S.sel === d.name) return A.unsel();
+    S.sel = d.name; render(true);
+    if (trigger?.matches(':focus-visible')) $('#fridge-edit-name')?.focus({ preventScroll: true });
+  },
+  addPick(d) { if (d.n && itemOf(d.n)) { go('B2'); A.editFridgeItem({ name: d.n }); } else { S.add = d.n; go('B4'); (S.add ? $('#amt') : $('#ing4')).focus(); } },
   pickSug(d) { $('#ing4').value = I18N.t(d.n); renderSug(); $('#amt').focus(); },
   removeItem() { changeItem({ action: 'delete', name: S.sel }, `${josa(S.sel, '을', '를')} 뺐어요`); },
-  unsel() { S.sel = null; render(true); },
+  unsel() {
+    const name = S.sel;
+    S.sel = null; render(true);
+    $$('.fridge .item', app).find(el => el.dataset.name === name)?.focus({ preventScroll: true });
+  },
   customize() { S.draftDesign = clone(S.design); S.target = 'ext'; go('B6'); },
   target(d) { S.target = d.t; render(true); },
   color(d) { S.draftDesign[S.target].c = +d.i; applyFridge(S.draftDesign); render(true); },

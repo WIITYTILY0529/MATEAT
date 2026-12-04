@@ -52,6 +52,15 @@ S.selected={recipe_id:'layout-test',recipe_name:'화면 간격 확인',category:
 S.cook={r:S.selected,step:0,prep:{},qa:[],used:{},done:{ingredients:[],logged_in:true},note:'',rating:0};
 S.draftDesign=clone(DESIGN);S.book=[];S.history=[];
 for(const id of ['A1','A2','A3','A5','A6','A7','A8','B1','B2','B3','B4','B6','B7','C1','C2','C3']){S.cur=id;assert(F[id]().length>0,id);}
+S.items=[{name:'계란',amount:2,unit:'개'}];
+S.sel='계란';
+const fridgeEdit=F.B2();
+assert(fridgeEdit.indexOf('class="fridge"')<fridgeEdit.indexOf('data-form="editItem"'));
+assert(fridgeEdit.includes('aria-expanded="true"'));
+assert(!fridgeEdit.includes('data-act="customize"'));
+A.unsel();
+assert(!F.B2().includes('data-form="editItem"'));
+assert(F.B2().includes('data-act="customize"'));
 S.cook.end={cook_count:1};assert(F.A8().includes('잘 먹겠습니다!'));
 I18N.lang='en';I18N.cachedEnglish=text=>({'요리 소개':'An easy recipe.'})[text]||null;
 const englishCard=recipeListCard({...S.selected,english_title:'Layout Test'},'A2');

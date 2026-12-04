@@ -572,8 +572,7 @@ a.btn{text-decoration:none}
 
 /* fridge items + editing */
 .item.sel{outline:3px solid var(--red);outline-offset:1px}
-.edit{margin:0 16px 8px;display:flex;align-items:center;gap:10px;background:var(--f-card);border-radius:14px;padding:8px 10px 8px 14px;box-shadow:0 4px 14px rgba(90,66,48,.12);font-weight:600}
-.edit span{flex:1;min-width:0}
+.edit{flex:none;margin:8px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--f-card);border-radius:14px;padding:12px 14px;box-shadow:0 -4px 14px rgba(90,66,48,.12);font-weight:600}
 .fc button{cursor:pointer}
 .fc.have{opacity:.55}
 .sug .pill{cursor:pointer}
