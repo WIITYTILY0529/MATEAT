@@ -521,8 +521,33 @@ ${c.qa.length ? `<div class="chat qa">${c.qa.map((t, i) => turnHTML(t, 'qa' + i)
 
 /* A7 보이스 메이트 */
 const canSpeak = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
+/* 음성 진단(?vdebug=1): 아이폰에서 소리·호출어 문제를 찾으려고 잠시 넣은 기록 창입니다. 원인을 찾으면 지웁니다. */
+const VDBG = /[?&]vdebug=1(&|$)/.test(location.search), vlogs = [];
+function vlog(...a) {
+  if (!VDBG) return;
+  const d = new Date(), z = (n, w = 2) => String(n).padStart(w, '0');
+  vlogs.push(`${z(d.getMinutes())}:${z(d.getSeconds())}.${z(d.getMilliseconds(), 3)} ${a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')}`);
+  if (vlogs.length > 200) vlogs.shift();
+  let el = document.getElementById('vdbg');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'vdbg'; el.setAttribute('translate', 'no');
+    el.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;max-height:38vh;display:flex;flex-direction:column;background:rgba(0,0,0,.86);color:#9f9;font:10px/1.35 ui-monospace,Menlo,monospace';
+    el.innerHTML = '<div style="display:flex;gap:6px;padding:4px 6px;background:#222"><b style="flex:1;color:#fff">voice debug</b><button type="button" data-v="copy">복사</button><button type="button" data-v="clear">지우기</button><button type="button" data-v="hide">접기</button></div><pre style="margin:0;padding:4px 6px;overflow:auto;white-space:pre-wrap;flex:1"></pre>';
+    el.addEventListener('click', e => { const v = e.target.dataset && e.target.dataset.v; if (!v) return; e.stopPropagation();
+      const pre = el.querySelector('pre');
+      if (v === 'clear') { vlogs.length = 0; pre.textContent = ''; }
+      if (v === 'hide') pre.style.display = pre.style.display === 'none' ? '' : 'none';
+      if (v === 'copy') { const txt = vlogs.join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('기록을 복사했어요'), () => {
+        const ta = document.createElement('textarea'); ta.value = txt; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('기록을 복사했어요'); }); } });
+    document.body.append(el);
+  }
+  const pre = el.querySelector('pre'); pre.textContent = vlogs.join('\n'); pre.scrollTop = pre.scrollHeight;
+}
+if (VDBG) addEventListener('load', () => vlog('start', navigator.userAgent, 'speech=' + !!S.speech, 'voices=' + (canSpeak ? speechSynthesis.getVoices().length : 'none'), 'frame=' + (window.self !== window.top)));
+const vtrk = () => { const tr = cap.stream && cap.stream.getAudioTracks()[0]; return tr ? tr.readyState + (tr.muted ? '/muted' : '') + (tr.enabled ? '' : '/off') : '-'; };
 // 아이폰 등은 화면을 처음 누를 때 음성을 한 번 내야 그 뒤 안내 음성이 나옵니다. 첫 터치에 소리 없는 음성을 냅니다.
-if (canSpeak) document.addEventListener('click', () => { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); }, { once: true, capture: true });
+if (canSpeak) document.addEventListener('click', () => { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; vlog('unlock utt speak');
+  u.onstart = () => vlog('unlock utt start'); u.onend = () => vlog('unlock utt end'); u.onerror = e => vlog('unlock utt error', e.error); speechSynthesis.speak(u); }, { once: true, capture: true });
 // 재생을 멈춘 직후 바로 낸 음성은 무시될 때가 있어 잠깐 쉬었다가 냅니다.
 const speakSoon = u => setTimeout(() => { if (S.voice.u === u) speechSynthesis.speak(u); }, 60);
 const koVoice = () => canSpeak && speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(I18N.lang));
@@ -532,7 +557,7 @@ const player = new Audio(), ttsUrls = new Map();
 const SILENT = (() => { const n = 800, v = new DataView(new ArrayBuffer(44 + n * 2)), w = (p, s) => { for (let i = 0; i < s.length; i++) v.setUint8(p + i, s.charCodeAt(i)); };  // 0.1초 무음 WAV
   w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true);
   v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true); return URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' })); })();
-document.addEventListener('click', () => { player.src = SILENT; player.play().catch(() => {}); }, { once: true, capture: true });
+document.addEventListener('click', () => { player.src = SILENT; vlog('unlock play'); player.play().then(() => vlog('unlock play ok'), e => vlog('unlock play fail', e.name)); }, { once: true, capture: true });
 const hasVoice = () => !!S.speech || !!koVoice();
 async function ttsUrl(text) {
   const key = `${I18N.lang}|${text}`;
@@ -545,11 +570,15 @@ async function ttsUrl(text) {
   return ttsUrls.get(key);
 }
 player.onended = () => { const v = S.voice; if (v.audio && !v.paused) { v.speaking = false; syncVoice(); } };
+if (VDBG) for (const ev of ['play', 'playing', 'pause', 'ended', 'error', 'stalled', 'waiting', 'emptied'])
+  player.addEventListener(ev, () => vlog('player', ev, player.src === SILENT ? 'silent' : 'tts', 't=' + player.currentTime.toFixed(2), player.error ? 'err' + player.error.code : ''));
 function browserSpeak(text, mine) {
   mine.audio = false;
+  vlog('browserSpeak', koVoice() ? koVoice().name : 'no voice', 'ss.speaking=' + speechSynthesis.speaking);
   if (!koVoice()) { mine.speaking = false; mine.ok = false; if (S.cur === 'A7') render(true); return; }
   const u = new SpeechSynthesisUtterance(text); u.voice = koVoice(); u.lang = u.voice.lang; u.rate = .95 * RATES[rateAt]; mine.u = u;
-  u.onend = u.onerror = () => { if (S.voice !== mine || mine.paused) return; mine.speaking = false; syncVoice(); };
+  u.onstart = () => vlog('utt start');
+  u.onend = u.onerror = e => { vlog('utt', e.type, e.error || ''); if (S.voice !== mine || mine.paused) return; mine.speaking = false; syncVoice(); };
   speechSynthesis.cancel(); speakSoon(u);
 }
 // S.voice(mine)를 정한 뒤 부릅니다. 서버 음성이 있으면 파일로, 없거나 실패하면 브라우저 음성으로 읽습니다.
@@ -560,9 +589,10 @@ function speakText(text, mine) {
   }
   mine.speaking = true; mine.u = { text }; player.pause(); if (canSpeak) speechSynthesis.cancel();
   if (!S.speech) return browserSpeak(text, mine);
-  mine.audio = true;
-  ttsUrl(text).then(url => { if (S.voice !== mine) return; player.src = url; player.defaultPlaybackRate = player.playbackRate = RATES[rateAt]; if (!mine.paused) return player.play(); })
-    .catch(() => { if (S.voice === mine) browserSpeak(text, mine); });
+  mine.audio = true; vlog('speak server', text.slice(0, 24));
+  ttsUrl(text).then(url => { vlog('tts ready', S.voice === mine ? '' : '(stale)'); if (S.voice !== mine) return; player.src = url; player.defaultPlaybackRate = player.playbackRate = RATES[rateAt];
+    if (!mine.paused) return player.play().then(() => vlog('play ok'), e => { vlog('play fail', e.name); throw e; }); })
+    .catch(e => { vlog('fallback to browser', (e && (e.name || e.message)) || ''); if (S.voice === mine) browserSpeak(text, mine); });
 }
 F.A7 = () => { const c = S.cook, n = c.r.steps.length, v = S.voice;
   return `${hd(c.r.recipe_name, 'A6')}
@@ -614,10 +644,11 @@ function listen(done) {
   if (canSpeak) speechSynthesis.cancel(); player.pause(); if (S.voice.speaking) { S.voice.speaking = false; syncVoice(); }  // 안내 음성을 내 말로 듣지 않게
   const r = rec = new SpeechRec(); r.lang = I18N.lang === 'en' ? 'en-US' : 'ko-KR'; r.interimResults = false; r.maxAlternatives = 1;
   const mark = on => { $$('[data-act="mic"]').forEach(b => b.classList.toggle('on', on)); const l = $('#micl'); if (l) l.textContent = I18N.t(on ? '듣고 있어요… 말해 주세요' : '말로 하기'); };
-  r.onresult = e => { const said = (e.results[0][0].transcript || '').trim(); if (said) done(said); };
-  r.onerror = e => { if (e.error === 'aborted') return; if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) return micNote(e.error);
+  r.onresult = e => { const said = (e.results[0][0].transcript || '').trim(); vlog('mic heard', said); if (said) done(said); };
+  r.onerror = e => { vlog('mic error', e.error); if (e.error === 'aborted') return; if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) return micNote(e.error);
     toast(e.error === 'no-speech' ? '말소리를 듣지 못했어요. 다시 눌러 말해 주세요.' : '음성을 알아듣지 못했어요. 다시 눌러 말해 주세요.'); };
-  r.onend = () => { if (rec === r) rec = null; mark(false); };
+  r.onend = () => { vlog('mic end'); if (rec === r) rec = null; mark(false); };
+  vlog('mic start');
   try { r.start(); mark(true); } catch { rec = null; toast('음성을 알아듣지 못했어요. 다시 눌러 말해 주세요.'); }
 }
 // 마이크를 못 쓸 때 이유와 할 일을 알려 줍니다. VibeHub 포털(iframe) 안에서는 포털이 마이크를 막을 수 있습니다.
@@ -801,6 +832,7 @@ async function capOpen() {  // 화면을 누른 순간에 불러야 아이폰에
   if (cap.proc) cap.proc.disconnect();
   cap.proc = cap.ctx.createScriptProcessor(4096, 1, 1); cap.ctx.createMediaStreamSource(cap.stream).connect(cap.proc); cap.proc.connect(cap.ctx.destination);
   cap.proc.onaudioprocess = capAudio; cap.pre = []; cap.seg = null;
+  vlog('capOpen', 'ctx=' + cap.ctx.state, 'rate=' + cap.ctx.sampleRate, 'trk=' + vtrk());
 }
 function capClose() { if (cap.stream) cap.stream.getTracks().forEach(t => t.stop()); if (cap.proc) cap.proc.disconnect(); if (cap.ctx) cap.ctx.close().catch(() => {}); Object.assign(cap, { stream: null, ctx: null, proc: null, pre: [], seg: null }); }
 function capAudio(e) {
@@ -836,6 +868,7 @@ async function capSend(chunks, rate) {
   try {
     const res = await fetch('/api/stt', { method: 'POST', headers: { 'Content-Type': 'audio/wav', 'X-Lang': I18N.lang }, body: capWav(chunks, rate) });
     const d = await res.json().catch(() => ({}));
+    vlog('stt', res.status, d.text || d.error || '');
     if (!res.ok) { if (res.status === 503) { S.speech = false; stopHands(); toast('서버 음성 인식을 쓸 수 없어요. 불러서 말하기를 다시 켜 주세요.'); } return; }
     const said = (d.text || '').trim();
     if (said && !PHANTOM.test(said)) hfHeard(said);
@@ -867,10 +900,11 @@ function hfListen() {
   }
   const r = hands.rec = new SpeechRec(); r.lang = I18N.lang === 'en' ? 'en-US' : 'ko-KR'; r.interimResults = false; r.maxAlternatives = 1;
   r.continuous = !/Android/.test(navigator.userAgent);  // 안드로이드는 연속 듣기가 불안정해 한 마디씩 다시 켭니다.
-  r.onaudiostart = () => { if (hands.rec === r) hands.audio = true; };
+  r.onaudiostart = () => { vlog('hf audiostart'); if (hands.rec === r) hands.audio = true; };
   r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) hfHeard((e.results[i][0].transcript || '').trim()); };
-  r.onerror = e => { if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) { stopHands(); micNote(e.error); } };
-  r.onend = () => { if (hands.rec === r) { hands.rec = null; hfStatus(); } };
+  r.onerror = e => { vlog('hf error', e.error); if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) { stopHands(); micNote(e.error); } };
+  r.onend = () => { vlog('hf end'); if (hands.rec === r) { hands.rec = null; hfStatus(); } };
+  vlog('hf start web');
   hands.audio = false; hands.startedAt = Date.now();
   try { r.start(); } catch { hands.rec = null; }
   hfStatus();
@@ -880,7 +914,7 @@ function hfTick() {
   if (talking()) {
     if (!hands.talkAt) hands.talkAt = Date.now();
     if (Date.now() - hands.talkAt > 6000 + ((S.voice.u && S.voice.u.text.length) || 0) * 250) {
-      if (canSpeak) speechSynthesis.cancel(); player.pause(); hands.talkAt = 0; S.voice.speaking = false; syncVoice(); toast('안내 음성이 나오지 않아 멈췄어요. 자막을 봐 주세요.');
+      vlog('talk timeout'); if (canSpeak) speechSynthesis.cancel(); player.pause(); hands.talkAt = 0; S.voice.speaking = false; syncVoice(); toast('안내 음성이 나오지 않아 멈췄어요. 자막을 봐 주세요.');
     }
   } else hands.talkAt = 0;
   const busy = S.busy || talking();
@@ -893,16 +927,17 @@ function hfTick() {
     hands.follow = hands.wantArm === 'follow'; hands.wantArm = false; hands.armed = Date.now() + FOLLOW_MS;
   }
   if (hands.rec === cap) hands.audio = capLive();
-  if (hands.rec && !hands.audio && Date.now() - hands.startedAt > 3000) { hfPause(); hands.stuck = true; render(true); return; }
+  if (hands.rec && !hands.audio && Date.now() - hands.startedAt > 3000) { vlog('hf stuck (no audio 3s)'); hfPause(); hands.stuck = true; render(true); return; }
   if (!hands.rec) hfListen();
   hfStatus();
 }
 function hfHeard(said) {
   if (!said || !hands.on) return;
   // 읽는 중이거나 막 끝났을 때 들은 말은 쓰지 않습니다.
-  if (S.busy || talking() || !hands.quietAt || Date.now() - hands.quietAt < 500) return;
+  if (S.busy || talking() || !hands.quietAt || Date.now() - hands.quietAt < 500) return vlog('heard ignored', said, S.busy ? 'busy' : talking() ? 'talking' : 'just ended');
   hands.heard = said; hfStatus();
   const m = WAKE.exec(said), armed = hands.armed > Date.now();
+  vlog('heard', said, m ? 'wake' : armed ? 'armed' : 'no wake');
   if (!m && !armed) return;  // 부르지 않은 말에는 반응하지 않습니다.
   hands.armed = 0;
   const rest = m ? said.slice(m.index + m[0].length).replace(/^[\s,.!?~]+/, '').trim() : said;
@@ -913,6 +948,7 @@ function hfHeard(said) {
 }
 async function startHands() {
   if (document.featurePolicy && !document.featurePolicy.allowsFeature('microphone')) return micNote('not-allowed');
+  vlog('startHands', S.speech ? 'server stt' : 'browser stt');
   hands.on = true; hands.armed = 0; hands.wantArm = false; hands.stuck = false; hands.quietAt = 0; hands.heard = ''; render(true);
   clearInterval(hands.tick);
   hands.tick = setInterval(hfTick, 400);
@@ -922,11 +958,19 @@ async function startHands() {
 }
 function stopHands() {
   if (!hands.on) return;
+  vlog('stopHands');
   hands.on = false; clearInterval(hands.tick); hfPause(); capClose(); hands.armed = 0; hands.wantArm = false; hands.stuck = false;
   if (hands.lock) { hands.lock.release().catch(() => {}); hands.lock = null; }
   if (S.cur === 'A7') render(true);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopHands(); });
+// 진단: 보이스 메이트 화면에서 상태가 바뀔 때마다 한 줄씩 남깁니다.
+let vlast = '';
+if (VDBG) setInterval(() => { if (S.cur !== 'A7') return vlast = '';
+  const s = `talk=${talking() ? 1 : 0} voice=${S.voice.speaking ? 'speaking' : 'idle'}${S.voice.paused ? '/paused' : ''}${S.voice.audio ? '/file' : ''} ss=${canSpeak ? (speechSynthesis.speaking ? 1 : 0) + (speechSynthesis.pending ? 'q' : '') + (speechSynthesis.paused ? 'p' : '') : '-'} `
+    + `player=${player.paused ? 'paused' : 'playing'} hf=${hands.on ? 1 : 0} rec=${hands.rec === cap ? 'cap' : hands.rec ? 'web' : '-'} audio=${hands.audio ? 1 : 0} stuck=${hands.stuck ? 1 : 0} `
+    + `ctx=${cap.ctx ? cap.ctx.state : '-'} trk=${vtrk()} session=${(navigator.audioSession && navigator.audioSession.type) || '-'} busy=${S.busy ? 1 : 0}`;
+  if (s !== vlast) vlog(vlast = s); }, 300);
 
 /* A8 요리 완료 */
 // 재고와 환산할 수 있는 단위. 예전에 저장한 단위(모, 대 등)는 그 단위로만 뺍니다.
@@ -1216,6 +1260,7 @@ function go(id) {
   if (id !== 'B7') S.fresh = null;
   S.sel = null; S.authErr = '';
   S.cur = id;
+  if (id === 'A7') vlog('go A7', 'speech=' + !!S.speech, 'voices=' + (canSpeak ? speechSynthesis.getVoices().length : 'none'));
   if (id === 'A7') speakStep();
   render();
   if (id === 'A2') loadBrowse();
