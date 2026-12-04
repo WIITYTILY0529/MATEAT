@@ -130,7 +130,7 @@ const I18N = (() => {
     [`^(.+) (${N}(?:g|kg|ml|L|l|개))$`, (t, n, a) => `${t(n)} ${amt(a)}`],
   ].map(([re, f]) => [new RegExp(re), f]);
   const HANGUL = /[가-힣]/, ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
-  const server = new Map(), skip = new Set(), tries = new Map(), queue = new Set(), browseTitles = new Set(), reverse = new Map(), flight = new Map();
+  const server = new Map(), skip = new Set(), tries = new Map(), queue = new Set(), reverse = new Map(), flight = new Map();
   const nodes = new WeakMap(), attrs = new WeakMap();  // 화면에 쓴 영어 → 원래 한국어
   let lang = 'ko', timer = 0;
   try { if (localStorage.getItem('mateat.lang') === 'en') lang = 'en'; } catch { /* 저장소를 쓸 수 없으면 한국어 */ }
@@ -145,32 +145,44 @@ const I18N = (() => {
     return parts.length < 2 ? s : parts.map((p, i) => i % 2 ? p : p ? find(p, ctx, want) : p).join('');
   }
   const ask = s => { if (!server.has(s) && !skip.has(s) && (tries.get(s) || 0) < 3) queue.add(s); if (!timer) timer = setTimeout(flush, 30); };
-  function askBrowseTitle(s) {
-    if (!server.has(s) && !skip.has(s) && (tries.get(s) || 0) < 3) browseTitles.add(s);
-    if (!timer) timer = setTimeout(flush, 30);
-  }
   function tr(s, ctx, request = ask) { const core = s.trim(); if (!core) return s; const out = find(core, ctx, request);
     if (out !== core && !HANGUL.test(out)) reverse.set(out.toLowerCase(), core);
     return s.replace(core, () => out); }
-  function load(texts, scope) {
+  function load(texts, scope, recipeId) {
     const todo = texts.filter(x => !server.has(x) && !skip.has(x) && !flight.has(x)), jobs = new Set(texts.map(x => flight.get(x)).filter(Boolean));
     for (let i = 0; i < todo.length;) { const part = []; let size = 0;
       while (i < todo.length && part.length < 40 && size < 6000) { size += todo[i].length; part.push(todo[i++]); }
-      const job = fetch('/api/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texts: part, scope }) })
-        .then(r => r.ok ? r.json() : Promise.reject()).then(d => { for (const [k, v] of Object.entries(d.translations)) server.set(k, v); d.unknown.forEach(x => skip.add(x)); }).catch(() => {})
+      const job = fetch('/api/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texts: part, scope, recipe_id: recipeId }) })
+        .then(r => r.ok ? r.json() : Promise.reject()).then(d => { for (const [k, v] of Object.entries(d.translations)) server.set(k, v); if (!scope) d.unknown.forEach(x => skip.add(x)); }).catch(() => {})
         .then(() => { for (const x of part) { flight.delete(x); if (!server.has(x) && !skip.has(x)) tries.set(x, (tries.get(x) || 0) + 1); } if (lang === 'en') walk(document.body); });
       part.forEach(x => flight.set(x, job)); jobs.add(job); }
     return Promise.all(jobs);
   }
+  async function recipeContent(id, values, title) {
+    const texts = [...new Set(values.filter(x => typeof x === 'string').map(x => x.trim()))].filter(x => HANGUL.test(x));
+    const key = 'mateat.recipe-en.v1';
+    let stored = [];
+    try { const rows = JSON.parse(localStorage.getItem(key) || '[]'); if (Array.isArray(rows)) stored = rows; } catch {}
+    const entry = stored.find(row => row?.id === id);
+    for (const text of texts) {
+      const english = entry?.translations?.[text];
+      if (typeof english === 'string' && !HANGUL.test(english)) server.set(text, english);
+      if (!server.has(text) && !UI[text]) skip.delete(text);
+    }
+    if (title) server.set(title[0].trim(), title[1]);
+    await load(texts.filter(text => !UI[text]), 'recipe_content', id);
+    const complete = texts.every(text => UI[text] || server.has(text));
+    if (complete) {
+      const translations = Object.fromEntries(texts.filter(text => server.has(text)).map(text => [text, server.get(text)]));
+      try { localStorage.setItem(key, JSON.stringify([{id, translations}, ...stored.filter(row => row?.id !== id)].slice(0, 12))); } catch {}
+    }
+    return complete;
+  }
   function flush() {
     timer = 0;
-    const list = [...queue], titles = [...browseTitles];
+    const list = [...queue];
     queue.clear();
-    browseTitles.clear();
-    if (lang === 'en') {
-      if (titles.length) load(titles, 'browse_titles');
-      if (list.length) load(list);
-    }
+    if (lang === 'en' && list.length) load(list);
     document.documentElement.classList.toggle('translating', flight.size > 0);
     Promise.all(flight.values()).then(() => document.documentElement.classList.toggle('translating', flight.size > 0));
   }
@@ -179,7 +191,7 @@ const I18N = (() => {
   function text(n) { const saved = nodes.get(n), ko = saved && saved.en === n.data ? saved.ko : n.data, el = n.parentElement;
     if (!el || !HANGUL.test(ko) || el.closest('[translate="no"],script,style,textarea')) return;
     if (el.tagName === 'OPTION' && !el.hasAttribute('value')) el.setAttribute('value', ko);  // 값은 한국어 그대로
-    const out = lang === 'en' ? tr(ko, ctxOf(el), el.hasAttribute('data-browse-title') ? askBrowseTitle : ask) : ko; nodes.set(n, { ko, en: out }); if (out !== n.data) n.data = out; }
+    const out = lang === 'en' ? tr(ko, ctxOf(el)) : ko; nodes.set(n, { ko, en: out }); if (out !== n.data) n.data = out; }
   function attr(el) { for (const a of ATTRS) { const v = el.getAttribute(a); if (!v) continue; const all = attrs.get(el) || {}, ko = all[a] && all[a].en === v ? all[a].ko : v;
     if (!HANGUL.test(ko)) continue; const out = lang === 'en' ? tr(ko, ctxOf(el)) : ko; attrs.set(el, { ...all, [a]: { ko, en: out } }); if (out !== v) el.setAttribute(a, out); } }
   function walk(root) { if (root.nodeType === 3) return text(root); if (root.nodeType !== 1) return;
@@ -193,7 +205,8 @@ const I18N = (() => {
     get lang() { return lang; },
     set(v) { if (v === lang) return; lang = v; try { localStorage.setItem('mateat.lang', v); } catch { /* 저장하지 못해도 이 화면에는 적용 */ } apply(); },
     t: s => lang === 'en' ? tr(s) : s,                                        // 지금 언어로
+    cachedEnglish(s) { const text = s.trim(); return HANGUL.test(text) ? UI[text] || server.get(text) : s; },
     back: s => lang === 'en' && reverse.get(s.toLowerCase()) || s,            // 화면에 나온 영어 → 원래 한국어
-    ready: s => lang !== 'en' || find(s) !== s || !HANGUL.test(s), load,
+    ready: s => lang !== 'en' || find(s) !== s || !HANGUL.test(s), load, recipeContent,
   };
 })();

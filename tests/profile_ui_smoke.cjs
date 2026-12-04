@@ -53,6 +53,16 @@ S.cook={r:S.selected,step:0,prep:{},qa:[],used:{},done:{ingredients:[],logged_in
 S.draftDesign=clone(DESIGN);S.book=[];S.history=[];
 for(const id of ['A1','A2','A3','A5','A6','A7','A8','B1','B2','B3','B4','B6','B7','C1','C2','C3']){S.cur=id;assert(F[id]().length>0,id);}
 S.cook.end={cook_count:1};assert(F.A8().includes('잘 먹겠습니다!'));
+I18N.lang='en';I18N.cachedEnglish=()=>null;
+const englishCard=recipeListCard({...S.selected,english_title:'Layout Test'},'A2');
+assert(englishCard.includes('Layout Test'));assert(!englishCard.includes('화면 간격 확인'));
+assert(recipeListCard(S.selected,'A2').includes('Translating title…'));
+assert(F.A5().includes('Preparing English instructions'));
+assert(!F.A5().includes('data-act="startCook"'));
+S.selected.showOriginal=true;
+assert(F.A5().includes('lang="ko" translate="no"'));
+assert(F.A5().includes('밥을 준비해 주세요.'));
+I18N.lang='ko';S.selected.showOriginal=false;
 console.log('Main, browse, chat, recipe, cooking, completion, fridge, notes and profile templates rendered.');
 S.user=null;F.C1();F.L2();
 console.log('Profile settings, 5 setup stages, AEO, signed-out login/signup templates rendered in both languages.');

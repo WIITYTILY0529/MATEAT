@@ -249,8 +249,14 @@ class DemoHandler(BaseHTTPRequestHandler):
                 progress("understand")
             if self.path == "/api/translate":
                 session = self.session()
-                titles_only = isinstance(data, dict) and data.get("scope") == "browse_titles"
-                with recipe_catalog(home=titles_only):
+                scope = data.get("scope") if isinstance(data, dict) else None
+                recipe_id = None
+                if scope == "recipe_content":
+                    recipe_id = data.get("recipe_id")
+                    if not isinstance(recipe_id, str) or not 0 < len(recipe_id) <= 150:
+                        raise InputError("레시피를 다시 선택해 주세요.")
+                titles_only = scope == "browse_titles"
+                with recipe_catalog(home=titles_only, recipe_id=recipe_id):
                     return self.respond(200, translate_texts(
                         data.get("texts") if isinstance(data, dict) else None, session, titles_only=titles_only))
             if self.path == "/api/language":

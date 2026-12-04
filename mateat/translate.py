@@ -66,6 +66,8 @@ def _translate_chunk(texts):
         answer = _ask([{"role": "system", "content": RULES}, {"role": "user", "content": json.dumps(
             {str(i): text for i, text in enumerate(texts)}, ensure_ascii=False)}], 40)
         rows = json.loads(answer[answer.index("{"):answer.rindex("}") + 1])
+        if not isinstance(rows, dict):
+            raise ValueError("Translation response must be an object")
     except (AnswerAPIError, ValueError) as error:
         log.warning("번역 실패(%d개): %s", len(texts), error)
         return {}

@@ -32,6 +32,7 @@
 !/supabase/user_fridge.sql
 !/supabase/ingredient_tags.sql
 !/supabase/recipe_blogger_citations.sql
+!/supabase/recipe_english_titles.sql
 
 # MATEat 에이전트 화면과 모듈
 !/start_mateat.command

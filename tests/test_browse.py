@@ -36,4 +36,21 @@ class BrowseTests(unittest.TestCase):
         for data in [{'category':'injected'},{'cuisine':'wrong'},{'minutes':'-1'},{'offset':'-1'},{'q':'x'*81},{'fridge':'true'}]:
             with self.assertRaises(InputError):module.browse(None,data)
 
+    def test_english_titles_only_load_for_current_page_and_matching_source_titles(self):
+        rows = [row('r'+str(n)) for n in range(30)]
+        translations = [
+            {'recipe_id': 'r24', 'source_title': 'r24', 'english_title': 'New title'},
+            {'recipe_id': 'r25', 'source_title': 'old', 'english_title': 'Stale title'},
+        ]
+        with patch.object(module, 'home_rows', return_value=rows), patch.object(module, 'browse_categories', return_value={}), \
+                patch.object(module, 'add_time_displays', side_effect=lambda r: r), patch.object(module, 'query', return_value=translations) as query:
+            korean = module.browse(None, {'offset': '24'})
+            query.assert_not_called()
+            self.assertNotIn('english_title', korean['recipes'][0])
+            english = module.browse(None, {'offset': '24', 'language': 'en'})
+        self.assertEqual(english['recipes'][0]['english_title'], 'New title')
+        self.assertIsNone(english['recipes'][1]['english_title'])
+        self.assertIn('r24', query.call_args.args[1])
+        self.assertNotIn('r23', query.call_args.args[1])
+
 if __name__=='__main__':unittest.main()

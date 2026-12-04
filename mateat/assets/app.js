@@ -276,9 +276,10 @@ F.A1 = () => `${pageHeader('MATEAT', true)}
 <button class="more" data-go="A2">추천 레시피${svg(P.down)}</button>
 ${nav('A1')}`;
 
-function favoriteStar(r) {
+function favoriteStar(r, title = r.recipe_name) {
   const on=S.favoriteIds.includes(r.recipe_id),pending=S.favoriteBusy.includes(r.recipe_id);
-  return `<button type="button" class="recipe-favorite ${on?'on':''}" data-act="toggleFavorite" data-r="${esc(r.recipe_id)}" aria-label="${esc(r.recipe_name)} ${on?'찜한 요리 해제':'찜한 요리 추가'}" aria-pressed="${on}" ${pending?'disabled':''}>${svg('<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/>',22)}</button>`;
+  const label=I18N.lang==='en'&&title!==r.recipe_name ? `${on?'Unsave':'Save'} ${title}` : `${title} ${on?'찜한 요리 해제':'찜한 요리 추가'}`;
+  return `<button type="button" class="recipe-favorite ${on?'on':''}" data-act="toggleFavorite" data-r="${esc(r.recipe_id)}" aria-label="${esc(label)}" aria-pressed="${on}" ${pending?'disabled':''}>${svg('<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/>',22)}</button>`;
 }
 function updateFavoriteState(book) { S.book=book;S.favoriteIds=book.filter(r=>r.favorite).map(r=>r.recipe_id);S.home=null; }
 const cuisineLabel = r => {
@@ -297,9 +298,13 @@ function filterLine() { const p = S.user && S.user.profile; if (!p) return '';
   return bits.length ? `<div class="flt">내 프로필 적용:${bits.map(b => `<span>${esc(b)}</span>`).join('')}<button class="fltb" data-go="C2">수정</button></div>` : ''; }
 const BROWSE_CATEGORIES = [{"code": "all", "label": "전체", "emoji": "🍽️"}, {"code": "rice", "label": "밥·죽", "emoji": "🍚"}, {"code": "noodles", "label": "면", "emoji": "🍜"}, {"code": "soup", "label": "국·탕", "emoji": "🥣"}, {"code": "stew", "label": "찌개·전골", "emoji": "🍲"}, {"code": "stir_fry", "label": "볶음", "emoji": "🍳"}, {"code": "braise", "label": "조림", "emoji": "🥘"}, {"code": "grill", "label": "구이", "emoji": "🍖"}, {"code": "steam", "label": "찜·수육", "emoji": "♨️"}, {"code": "fried", "label": "튀김", "emoji": "🍤"}, {"code": "pancake", "label": "전·부침", "emoji": "🥞"}, {"code": "pickle", "label": "절임·김치", "emoji": "🥒"}, {"code": "sauce", "label": "소스·양념", "emoji": "🥫"}, {"code": "salad", "label": "무침·샐러드", "emoji": "🥗"}, {"code": "dessert", "label": "빵·디저트", "emoji": "🍪"}, {"code": "drink", "label": "음료", "emoji": "🥤"}, {"code": "other", "label": "기타", "emoji": "🍽️"}, {"code": "unknown", "label": "미분류", "emoji": "❔"}];
 const BROWSE_CUISINES = {"all": "모든 음식 문화", "korean": "한식", "western": "양식", "japanese": "일식", "chinese": "중식", "southeast_asian": "동남아식", "south_asian": "남아시아식", "middle_eastern_mediterranean": "중동·지중해식", "latin_american": "중남미식", "other": "기타", "unknown": "미분류"};
+const englishBrowseTitle = r => r.english_title || I18N.cachedEnglish(r.recipe_name);
 function recipeListCard(r, from, loading = false) {
   const f=r.fridge;
-  return `<div class="favorite-card-shell"><button class="browse-card" ${loading?'disabled':''} data-act="selectId" data-r="${esc(r.recipe_id)}" data-from="${from}">${scene(r,132,87,0.9)}<span class="browse-copy"><b ${from==='A2'?'data-browse-title':''}>${esc(r.recipe_name)}</b>${metaRow(r)}${f?`<span class="browse-stock">${svg(P.fridge,12)} 재료 ${f.present}/${f.total}개 있어요</span>`:''}${from==='B7'?dietNote(r):''}</span></button>${cuisineBadge(r)}${favoriteStar(r)}</div>`;
+  const title = from === 'A2' && I18N.lang === 'en'
+    ? (englishBrowseTitle(r) || (r.englishTitleChecked ? 'English title unavailable' : 'Translating title…'))
+    : r.recipe_name;
+  return `<div class="favorite-card-shell"><button class="browse-card" ${loading?'disabled':''} data-act="selectId" data-r="${esc(r.recipe_id)}" data-from="${from}">${scene(r,132,87,0.9)}<span class="browse-copy"><b>${esc(title)}</b>${metaRow(r)}${f?`<span class="browse-stock">${svg(P.fridge,12)} 재료 ${f.present}/${f.total}개 있어요</span>`:''}${from==='B7'?dietNote(r):''}</span></button>${cuisineBadge(r)}${favoriteStar(r,title)}</div>`;
 }
 const browseCard = (r,i) => recipeListCard(r,'A2',S.browseLoading);
 F.A2 = () => {
@@ -324,8 +329,20 @@ async function loadBrowse(more=false) {
   S.browseLoading=true;S.browseErr=null;
   const f=S.browseFilters;
   const params=new URLSearchParams({category:f.category,cuisine:f.cuisine,minutes:f.minutes,difficulty:f.difficulty,fridge:f.fridge?'1':'0',q:f.q,offset:more?String(S.browse?.next_offset||0):'0'});
+  params.set('language', I18N.lang);
   if(S.cur==='A2')render(true);
-  try{const result=await api('/api/browse?'+params);if(request!==S.browseRequest)return;S.browse=more&&S.browse?{...result,recipes:[...S.browse.recipes,...result.recipes.filter(r=>!S.browse.recipes.some(old=>old.recipe_id===r.recipe_id))]}:result;}
+  try {
+    const result=await api('/api/browse?'+params);
+    if(request!==S.browseRequest)return;
+    S.browse=more&&S.browse?{...result,recipes:[...S.browse.recipes,...result.recipes.filter(r=>!S.browse.recipes.some(old=>old.recipe_id===r.recipe_id))]}:result;
+    if (I18N.lang === 'en') {
+      const missing = result.recipes.filter(r => !englishBrowseTitle(r));
+      if (missing.length) void I18N.load([...new Set(missing.map(r => r.recipe_name.trim()))], 'browse_titles').then(() => {
+        for (const r of missing) r.englishTitleChecked = true;
+        if (S.cur === 'A2' && request === S.browseRequest) render(true);
+      });
+    }
+  }
   catch(e){if(request===S.browseRequest)S.browseErr=e.message;}
   finally{if(request===S.browseRequest){S.browseLoading=false;if(S.cur==='A2')render(true);}}
 }
@@ -434,6 +451,21 @@ function recipeBookInfo(r) {
 
 /* A5 레시피 소개 */
 F.A5 = () => { const r = S.selected, f = r.fridge;
+  if (I18N.lang === 'en' && r.showOriginal) {
+    return `${hd('Korean recipe', S.from)}<div class="sc" data-sc><div class="showtx" lang="ko" translate="no">
+      <h3>${esc(r.recipe_name)}</h3><p>${esc(r.recipe_summary || '')}</p>
+      <ul>${r.ingredients.map(g => `<li>${esc(g.name)} ${esc(g.amount || '')}</li>`).join('')}</ul>
+      <ol>${r.steps.map(step => `<li>${esc(step.text)}</li>`).join('')}</ol>
+      </div><button class="btn" data-act="englishRecipe">Back to English</button></div>`;
+  }
+  if (I18N.lang === 'en' && r.englishContent !== 'ready') {
+    const failed = r.englishContent === 'failed';
+    const title = S.browse?.recipes.find(item => item.recipe_id === r.recipe_id)?.english_title || 'Recipe';
+    return `${hd(title, S.from)}${emp(failed ? 'Translation unavailable' : 'Preparing English instructions…',
+      failed ? 'Try again or open the Korean recipe.' : '',
+      `${failed ? '<button class="btn sm2" data-act="retryRecipeEnglish">Try again</button>' : ''}
+      <button class="btn sm2" data-act="originalRecipe">View Korean recipe</button>`)}`;
+  }
   return `<div class="herow">${scene(r, 420, 240, 1, 'hero')}${favoriteStar(r)}<button class="ib bk" data-go="${S.from}" aria-label="뒤로">${svg(P.back)}</button><span class="hbadge">${svg(P.fridge, 16)} 냉장고 재료 ${f.covered} / ${f.total}</span></div>
 <div class="showtx"><p class="eyebrow" style="margin:0">${f.covered === f.total ? '냉장고 재료로 만들 수 있어요' : esc(r.category || r.cuisine || '오늘의 레시피')}</p><h3 class="stitle">${esc(r.recipe_name)}</h3>
   <p class="lead">${esc(r.recipe_summary || '')}</p>${dietNote(r)}
@@ -1226,7 +1258,23 @@ async function send(list, q, recipe, screen, confirmation) {
   t.wait = false; S.busy = false;
   if (S.cur === screen) { render(true); if (screen === 'A6') showLastQuestion(box()); }
 }
-async function select(id, from) { await busy(async () => { const d = await api('/api/recipe?id=' + encodeURIComponent(id)); noteMissing(d.card.fridge); S.selected = d.card; S.from = from; go('A5'); }); }
+async function prepareRecipeEnglish(r) {
+  if (I18N.lang !== 'en' || ['loading', 'ready'].includes(r.englishContent)) return;
+  r.englishContent = 'loading';
+  if (S.cur === 'A5') render(true);
+  const texts = [r.recipe_name, r.recipe_summary, r.category, r.cuisine,
+    ...(r.ingredients || []).flatMap(g => [g.name, g.amount, g.note]),
+    ...(r.steps || []).flatMap(step => [step.text, step.phase]), ...(r.cooking_tools || [])];
+  try {
+    const storedTitle = S.browse?.recipes.find(item => item.recipe_id === r.recipe_id && item.recipe_name === r.recipe_name)?.english_title;
+    r.englishContent = await I18N.recipeContent(r.recipe_id, texts, storedTitle && [r.recipe_name, storedTitle]) ? 'ready' : 'failed';
+  } catch {
+    r.englishContent = 'failed';
+  }
+  if (S.selected === r && S.cur === 'A5') render(true);
+}
+
+async function select(id, from) { await busy(async () => { const d = await api('/api/recipe?id=' + encodeURIComponent(id)); noteMissing(d.card.fridge); S.selected = d.card; S.from = from; go('A5'); void prepareRecipeEnglish(d.card); }); }
 const turnOf = t => String(t).startsWith('qa') ? S.cook.qa[+t.slice(2)] : S.chat[+t];
 const cardOf = d => turnOf(d.t).res.cards.find(c => c.recipe_id === d.r);
 
@@ -1431,6 +1479,7 @@ const A = {
     const pending = setup ? $$('[data-custom]', app).map(el => [el.dataset.custom, el.value]) : [];
     if (setup && !commitCustomTime()) return;
     I18N.set(v); stopVoice(); hfPause();
+    if (S.cur === 'A2') { S.browse = null; void loadBrowse(); }
     if (setup) {
       render(true);
       for (const [key, value] of pending) $(`[data-custom="${key}"]`).value = value;
@@ -1480,6 +1529,9 @@ const A = {
   closeCard(d) { cardOf(d).open = false; render(true); },
   select(d) { if (S.cook && S.cur === 'A6' && S.cook.r.recipe_id === d.r) return toast('지금 만들고 있는 레시피예요.'); select(d.r, 'A3'); },
   selectId(d) { select(d.r, d.from || S.cur); },
+  retryRecipeEnglish() { void prepareRecipeEnglish(S.selected); },
+  originalRecipe() { S.selected.showOriginal = true; render(true); },
+  englishRecipe() { S.selected.showOriginal = false; render(true); },
   sub(d) { modsOf(d.r)[+d.i] = { sub: d.s }; render(true); toast(`${josa(d.s, '으로', '로')} 바꿨어요`); },
   skip(d) { modsOf(d.r)[+d.i] = { skip: true }; render(true); },
   startCook() { S.cook = { r: S.selected, step: 0, prep: [], prepOpen: true, qa: [], heard: null }; go('A6'); },

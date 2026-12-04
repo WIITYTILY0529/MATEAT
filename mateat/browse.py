@@ -1,7 +1,7 @@
 """Recipe browsing uses existing DB classification, profile safety and source/estimated time."""
 from .cards import home_rows, add_time_displays
 from .errors import InputError
-from .recipe_store import browse_categories
+from .recipe_store import RecipeStoreError, browse_categories, in_filter, query
 
 CATEGORIES={'all':('전체','🍽️'),'rice':('밥·죽','🍚'),'noodles':('면','🍜'),'soup':('국·탕','🥣'),'stew':('찌개·전골','🍲'),'stir_fry':('볶음','🍳'),'braise':('조림','🥘'),'grill':('구이','🍖'),'steam':('찜·수육','♨️'),'fried':('튀김','🍤'),'pancake':('전·부침','🥞'),'pickle':('절임·김치','🥒'),'sauce':('소스·양념','🥫'),'salad':('무침·샐러드','🥗'),'dessert':('빵·디저트','🍪'),'drink':('음료','🥤'),'other':('기타','🍽️'),'unknown':('미분류','❔')}
 CUISINES={'all':'모든 음식 문화','korean':'한식','western':'양식','japanese':'일식','chinese':'중식','southeast_asian':'동남아식','south_asian':'남아시아식','middle_eastern_mediterranean':'중동·지중해식','latin_american':'중남미식','other':'기타','unknown':'미분류'}
@@ -27,5 +27,15 @@ def browse(session, params):
             if type(duration) is not int or duration>minutes:continue
         row['browse_cuisine']=CUISINES.get(culture,'미분류');rows.append(row)
     page=add_time_displays(rows[offset:offset+24])
+    if page and params.get('language') == 'en':
+        ids = in_filter(row['recipe_id'] for row in page)
+        try:
+            translations = query('recipe_english_titles',
+                                 f'select=recipe_id,source_title,english_title&recipe_id={ids}')
+        except RecipeStoreError:
+            translations = []
+        titles = {(row['recipe_id'], row['source_title']): row['english_title'] for row in translations}
+        for row in page:
+            row['english_title'] = titles.get((row['recipe_id'], row['recipe_name']))
     return {'recipes':page,'total':len(rows),'has_more':offset+len(page)<len(rows),'next_offset':offset+len(page),
             'categories':[{'code':code,'label':label,'emoji':emoji} for code,(label,emoji) in CATEGORIES.items()], 'cuisines':CUISINES}
