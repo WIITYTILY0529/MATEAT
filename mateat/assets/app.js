@@ -148,6 +148,9 @@ const timeRange = (lo, hi) => {
   return Number.isInteger(lo) && Number.isInteger(hi) ? `${lo}~${hi}분` : `${minuteText(lo)}~${minuteText(hi)}`;
 };
 const timeText = r => timeEstimate(r) ? `예상 ${timeRange(r.time_estimate.cooking_minutes_min, r.time_estimate.cooking_minutes_max)}` : r.time.time_known ? minuteText(r.time.minutes) : r.time.minutes ? `${minuteText(r.time.minutes)} 이상` : '시간 미확인';
+const waitTypes = {maturation:'Aging', pickling:'Pickling', soaking:'Soaking', thawing:'Thawing',
+  fermentation:'Fermentation', cooling:'Cooling', resting:'Resting', other:'Other wait', unknown:'Unspecified wait'};
+const waitLabel = w => I18N.lang === 'en' ? (w.label && I18N.cachedEnglish(w.label)) || waitTypes[w.type] || 'Extra wait' : w.label;
 const waitingLine = (r, detailed = false) => {
   const e = timeEstimate(r); if (!e) return '';
   const items = (e.waiting_details || []).filter(w => Number.isFinite(w.minutes_min) && Number.isFinite(w.minutes_max) && w.minutes_min >= 0 && w.minutes_max >= w.minutes_min);
@@ -155,7 +158,10 @@ const waitingLine = (r, detailed = false) => {
   const hi = items.length ? items.reduce((n,w) => n + w.minutes_max, 0) : e.waiting_minutes_max;
   if (!Number.isFinite(lo) || !Number.isFinite(hi) || lo < 0 || hi < lo || hi <= 0) return '';
   const summary = `<p class="time-waiting">별도: ${timeRange(lo, hi)}</p>`;
-  return detailed ? summary + (items.length ? `<p class="time-waiting">${items.map(w => `${esc(w.label)} ${timeRange(w.minutes_min, w.minutes_max)}`).join(' · ')}</p>` : '') + '<p class="time-waiting">별도 시간은 조리 시간에 포함되지 않아요. 여러 대기는 항목별 합산이며, 동시에 진행하면 실제 소요는 달라질 수 있어요.</p>' : summary;
+  if (!detailed) return summary;
+  const details = items.length ? `<p class="time-waiting">${items.map(w =>
+    `${esc(waitLabel(w))} ${I18N.t(timeRange(w.minutes_min, w.minutes_max))}`).join(' · ')}</p>` : '';
+  return summary + details + '<p class="time-waiting">별도 시간은 조리 시간에 포함되지 않아요. 여러 대기는 항목별 합산이며, 동시에 진행하면 실제 소요는 달라질 수 있어요.</p>';
 };
 const timeInfoLink = r => timeEstimate(r) ? `<button class="time-info-link" data-act="timeInfo" data-r="${esc(r.recipe_id)}">시간 안내 ⓘ</button>` : '';
 const timeBasisLabel = kind => ({source_explicit:'원문 명시', model_estimated:'AI 예상', mixed:'원문 시간 + AI 예상', not_applicable:'대기 없음', unknown:'확인 필요'})[kind] || '출처 미분류';
@@ -166,7 +172,7 @@ function showTimeInfo(r, trigger) {
   dialog.innerHTML = `<div class="time-dialog-heading"><h3>시간 안내</h3><button class="ib" data-act="closeTimeInfo" aria-label="시간 안내 닫기">${svg(P.x, 18)}</button></div>
     <p>조리 시간은 손질·준비를 포함한 AI 예상이에요. 별도 시간은 조리 시간에 포함되지 않으며, 대기 항목별 합산이에요. 동시에 진행하면 실제 소요는 달라질 수 있어요.</p>
     <div class="time-basis-row"><b>조리 ${timeRange(e.cooking_minutes_min,e.cooking_minutes_max)}</b><span class="time-estimate-badge">${timeBasisLabel(basis)}</span><p>${esc(e.time_basis?.cooking?.reason || e.reason || '')}</p></div>
-    ${(e.waiting_details || []).map(w => `<div class="time-basis-row"><b>${esc(w.label)} ${timeRange(w.minutes_min,w.minutes_max)} 별도</b><span class="time-estimate-badge">${timeBasisLabel(w.time_basis)}</span><blockquote>${esc(w.evidence_text)}</blockquote></div>`).join('')}
+    ${(e.waiting_details || []).map(w => `<div class="time-basis-row"><b>${esc(waitLabel(w))} · ${I18N.t(timeRange(w.minutes_min,w.minutes_max))}</b><span class="time-estimate-badge">${timeBasisLabel(w.time_basis)}</span><blockquote>${esc(w.evidence_text)}</blockquote></div>`).join('')}
     <details><summary>이 예상의 가정 보기</summary><ul>${(e.assumptions || []).map(a => `<li>${esc(a)}</li>`).join('')}</ul></details>
     <p class="time-basis-note">원문 명시 구분은 저장된 추출 단계 기준이며, 실제 조리 시간의 정확성을 보증하지 않아요. 이 예상값으로 타이머를 자동 설정하지 않아요.</p>`;
   dialog.addEventListener('close', () => { dialog.remove(); if (trigger?.isConnected) trigger.focus(); });
@@ -450,25 +456,13 @@ function recipeBookInfo(r) {
 }
 
 /* A5 레시피 소개 */
+const previewTitle = r => I18N.lang === 'en' ? r.previewEnglishTitle || I18N.cachedEnglish(r.recipe_name) || 'Recipe' : r.recipe_name;
 F.A5 = () => { const r = S.selected, f = r.fridge;
-  if (I18N.lang === 'en' && r.showOriginal) {
-    return `${hd('Korean recipe', S.from)}<div class="sc" data-sc><div class="showtx" lang="ko" translate="no">
-      <h3>${esc(r.recipe_name)}</h3><p>${esc(r.recipe_summary || '')}</p>
-      <ul>${r.ingredients.map(g => `<li>${esc(g.name)} ${esc(g.amount || '')}</li>`).join('')}</ul>
-      <ol>${r.steps.map(step => `<li>${esc(step.text)}</li>`).join('')}</ol>
-      </div><button class="btn" data-act="englishRecipe">Back to English</button></div>`;
-  }
-  if (I18N.lang === 'en' && r.englishContent !== 'ready') {
-    const failed = r.englishContent === 'failed';
-    const title = S.browse?.recipes.find(item => item.recipe_id === r.recipe_id)?.english_title || 'Recipe';
-    return `${hd(title, S.from)}${emp(failed ? 'Translation unavailable' : 'Preparing English instructions…',
-      failed ? 'Try again or open the Korean recipe.' : '',
-      `${failed ? '<button class="btn sm2" data-act="retryRecipeEnglish">Try again</button>' : ''}
-      <button class="btn sm2" data-act="originalRecipe">View Korean recipe</button>`)}`;
-  }
-  return `<div class="herow">${scene(r, 420, 240, 1, 'hero')}${favoriteStar(r)}<button class="ib bk" data-go="${S.from}" aria-label="뒤로">${svg(P.back)}</button><span class="hbadge">${svg(P.fridge, 16)} 냉장고 재료 ${f.covered} / ${f.total}</span></div>
-<div class="showtx"><p class="eyebrow" style="margin:0">${f.covered === f.total ? '냉장고 재료로 만들 수 있어요' : esc(r.category || r.cuisine || '오늘의 레시피')}</p><h3 class="stitle">${esc(r.recipe_name)}</h3>
-  <p class="lead">${esc(r.recipe_summary || '')}</p>${dietNote(r)}
+  const title = previewTitle(r);
+  const summary = I18N.lang === 'en' && r.recipe_summary ? I18N.cachedEnglish(r.recipe_summary) : r.recipe_summary;
+  return `<div class="herow">${scene(r, 420, 240, 1, 'hero')}${favoriteStar(r, title)}<button class="ib bk" data-go="${S.from}" aria-label="뒤로">${svg(P.back)}</button><span class="hbadge">${svg(P.fridge, 16)} 냉장고 재료 ${f.covered} / ${f.total}</span></div>
+<div class="showtx"><p class="eyebrow" style="margin:0">${f.covered === f.total ? '냉장고 재료로 만들 수 있어요' : esc(r.category || r.cuisine || '오늘의 레시피')}</p><h3 class="stitle">${esc(title)}</h3>
+  ${summary ? `<p class="lead">${esc(summary)}</p>` : ''}${dietNote(r)}
   <div class="facts"><div class="fact"><small>시간</small><b>${timeText(r)}</b></div>${r.difficulty ? `<div class="fact"><small>난이도</small><b>${esc(r.difficulty)}</b></div>` : ''}${servText(r) ? `<div class="fact"><small>분량</small><b>${esc(servText(r))}</b></div>` : ''}</div>
   ${timeEstimate(r) ? `<div class="time-detail-extra"><span class="time-estimate-badge">AI 예상 · 준비·손질 포함</span>${waitingLine(r, true)}${timeInfoLink(r)}</div>` : ''}${srcRow(r)}${recipeBookInfo(r)}</div>
 <div class="showcta"><button class="btn pri" style="width:100%" data-act="startCook">요리 시작하기 ${svg(P.send, 20)}</button></div>`; };
@@ -476,8 +470,25 @@ F.A5 = () => { const r = S.selected, f = r.fridge;
 /* A6 따라 하기 */
 const progress = () => `<div class="prog">${S.cook.r.steps.map((_, k) => `<i class="${k <= S.cook.step ? 'd' : ''}"></i>`).join('')}</div><p class="stp">STEP ${S.cook.step + 1} / ${S.cook.r.steps.length}</p>`;
 F.A6 = () => { const c = S.cook, r = c.r, n = r.steps.length, s = r.steps[c.step];
+  if (I18N.lang === 'en' && c.showOriginal) {
+    return `${hd('Korean recipe', 'A5')}<div class="sc" data-sc><div class="showtx" lang="ko" translate="no">
+      <h3>${esc(r.recipe_name)}</h3><p>${esc(r.recipe_summary || '')}</p>
+      <ul>${r.ingredients.map(g => `<li>${esc(g.name)} ${esc(g.amount || '')}</li>`).join('')}</ul>
+      <ol>${r.steps.map(step => `<li>${esc(step.text)}</li>`).join('')}</ol>
+      </div><button class="btn" data-act="englishRecipe">Back to English</button></div>`;
+  }
+  if (I18N.lang === 'en' && c.waitForEnglish && r.englishContent !== 'ready') {
+    const failed = r.englishContent === 'failed';
+    return `${hd(previewTitle(r), 'A5')}<section class="sc" data-sc>
+      <div role="status">${emp(failed ? 'Translation unavailable' : 'Preparing English instructions…',
+        failed ? 'Try again or open the Korean recipe.' : 'Translating ingredients and cooking steps.')}</div>
+      <div class="showcta">
+        ${failed ? '<button class="btn sm2" data-act="retryRecipeEnglish">Try again</button>' : ''}
+        <button class="btn sm2" data-act="originalRecipe">View Korean recipe</button>
+      </div></section>`;
+  }
   const home = `<button class="ib" data-go="A1" aria-label="홈으로">${svg('<path d="m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9"/>', 17)}</button>`;
-  return `${hd(r.recipe_name, 'A5', home)}
+  return `${hd(previewTitle(r), 'A5', home)}
 ${progress()}
 <div class="sc" data-sc role="region" aria-labelledby="cook-step-title" tabindex="0">
 <details class="box prep" ${c.prepOpen ? 'open' : ''}><summary class="sec">재료 준비</summary>${r.ingredients.map((g, k) => { const m = modsOf(r.recipe_id)[k]; if (m && m.skip) return '';
@@ -1261,20 +1272,33 @@ async function send(list, q, recipe, screen, confirmation) {
 async function prepareRecipeEnglish(r) {
   if (I18N.lang !== 'en' || ['loading', 'ready'].includes(r.englishContent)) return;
   r.englishContent = 'loading';
-  if (S.cur === 'A5') render(true);
-  const texts = [r.recipe_name, r.recipe_summary, r.category, r.cuisine,
+  if (S.cur === 'A6' && S.cook?.r === r) render(true);
+  const texts = [r.recipe_name,
     ...(r.ingredients || []).flatMap(g => [g.name, g.amount, g.note]),
-    ...(r.steps || []).flatMap(step => [step.text, step.phase]), ...(r.cooking_tools || [])];
+    ...(r.steps || []).flatMap(step => [step.text, step.phase])];
   try {
-    const storedTitle = S.browse?.recipes.find(item => item.recipe_id === r.recipe_id && item.recipe_name === r.recipe_name)?.english_title;
+    const storedTitle = r.previewEnglishTitle;
     r.englishContent = await I18N.recipeContent(r.recipe_id, texts, storedTitle && [r.recipe_name, storedTitle]) ? 'ready' : 'failed';
   } catch {
     r.englishContent = 'failed';
   }
-  if (S.selected === r && S.cur === 'A5') render(true);
+  if (S.cook?.r === r && S.cur === 'A6') render(true);
 }
 
-async function select(id, from) { await busy(async () => { const d = await api('/api/recipe?id=' + encodeURIComponent(id)); noteMissing(d.card.fridge); S.selected = d.card; S.from = from; go('A5'); void prepareRecipeEnglish(d.card); }); }
+async function select(id, from) { await busy(async () => {
+  const {card} = await api('/api/recipe?id=' + encodeURIComponent(id));
+  noteMissing(card.fridge);
+  card.previewEnglishTitle = S.browse?.recipes.find(item => item.recipe_id === id && item.recipe_name === card.recipe_name)?.english_title;
+  S.selected = card; S.from = from; go('A5');
+  if (I18N.lang === 'en') {
+    const texts = [card.previewEnglishTitle ? '' : card.recipe_name, card.recipe_summary]
+      .filter(text => typeof text === 'string' && text.trim() && !I18N.cachedEnglish(text))
+      .map(text => text.trim());
+    if (texts.length) void I18N.load([...new Set(texts)], 'recipe_content', id).then(() => {
+      if (S.selected === card && S.cur === 'A5') render(true);
+    });
+  }
+}); }
 const turnOf = t => String(t).startsWith('qa') ? S.cook.qa[+t.slice(2)] : S.chat[+t];
 const cardOf = d => turnOf(d.t).res.cards.find(c => c.recipe_id === d.r);
 
@@ -1529,12 +1553,17 @@ const A = {
   closeCard(d) { cardOf(d).open = false; render(true); },
   select(d) { if (S.cook && S.cur === 'A6' && S.cook.r.recipe_id === d.r) return toast('지금 만들고 있는 레시피예요.'); select(d.r, 'A3'); },
   selectId(d) { select(d.r, d.from || S.cur); },
-  retryRecipeEnglish() { void prepareRecipeEnglish(S.selected); },
-  originalRecipe() { S.selected.showOriginal = true; render(true); },
-  englishRecipe() { S.selected.showOriginal = false; render(true); },
+  retryRecipeEnglish() { void prepareRecipeEnglish(S.cook.r); },
+  originalRecipe() { S.cook.showOriginal = true; render(true); },
+  englishRecipe() { S.cook.showOriginal = false; render(true); },
   sub(d) { modsOf(d.r)[+d.i] = { sub: d.s }; render(true); toast(`${josa(d.s, '으로', '로')} 바꿨어요`); },
   skip(d) { modsOf(d.r)[+d.i] = { skip: true }; render(true); },
-  startCook() { S.cook = { r: S.selected, step: 0, prep: [], prepOpen: true, qa: [], heard: null }; go('A6'); },
+  startCook() {
+    const r = S.selected;
+    S.cook = { r, step: 0, prep: [], prepOpen: true, qa: [], heard: null, waitForEnglish: I18N.lang === 'en' };
+    go('A6');
+    void prepareRecipeEnglish(r);
+  },
   prep(d, t) { const p = S.cook.prep; p[+d.i] = !p[+d.i]; t.classList.toggle('on', p[+d.i]); t.setAttribute('aria-pressed', p[+d.i]); },
   step(d) { S.cook.step += +d.d; S.cook.prepOpen = false; render(); },
   vstep(d) { S.cook.step += +d.d; S.cook.heard = null; speakStep(); },
