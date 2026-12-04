@@ -642,6 +642,7 @@ if (canSpeak) speechSynthesis.onvoiceschanged = () => { if (S.cur === 'A7' && !S
 
 /* 음성 입력: 누를 때마다 한 마디를 듣고 바로 보냅니다. Chrome·Edge·Safari에서만 됩니다. */
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition, canListen = !!SpeechRec;
+const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const micB = w => canListen ? `<button type="button" class="micb" data-act="mic" data-w="${w}" aria-label="음성으로 입력" ${S.busy ? 'disabled' : ''}>${svg(P.mic, 18)}</button>` : '';
 let rec = null;
 function listen(done) {
@@ -649,14 +650,43 @@ function listen(done) {
   hfPause();
   if (document.featurePolicy && !document.featurePolicy.allowsFeature('microphone')) return micNote('not-allowed');  // 포털 iframe이 마이크를 막은 경우(Chrome)
   if (canSpeak) speechSynthesis.cancel(); player.pause(); if (S.voice.speaking) { S.voice.speaking = false; syncVoice(); }  // 안내 음성을 내 말로 듣지 않게
-  const r = rec = new SpeechRec(); r.lang = I18N.lang === 'en' ? 'en-US' : 'ko-KR'; r.interimResults = false; r.maxAlternatives = 1;
   const mark = on => { $$('[data-act="mic"]').forEach(b => b.classList.toggle('on', on)); const l = $('#micl'); if (l) l.textContent = I18N.t(on ? '듣고 있어요… 말해 주세요' : '말로 하기'); };
+  if (S.speech && iOS) return capListen(done, mark);
+  const r = rec = new SpeechRec(); r.lang = I18N.lang === 'en' ? 'en-US' : 'ko-KR'; r.interimResults = false; r.maxAlternatives = 1;
   r.onresult = e => { const said = (e.results[0][0].transcript || '').trim(); vlog('mic heard', said); if (said) done(said); };
   r.onerror = e => { vlog('mic error', e.error); if (e.error === 'aborted') return; if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) return micNote(e.error);
     toast(e.error === 'no-speech' ? '말소리를 듣지 못했어요. 다시 눌러 말해 주세요.' : '음성을 알아듣지 못했어요. 다시 눌러 말해 주세요.'); };
   r.onend = () => { vlog('mic end'); if (rec === r) rec = null; mark(false); };
   vas('play-and-record'); vlog('mic start');
   try { r.start(); mark(true); } catch { rec = null; toast('음성을 알아듣지 못했어요. 다시 눌러 말해 주세요.'); }
+}
+/* 아이폰: 브라우저 음성 인식을 한 번 쓰면 그 뒤 안내 음성이 들리지 않고, 불러서 말하기 마이크도 소리 없이 0만 받습니다.
+   서버 음성 인식이 있으면 '말로 하기'도 불러서 말하기와 같은 녹음(cap)으로 한 마디를 받아 서버에서 글자로 바꿉니다. */
+function capListen(done, mark) {
+  const started = Date.now();
+  let wait = 0;
+  const me = rec = {
+    stop() {  // 듣는 중에 다시 누르면 지금까지 말한 것을 보냅니다.
+      if (cap.seg && cap.once) { const d = cap.seg, once = cap.once; cap.seg = null; cap.once = null; capSend(d.chunks, cap.ctx.sampleRate, once); }
+      else if (cap.once) end('');
+    },
+    abort() { end(''); },
+  };
+  function end(said, heard) {
+    if (rec !== me) return;
+    clearTimeout(wait); rec = null; cap.once = null; cap.seg = null; mark(false);
+    if (!hands.on) capClose();
+    vlog('mic end', said || '');
+    if (said) done(said); else if (heard) toast('음성을 알아듣지 못했어요. 다시 눌러 말해 주세요.');
+  }
+  // 말하는 중이거나 글자로 바꾸는 중이면 조금 더 기다립니다.
+  const timeout = () => { if (rec !== me) return;
+    if ((cap.seg || !cap.once) && Date.now() - started < 20000) { wait = setTimeout(timeout, 1000); return; }
+    end(''); toast('말소리를 듣지 못했어요. 다시 눌러 말해 주세요.'); };
+  cap.once = said => end(said, true);
+  mark(true); vlog('mic start (server)');
+  capOpen().then(() => { if (rec === me) wait = setTimeout(timeout, 8000); },
+    e => { end(''); micNote(e && e.name === 'NotFoundError' ? 'audio-capture' : 'not-allowed'); });
 }
 // 마이크를 못 쓸 때 이유와 할 일을 알려 줍니다. VibeHub 포털(iframe) 안에서는 포털이 마이크를 막을 수 있습니다.
 const inFrame = (() => { try { return window.self !== window.top; } catch { return true; } })();
@@ -825,11 +855,12 @@ const WAKE = /(?<![가-힣a-z])(?:hey\s*)?(?:(?:메|매)\s*이?\s*[트드]|메�
 const talking = () => (canSpeak && speechSynthesis.speaking && !speechSynthesis.paused) || (S.voice.speaking && !S.voice.paused);
 /* 서버 인식(S.speech): 켤 때 마이크 녹음을 한 번 열어 두고, 말소리 구간(앞 0.3초 포함, 0.8초 쉬면 끝)을 /api/stt로 보냅니다.
    듣기 멈춤·재개는 녹음을 끊지 않고 들어온 소리를 받지 않거나 다시 받는 것으로 합니다(아이폰에서 녹음은 안내 음성 뒤에도 유지됩니다). */
-const cap = { stream: null, ctx: null, proc: null, pre: [], seg: null, quiet: 0, noise: 0.01 };
+const cap = { stream: null, ctx: null, proc: null, pre: [], seg: null, quiet: 0, noise: 0.01, heardAt: 0, once: null };
 // Whisper가 조용한 구간을 이런 말로 지어낼 때가 있어 버립니다.
 const PHANTOM = /^(감사합니다|고맙습니다|시청해\s*주셔서\s*감사합니다|구독과\s*좋아요.*|좋아요와\s*구독.*|MBC\s*뉴스.*|thank\s*you( for watching)?|you)[.!\s]*$/i;
-function capLive() { const tr = cap.stream && cap.stream.getAudioTracks()[0]; return !!tr && tr.readyState === 'live' && !tr.muted && cap.ctx.state === 'running'; }
+function capLive() { const tr = cap.stream && cap.stream.getAudioTracks()[0]; return !!tr && tr.readyState === 'live' && !tr.muted && cap.ctx.state === 'running' && Date.now() - cap.heardAt < 2000; }
 async function capOpen() {  // 화면을 누른 순간에 불러야 아이폰에서 소리를 받습니다.
+  if (cap.stream && Date.now() - cap.heardAt > 2000) capClose();  // 0만 받던 녹음은 통째로 다시 엽니다.
   if (!cap.ctx) cap.ctx = new (window.AudioContext || window.webkitAudioContext)();
   await cap.ctx.resume().catch(() => {});
   const tr = cap.stream && cap.stream.getAudioTracks()[0];
@@ -839,13 +870,15 @@ async function capOpen() {  // 화면을 누른 순간에 불러야 아이폰에
   cap.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   if (cap.proc) cap.proc.disconnect();
   cap.proc = cap.ctx.createScriptProcessor(4096, 1, 1); cap.ctx.createMediaStreamSource(cap.stream).connect(cap.proc); cap.proc.connect(cap.ctx.destination);
-  cap.proc.onaudioprocess = capAudio; cap.pre = []; cap.seg = null;
+  cap.proc.onaudioprocess = capAudio; cap.pre = []; cap.seg = null; cap.heardAt = Date.now();
   vlog('capOpen', 'ctx=' + cap.ctx.state, 'rate=' + cap.ctx.sampleRate, 'trk=' + vtrk());
 }
 function capClose() { if (cap.stream) cap.stream.getTracks().forEach(t => t.stop()); if (cap.proc) cap.proc.disconnect(); if (cap.ctx) cap.ctx.close().catch(() => {}); Object.assign(cap, { stream: null, ctx: null, proc: null, pre: [], seg: null }); }
 function capAudio(e) {
-  if (!hands.rec) { cap.seg = null; return; }  // 읽는 중·멈춤이면 받지 않습니다.
-  const x = new Float32Array(e.inputBuffer.getChannelData(0)), now = Date.now(), rate = cap.ctx.sampleRate;
+  const raw = e.inputBuffer.getChannelData(0);
+  if (raw.some(v => v !== 0)) cap.heardAt = Date.now();  // 아이폰은 마이크를 열어 둔 채 0만 넘길 때가 있습니다.
+  if (!hands.rec && !cap.once) { cap.seg = null; return; }  // 읽는 중·멈춤이면 받지 않습니다('말로 하기' 중이면 받습니다).
+  const x = new Float32Array(raw), now = Date.now(), rate = cap.ctx.sampleRate;
   let s = 0; for (const v of x) s += v * v; const lv = Math.sqrt(s / x.length);
   if (!cap.seg) cap.noise = cap.noise * 0.95 + Math.min(lv, 0.05) * 0.05;
   const loud = lv > Math.max(0.02, cap.noise * 3);
@@ -861,7 +894,7 @@ function capAudio(e) {
   if ((cap.quiet && now - cap.quiet > 800) || long > 8000) {
     const done = cap.seg; cap.seg = null; cap.pre = [];
     vlog('speech end', long + 'ms', long > 1100 ? 'send' : 'too short');
-    if (long > 1100) capSend(done.chunks, rate);
+    if (long > 1100) { const once = cap.once; cap.once = null; capSend(done.chunks, rate, once); }
   }
 }
 function capWav(chunks, rate) {  // 16kHz 모노 16비트 WAV
@@ -874,15 +907,16 @@ function capWav(chunks, rate) {  // 16kHz 모노 16비트 WAV
   new Int16Array(v.buffer, 44).set(out);
   return new Blob([v.buffer], { type: 'audio/wav' });
 }
-async function capSend(chunks, rate) {
+async function capSend(chunks, rate, once) {
   try {
     const res = await fetch('/api/stt', { method: 'POST', headers: { 'Content-Type': 'audio/wav', 'X-Lang': I18N.lang }, body: capWav(chunks, rate) });
     const d = await res.json().catch(() => ({}));
     vlog('stt', res.status, d.text || d.error || '');
-    if (!res.ok) { if (res.status === 503) { S.speech = false; stopHands(); toast('서버 음성 인식을 쓸 수 없어요. 불러서 말하기를 다시 켜 주세요.'); } return; }
-    const said = (d.text || '').trim();
-    if (said && !PHANTOM.test(said)) hfHeard(said);
-  } catch { /* 한 번 놓쳐도 다음 말을 받습니다. */ }
+    if (!res.ok) { if (res.status === 503) { S.speech = false; stopHands(); if (!once) toast('서버 음성 인식을 쓸 수 없어요. 불러서 말하기를 다시 켜 주세요.'); } return once && once(''); }
+    const said = (d.text || '').trim(), ok = !!said && !PHANTOM.test(said);
+    if (once) return once(ok ? said : '');
+    if (ok) hfHeard(said);
+  } catch { if (once) once(''); /* 불러서 말하기는 한 번 놓쳐도 다음 말을 받습니다. */ }
 }
 const hfLive = () => hands.on && !hands.stuck && !!hands.rec && hands.audio && !S.busy && !talking();
 const hfText = () => !hands.on ? '켜 두면 “메이트잇아, 다음 단계”처럼 불러서 말할 수 있어요.'
