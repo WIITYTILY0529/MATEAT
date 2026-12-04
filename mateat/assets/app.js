@@ -460,9 +460,12 @@ const previewTitle = r => I18N.lang === 'en' ? r.previewEnglishTitle || I18N.cac
 F.A5 = () => { const r = S.selected, f = r.fridge;
   const title = previewTitle(r);
   const summary = I18N.lang === 'en' && r.recipe_summary ? I18N.cachedEnglish(r.recipe_summary) : r.recipe_summary;
+  const intro = summary ? `<p class="lead">${esc(summary)}</p>` : I18N.lang === 'en' && r.recipe_summary?.trim()
+    ? `<p class="lead" role="status">${r.previewTranslationDone ? 'Translation unavailable' : 'Waiting for translation…'}</p>`
+    : '';
   return `<div class="herow">${scene(r, 420, 240, 1, 'hero')}${favoriteStar(r, title)}<button class="ib bk" data-go="${S.from}" aria-label="뒤로">${svg(P.back)}</button><span class="hbadge">${svg(P.fridge, 16)} 냉장고 재료 ${f.covered} / ${f.total}</span></div>
 <div class="showtx"><p class="eyebrow" style="margin:0">${f.covered === f.total ? '냉장고 재료로 만들 수 있어요' : esc(r.category || r.cuisine || '오늘의 레시피')}</p><h3 class="stitle">${esc(title)}</h3>
-  ${summary ? `<p class="lead">${esc(summary)}</p>` : ''}${dietNote(r)}
+  ${intro}${dietNote(r)}
   <div class="facts"><div class="fact"><small>시간</small><b>${timeText(r)}</b></div>${r.difficulty ? `<div class="fact"><small>난이도</small><b>${esc(r.difficulty)}</b></div>` : ''}${servText(r) ? `<div class="fact"><small>분량</small><b>${esc(servText(r))}</b></div>` : ''}</div>
   ${timeEstimate(r) ? `<div class="time-detail-extra"><span class="time-estimate-badge">AI 예상 · 준비·손질 포함</span>${waitingLine(r, true)}${timeInfoLink(r)}</div>` : ''}${srcRow(r)}${recipeBookInfo(r)}</div>
 <div class="showcta"><button class="btn pri" style="width:100%" data-act="startCook">요리 시작하기 ${svg(P.send, 20)}</button></div>`; };
@@ -1295,6 +1298,7 @@ async function select(id, from) { await busy(async () => {
       .filter(text => typeof text === 'string' && text.trim() && !I18N.cachedEnglish(text))
       .map(text => text.trim());
     if (texts.length) void I18N.load([...new Set(texts)], 'recipe_content', id).then(() => {
+      card.previewTranslationDone = true;
       if (S.selected === card && S.cur === 'A5') render(true);
     });
   }

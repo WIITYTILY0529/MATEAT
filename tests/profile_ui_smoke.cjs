@@ -58,9 +58,16 @@ const englishCard=recipeListCard({...S.selected,english_title:'Layout Test'},'A2
 assert(englishCard.includes('Layout Test'));assert(!englishCard.includes('화면 간격 확인'));
 assert(recipeListCard(S.selected,'A2').includes('Translating title…'));
 S.selected.previewEnglishTitle='Layout Test';
+S.selected.recipe_summary='번역되지 않은 소개';
+assert(F.A5().includes('Waiting for translation…'));
+assert(!F.A5().includes('번역되지 않은 소개'));
+S.selected.previewTranslationDone=true;
+assert(F.A5().includes('Translation unavailable'));
+assert(!F.A5().includes('번역되지 않은 소개'));
 S.selected.recipe_summary='요리 소개';
 assert(F.A5().includes('Layout Test'));
 assert(F.A5().includes('An easy recipe.'));
+assert(!F.A5().includes('Translation unavailable'));
 assert(F.A5().includes('data-act="startCook"'));
 assert(!F.A5().includes('Preparing English instructions'));
 S.cook.waitForEnglish=true;
