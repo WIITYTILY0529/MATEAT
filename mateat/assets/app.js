@@ -522,7 +522,7 @@ ${c.qa.length ? `<div class="chat qa">${c.qa.map((t, i) => turnHTML(t, 'qa' + i)
 /* A7 보이스 메이트 */
 const canSpeak = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
 /* 음성 진단(?vdebug=1): 아이폰에서 소리·호출어 문제를 찾으려고 잠시 넣은 기록 창입니다. 원인을 찾으면 지웁니다. */
-const VDBG = /[?&]vdebug=1(&|$)/.test(location.search), vlogs = [];
+const VDBG = typeof location !== 'undefined' && /[?&]vdebug=1(&|$)/.test(location.search), vlogs = [];  // 화면 검토 빌드(node)에는 location이 없습니다.
 function vlog(...a) {
   if (!VDBG) return;
   const d = new Date(), z = (n, w = 2) => String(n).padStart(w, '0');
