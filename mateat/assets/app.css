@@ -411,7 +411,7 @@ textarea.fb{width:100%;height:56px;border:1.5px solid var(--f-line);border-radiu
 .herow .bk{position:absolute;top:54px;left:18px;z-index:3;background:rgba(255,253,249,.85);box-shadow:0 4px 14px rgba(90,66,48,.15)}
 .hbadge{position:absolute;left:18px;bottom:20px;z-index:3;display:inline-flex;align-items:center;gap:7px;background:rgba(255,253,249,.9);color:var(--sage-deep);font-size:12.5px;font-weight:700;padding:8px 13px;border-radius:999px;box-shadow:0 4px 14px rgba(90,66,48,.14)}
 .showtx{padding:26px 26px 0;flex:1;min-height:0;display:flex;flex-direction:column}
-.showtx .stitle{font:600 38px/1.04 var(--disp);letter-spacing:-.022em;margin:8px 0 12px}
+.showtx .stitle{font:600 38px/1.04 var(--recipe-title);letter-spacing:-.022em;margin:8px 0 12px}
 .showtx .lead{margin:0;font-size:16px;line-height:1.55;color:var(--f-sub)}
 .facts{display:flex;margin-top:20px}
 .fact small{display:block;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--olive);margin-bottom:2px}
@@ -483,7 +483,7 @@ textarea.fb{border:0;background:var(--f-surface);border-radius:16px;height:64px;
 @media (prefers-reduced-motion:reduce){.orb b{animation:none}.toast,.tg,.tg i{transition:none}.fr.flash .pw{animation:none}}
 
 /* ===== app shell (real app, not a prototype board) ===== */
-:root{--disp:"Fraunces","Noto Serif KR",Georgia,serif;--body:"Figtree","Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;--out:#ebe5d9}
+:root{--disp:"Fraunces","Noto Sans KR",Georgia,serif;--recipe-title:"Fraunces","Noto Serif KR",Georgia,serif;--body:"Figtree","Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;--out:#ebe5d9}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--out);color:var(--f-ink);font-family:var(--body);-webkit-text-size-adjust:100%}
@@ -537,6 +537,7 @@ a.btn{text-decoration:none}
 .cand{display:flex;flex-direction:column;gap:10px}
 .search-card-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px}
 .search-card-name{word-break:keep-all;overflow-wrap:anywhere}
+.cand .search-card-name,.rc .search-card-name{font-family:var(--recipe-title)}
 .cand .search-card-heading p{margin-top:10px}
 .detail-meta:has(.search-metrics){align-items:center;margin-top:12px}
 .rc .detail-meta:has(.search-metrics) .mt2{margin-top:0}
