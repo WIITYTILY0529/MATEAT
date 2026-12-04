@@ -249,8 +249,10 @@ class DemoHandler(BaseHTTPRequestHandler):
                 progress("understand")
             if self.path == "/api/translate":
                 session = self.session()
-                with recipe_catalog():
-                    return self.respond(200, translate_texts(data.get("texts") if isinstance(data, dict) else None, session))
+                titles_only = isinstance(data, dict) and data.get("scope") == "browse_titles"
+                with recipe_catalog(home=titles_only):
+                    return self.respond(200, translate_texts(
+                        data.get("texts") if isinstance(data, dict) else None, session, titles_only=titles_only))
             if self.path == "/api/language":
                 language = data.get("language") if isinstance(data, dict) else None
                 if language not in ("ko", "en"):

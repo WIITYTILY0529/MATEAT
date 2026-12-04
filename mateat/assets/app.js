@@ -299,7 +299,7 @@ const BROWSE_CATEGORIES = [{"code": "all", "label": "전체", "emoji": "🍽️"
 const BROWSE_CUISINES = {"all": "모든 음식 문화", "korean": "한식", "western": "양식", "japanese": "일식", "chinese": "중식", "southeast_asian": "동남아식", "south_asian": "남아시아식", "middle_eastern_mediterranean": "중동·지중해식", "latin_american": "중남미식", "other": "기타", "unknown": "미분류"};
 function recipeListCard(r, from, loading = false) {
   const f=r.fridge;
-  return `<div class="favorite-card-shell"><button class="browse-card" ${loading?'disabled':''} data-act="selectId" data-r="${esc(r.recipe_id)}" data-from="${from}">${scene(r,132,87,0.9)}<span class="browse-copy"><b>${esc(r.recipe_name)}</b>${metaRow(r)}${f?`<span class="browse-stock">${svg(P.fridge,12)} 재료 ${f.present}/${f.total}개 있어요</span>`:''}${from==='B7'?dietNote(r):''}</span></button>${cuisineBadge(r)}${favoriteStar(r)}</div>`;
+  return `<div class="favorite-card-shell"><button class="browse-card" ${loading?'disabled':''} data-act="selectId" data-r="${esc(r.recipe_id)}" data-from="${from}">${scene(r,132,87,0.9)}<span class="browse-copy"><b ${from==='A2'?'data-browse-title':''}>${esc(r.recipe_name)}</b>${metaRow(r)}${f?`<span class="browse-stock">${svg(P.fridge,12)} 재료 ${f.present}/${f.total}개 있어요</span>`:''}${from==='B7'?dietNote(r):''}</span></button>${cuisineBadge(r)}${favoriteStar(r)}</div>`;
 }
 const browseCard = (r,i) => recipeListCard(r,'A2',S.browseLoading);
 F.A2 = () => {

@@ -58,7 +58,7 @@ def _numbers(text):
 
 def _usable(source, english):
     # 분량·시간의 숫자가 빠진 번역은 쓰지 않고 한국어 원문을 보여 줍니다.
-    return isinstance(english, str) and english.strip() and _numbers(source) <= _numbers(english)
+    return isinstance(english, str) and english.strip() and not HANGUL.search(english) and _numbers(source) <= _numbers(english)
 
 
 def _translate_chunk(texts):
@@ -81,12 +81,16 @@ def remember(korean, english):
     _english[korean] = english
 
 
-def translate_texts(texts, session):
+def translate_texts(texts, session, *, titles_only=False):
     """{'translations': 한국어→영어, 'unknown': 번역 대상이 아닌 글}. 둘 다에 없으면 이번에 실패한 글입니다."""
     if not isinstance(texts, list) or len(texts) > MAX_TEXTS or not all(isinstance(text, str) for text in texts):
         raise InputError("번역 요청을 확인해 주세요.")
-    allowed = catalog_texts() | set(session.fridge) | set(session.user_profile.get("allergy") or []) | set(
-        session.profile.get("preferred_foods") or []) | set(session.profile.get("disliked_ingredients") or [])
+    if titles_only:
+        allowed = {recipe["recipe_name"].strip() for recipe in _catalog.get().values()
+                   if isinstance(recipe.get("recipe_name"), str)}
+    else:
+        allowed = catalog_texts() | set(session.fridge) | set(session.user_profile.get("allergy") or []) | set(
+            session.profile.get("preferred_foods") or []) | set(session.profile.get("disliked_ingredients") or [])
     known = {text: _english[text] for text in texts if text in allowed and text in _english}
     todo = [text for text in dict.fromkeys(texts) if text in allowed and text not in known and HANGUL.search(text)]
     chunks, size = [], CALL_CHARS

@@ -130,7 +130,7 @@ const I18N = (() => {
     [`^(.+) (${N}(?:g|kg|ml|L|l|개))$`, (t, n, a) => `${t(n)} ${amt(a)}`],
   ].map(([re, f]) => [new RegExp(re), f]);
   const HANGUL = /[가-힣]/, ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
-  const server = new Map(), skip = new Set(), tries = new Map(), queue = new Set(), reverse = new Map(), flight = new Map();
+  const server = new Map(), skip = new Set(), tries = new Map(), queue = new Set(), browseTitles = new Set(), reverse = new Map(), flight = new Map();
   const nodes = new WeakMap(), attrs = new WeakMap();  // 화면에 쓴 영어 → 원래 한국어
   let lang = 'ko', timer = 0;
   try { if (localStorage.getItem('mateat.lang') === 'en') lang = 'en'; } catch { /* 저장소를 쓸 수 없으면 한국어 */ }
@@ -145,26 +145,41 @@ const I18N = (() => {
     return parts.length < 2 ? s : parts.map((p, i) => i % 2 ? p : p ? find(p, ctx, want) : p).join('');
   }
   const ask = s => { if (!server.has(s) && !skip.has(s) && (tries.get(s) || 0) < 3) queue.add(s); if (!timer) timer = setTimeout(flush, 30); };
-  function tr(s, ctx) { const core = s.trim(); if (!core) return s; const out = find(core, ctx, ask);
+  function askBrowseTitle(s) {
+    if (!server.has(s) && !skip.has(s) && (tries.get(s) || 0) < 3) browseTitles.add(s);
+    if (!timer) timer = setTimeout(flush, 30);
+  }
+  function tr(s, ctx, request = ask) { const core = s.trim(); if (!core) return s; const out = find(core, ctx, request);
     if (out !== core && !HANGUL.test(out)) reverse.set(out.toLowerCase(), core);
     return s.replace(core, () => out); }
-  function load(texts) {
+  function load(texts, scope) {
     const todo = texts.filter(x => !server.has(x) && !skip.has(x) && !flight.has(x)), jobs = new Set(texts.map(x => flight.get(x)).filter(Boolean));
     for (let i = 0; i < todo.length;) { const part = []; let size = 0;
       while (i < todo.length && part.length < 40 && size < 6000) { size += todo[i].length; part.push(todo[i++]); }
-      const job = fetch('/api/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texts: part }) })
+      const job = fetch('/api/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texts: part, scope }) })
         .then(r => r.ok ? r.json() : Promise.reject()).then(d => { for (const [k, v] of Object.entries(d.translations)) server.set(k, v); d.unknown.forEach(x => skip.add(x)); }).catch(() => {})
         .then(() => { for (const x of part) { flight.delete(x); if (!server.has(x) && !skip.has(x)) tries.set(x, (tries.get(x) || 0) + 1); } if (lang === 'en') walk(document.body); });
       part.forEach(x => flight.set(x, job)); jobs.add(job); }
     return Promise.all(jobs);
   }
-  function flush() { timer = 0; const list = [...queue]; queue.clear(); if (list.length && lang === 'en') load(list); document.documentElement.classList.toggle('translating', flight.size > 0); Promise.all(flight.values()).then(() => document.documentElement.classList.toggle('translating', flight.size > 0)); }
+  function flush() {
+    timer = 0;
+    const list = [...queue], titles = [...browseTitles];
+    queue.clear();
+    browseTitles.clear();
+    if (lang === 'en') {
+      if (titles.length) load(titles, 'browse_titles');
+      if (list.length) load(list);
+    }
+    document.documentElement.classList.toggle('translating', flight.size > 0);
+    Promise.all(flight.values()).then(() => document.documentElement.classList.toggle('translating', flight.size > 0));
+  }
 
   const ctxOf = el => { const e = el.closest('[data-act],[data-go],.item,.nonev,#vst'); return e ? e.dataset.act || e.dataset.go || (e.id || e.classList[0]) : ''; };
   function text(n) { const saved = nodes.get(n), ko = saved && saved.en === n.data ? saved.ko : n.data, el = n.parentElement;
     if (!el || !HANGUL.test(ko) || el.closest('[translate="no"],script,style,textarea')) return;
     if (el.tagName === 'OPTION' && !el.hasAttribute('value')) el.setAttribute('value', ko);  // 값은 한국어 그대로
-    const out = lang === 'en' ? tr(ko, ctxOf(el)) : ko; nodes.set(n, { ko, en: out }); if (out !== n.data) n.data = out; }
+    const out = lang === 'en' ? tr(ko, ctxOf(el), el.hasAttribute('data-browse-title') ? askBrowseTitle : ask) : ko; nodes.set(n, { ko, en: out }); if (out !== n.data) n.data = out; }
   function attr(el) { for (const a of ATTRS) { const v = el.getAttribute(a); if (!v) continue; const all = attrs.get(el) || {}, ko = all[a] && all[a].en === v ? all[a].ko : v;
     if (!HANGUL.test(ko)) continue; const out = lang === 'en' ? tr(ko, ctxOf(el)) : ko; attrs.set(el, { ...all, [a]: { ko, en: out } }); if (out !== v) el.setAttribute(a, out); } }
   function walk(root) { if (root.nodeType === 3) return text(root); if (root.nodeType !== 1) return;
