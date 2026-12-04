@@ -229,9 +229,9 @@ textarea.inp{height:80px;padding:12px 16px;resize:none;line-height:1.4;font-fami
 .cb{width:24px;height:24px;border-radius:7px;border:2px solid var(--f-ink);display:grid;place-items:center;flex:0 0 24px;background:var(--f-card);color:transparent}
 .chk.on .cb{background:var(--red);border-color:var(--red);color:var(--on-red)}
 .chk.on .t{text-decoration:line-through;color:var(--f-sub)}
-.cur{margin:12px 20px 0;border-radius:18px;padding:16px 18px;background:var(--f-ink);color:#fff}
-.cur small{font-size:11.5px;font-weight:700;letter-spacing:.12em;color:#f6c9a0}
-.cur p{margin:6px 0 0;font:600 20px/1.3 var(--disp)}
+.cur{margin:14px 20px 0;border:1px solid var(--f-line);border-radius:22px;padding:17px 20px;background:var(--f-card);color:var(--f-ink)}
+.cur small{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--sage-deep)}
+.cur p{margin:7px 0 0;font:500 17px/1.6 var(--body)}
 .two{display:flex;gap:10px;padding:12px 20px 0}
 .two .btn{flex:1}
 .orb{width:190px;height:190px;border-radius:50%;margin:10px auto 0;background:var(--ai-grad);display:flex;align-items:center;justify-content:center;gap:7px;box-shadow:0 0 0 14px rgba(106,127,91,.16),0 0 0 30px rgba(106,127,91,.09)}
@@ -425,8 +425,6 @@ textarea.fb{width:100%;height:56px;border:1.5px solid var(--f-line);border-radiu
 .stp{margin:16px 22px 0;color:var(--olive);letter-spacing:.16em}
 .box{margin:14px 20px 0;border:0;background:var(--f-card);border-radius:24px;padding:16px 18px;box-shadow:0 8px 24px rgba(90,66,48,.07)}
 .cb{border:2px solid #b9ab94;border-radius:8px}
-.cur{margin:14px 20px 0;border-radius:26px;padding:20px 22px}
-.cur p{font:600 22px/1.3 var(--disp)}
 .two{padding:14px 20px 0}
 .cook-controls{flex:none;padding:0 20px}
 .cook-controls .two{padding-inline:0}
