@@ -1,0 +1,352 @@
+[
+  {
+    "ingredients": [
+      "설탕",
+      "황설탕",
+      "갈색설탕",
+      "흑설탕"
+    ],
+    "roles": [
+      "seasoning",
+      "sweetener"
+    ],
+    "step_pattern": "삶|끓|(?:냄비|솥).*?(?:물|육수)",
+    "block_pattern": "반죽|캬라멜|카라멜|캐러멜|시럽으로 졸",
+    "purpose": "삶는 물이나 끓이는 양념에 설탕으로 단맛 더하기",
+    "reason": "삶는 물이나 끓이는 양념에 단맛을 더하는 같은 설탕류예요."
+  },
+  {
+    "ingredients": [
+      "진간장",
+      "양조간장"
+    ],
+    "roles": [
+      "seasoning",
+      "sauce",
+      "marinade",
+      "dressing"
+    ],
+    "step_pattern": "국물|육수|조림|양념(?:장|재료)?|밑간|섞|재워",
+    "purpose": "양념이나 국물에 간장으로 간 맞추기",
+    "reason": "간장 베이스로 양념이나 국물의 간을 맞출 수 있어요. 제품별 간과 향은 달라요."
+  },
+  {
+    "ingredients": [
+      "파",
+      "대파",
+      "쪽파",
+      "실파",
+      "잔파"
+    ],
+    "candidates": [
+      "대파",
+      "쪽파",
+      "실파",
+      "잔파"
+    ],
+    "roles": [
+      "garnish",
+      "topping",
+      "finishing",
+      "seasoning"
+    ],
+    "step_pattern": "고명|마지막|마무리|뿌리|뿌려|(?:위에|위로).*올",
+    "block_pattern": "육수|우려|우려내|오래 끓|데쳐|데치|파기름|양념장|향을 내|볶",
+    "purpose": "파를 다지거나 잘게 썰어 완성 음식 위에 고명으로 올리기",
+    "reason": "잘게 썰어 마지막에 올리는 파 고명으로 쓸 수 있어요. 향의 강도는 달라요."
+  },
+  {
+    "ingredients": [
+      "애호박",
+      "주키니"
+    ],
+    "roles": [
+      "main",
+      "vegetable",
+      "side",
+      "filling"
+    ],
+    "step_pattern": "볶|굽|구워|부치|부쳐|끓|찌개|국물",
+    "block_pattern": "절여|절인|생으로",
+    "purpose": "호박을 썰어 익혀서 채소 식감 더하기",
+    "reason": "익혔을 때 비슷한 식감의 호박류예요. 수분 차이는 확인해 주세요."
+  },
+  {
+    "ingredients": [
+      "새송이버섯",
+      "느타리버섯",
+      "양송이버섯",
+      "팽이버섯",
+      "표고버섯",
+      "생표고버섯"
+    ],
+    "roles": [
+      "main",
+      "vegetable",
+      "side",
+      "topping"
+    ],
+    "step_pattern": "볶|굽|구워|부치|부쳐",
+    "block_pattern": "육수|우려|말린|건표고|불려|버섯을 통째|버섯의 갓|갓 안쪽|속을 채",
+    "purpose": "생버섯을 잘라 팬에서 볶거나 굽기",
+    "reason": "팬에서 익혀 식감과 감칠맛을 더하는 생버섯 후보예요. 잘라서 쓰는 조리에 맞아요."
+  },
+  {
+    "ingredients": [
+      "청경채",
+      "얼갈이배추",
+      "배추"
+    ],
+    "roles": [
+      "main",
+      "vegetable",
+      "side"
+    ],
+    "step_pattern": "볶",
+    "block_pattern": "김치|절이|절여|생으로",
+    "purpose": "잎채소를 짧게 볶아 줄기 식감 살리기",
+    "reason": "짧게 볶아 잎과 줄기의 식감을 살릴 수 있는 채소예요."
+  },
+  {
+    "ingredients": [
+      "양상추",
+      "로메인",
+      "적상추",
+      "청상추",
+      "버터헤드"
+    ],
+    "roles": [
+      "main",
+      "vegetable",
+      "side",
+      "garnish",
+      "topping",
+      "filling"
+    ],
+    "step_pattern": "샐러드|올리|올려|끼워|깔아|깔고|버무|생으로|샌드위치",
+    "block_pattern": "끓|볶|데치|데쳐|삶|오븐|가열",
+    "purpose": "연한 잎채소를 생으로 겹치거나 곁들이기",
+    "reason": "생으로 겹치거나 곁들이는 부드러운 잎채소로 쓸 수 있어요."
+  },
+  {
+    "ingredients": [
+      "오이",
+      "무",
+      "콜라비"
+    ],
+    "roles": [
+      "main",
+      "vegetable",
+      "side",
+      "filling"
+    ],
+    "step_pattern": "절여|절이|절인|절인다|버무|무치|무쳐|샐러드",
+    "block_pattern": "익히|끓|삶|볶|데치|데쳐|굽|구워|조림",
+    "purpose": "아삭한 채소를 생으로 무치거나 짧게 절이기",
+    "reason": "얇게 썰어 생으로 무치거나 짧게 절일 때 아삭한 식감을 낼 수 있어요."
+  },
+  {
+    "ingredients": [
+      "파프리카",
+      "피망"
+    ],
+    "roles": [
+      "main",
+      "vegetable",
+      "side"
+    ],
+    "step_pattern": "볶|굽|구워|생으로|샐러드",
+    "purpose": "피망류를 썰어 볶거나 생으로 곁들이기",
+    "reason": "비슷하게 썰어 볶거나 생으로 곁들이는 피망류예요."
+  },
+  {
+    "ingredients": [
+      "레몬즙",
+      "라임즙"
+    ],
+    "roles": [
+      "seasoning",
+      "dressing",
+      "sauce",
+      "acid",
+      "flavoring",
+      "marinade"
+    ],
+    "step_pattern": "섞|버무|무치|무쳐|드레싱|뿌리|뿌려|소스|양념",
+    "block_pattern": "응고|잼|병조림|통조림|살균|피클",
+    "purpose": "드레싱이나 양념에 감귤즙으로 산미 더하기",
+    "reason": "드레싱이나 양념에 감귤류의 산미를 더할 수 있어요. 향은 달라요."
+  },
+  {
+    "ingredients": [
+      "올리브오일",
+      "버터",
+      "카놀라유",
+      "포도씨유",
+      "식용유",
+      "현미유",
+      "해바라기씨유",
+      "옥수수유",
+      "콩기름"
+    ],
+    "candidates": [
+      "카놀라유",
+      "포도씨유",
+      "현미유",
+      "해바라기씨유",
+      "옥수수유",
+      "콩기름",
+      "식용유"
+    ],
+    "roles": [
+      "cooking_oil",
+      "cooking_fat",
+      "frying_oil",
+      "frying"
+    ],
+    "step_pattern": "볶|굽|구워|부치|부쳐|팬.*(?:기름|오일).*두르|튀기|튀겨",
+    "block_pattern": "반죽에|버터\\s*(?:향|소스|옷)|브라운\\s*버터|태운\\s*버터|갈색.*가열|유고형분|휘핑|거품|루를|유화",
+    "preserve_butter_flavor": true,
+    "purpose": "팬에 둘러 굽거나 볶거나 튀기는 데 쓰는 가열용 기름",
+    "reason": "팬 조리나 튀김에 쓰는 중성 식용유 후보예요."
+  },
+  {
+    "ingredients": [
+      "들기름",
+      "참기름"
+    ],
+    "roles": [
+      "seasoning",
+      "finishing",
+      "finishing_oil",
+      "dressing"
+    ],
+    "step_pattern": "무치|무쳐|무친|버무|마지막|마무리|불을 끄|드레싱",
+    "block_pattern": "볶|센\\s*불|튀기|튀겨|팬을|달군",
+    "purpose": "무침이나 마무리에 향미유의 향 더하기",
+    "reason": "무침이나 마지막에 향을 더하는 용도로 쓸 수 있어요. 향이 서로 달라요."
+  },
+  {
+    "ingredients": [
+      "미림",
+      "맛술",
+      "청주",
+      "요리술"
+    ],
+    "roles": [
+      "seasoning",
+      "sauce",
+      "marinade"
+    ],
+    "step_pattern": "양념|밑간|재워|조림",
+    "block_pattern": "디저트|단맛.*중요",
+    "purpose": "밑간 또는 조림에 조리주 넣기",
+    "reason": "밑간·조림에 쓰는 조리주 후보예요. 단맛과 향은 제품에 따라 달라요."
+  },
+  {
+    "ingredients": [
+      "물엿",
+      "올리고당",
+      "조청",
+      "꿀"
+    ],
+    "candidates": [
+      "올리고당",
+      "물엿",
+      "조청"
+    ],
+    "roles": [
+      "seasoning",
+      "sweetener",
+      "sauce",
+      "marinade",
+      "dressing"
+    ],
+    "step_pattern": "양념|소스|조림|드레싱|버무|섞",
+    "block_pattern": "반죽|굽|오븐|발효|캬라멜|카라멜|캐러멜|코팅을 굳",
+    "purpose": "양념 또는 소스에 액상 감미료로 단맛과 점도 더하기",
+    "reason": "양념에 단맛과 점도를 더하는 액상 감미료예요. 단맛과 점도는 달라요."
+  },
+  {
+    "ingredients": [
+      "소면",
+      "중면",
+      "세면"
+    ],
+    "roles": [
+      "main",
+      "grain"
+    ],
+    "step_pattern": "삶|끓는\\s*물|(?:건져|헹궈)",
+    "block_pattern": "튀김|튀기",
+    "purpose": "가는 밀 건면을 물에 삶기",
+    "reason": "물에 삶아 쓰는 가는 밀 건면이에요. 굵기에 맞춰 삶는 시간을 확인해 주세요."
+  },
+  {
+    "ingredients": [
+      "닭가슴살",
+      "닭안심"
+    ],
+    "roles": [
+      "main",
+      "protein"
+    ],
+    "step_pattern": "볶|굽|구워|삶|익혀|익힌|썰어.*(?:팬|넣)",
+    "block_pattern": "통째.*속|속을 채|스테이크.*두껍",
+    "purpose": "기름기 적은 닭고기를 썰어 볶거나 굽거나 삶기",
+    "reason": "지방이 적고 결이 비슷한 닭고기 부위예요. 두께에 따라 익히는 정도를 확인해 주세요."
+  },
+  {
+    "ingredients": [
+      "전분",
+      "감자전분",
+      "옥수수전분"
+    ],
+    "roles": [
+      "seasoning",
+      "binding",
+      "binder",
+      "thickener",
+      "sauce_thickener",
+      "sauce"
+    ],
+    "step_pattern": "전분물|농도|걸쭉|결착|반죽.*뭉치",
+    "block_pattern": "찹쌀떡|튀기|튀겨|코팅|굳혀 굳은",
+    "purpose": "전분으로 소스 농도를 내거나 재료를 뭉치게 하기",
+    "reason": "소스의 농도를 내거나 반죽을 뭉치게 하는 전분 후보예요. 점도는 달라요."
+  },
+  {
+    "ingredients": [
+      "다진 마늘"
+    ],
+    "candidates": [
+      "통마늘",
+      "마늘"
+    ],
+    "roles": [
+      "seasoning",
+      "aromatic",
+      "flavoring",
+      "sauce",
+      "marinade",
+      "dressing"
+    ],
+    "step_pattern": "볶|양념|소스|밑간|섞|버무|끓",
+    "purpose": "다진 마늘로 볶음이나 양념에 향 더하기",
+    "reason": "생마늘을 다진 뒤 원문의 같은 단계에서 사용할 수 있어요."
+  },
+  {
+    "ingredients": [
+      "브로콜리",
+      "콜리플라워"
+    ],
+    "roles": [
+      "main",
+      "vegetable",
+      "side"
+    ],
+    "step_pattern": "볶|굽|구워|데치|데쳐|찜|쪄",
+    "purpose": "꽃봉오리 채소를 나눠 볶거나 데치기",
+    "reason": "꽃봉오리를 나눠 볶거나 데치는 채소 후보예요. 익는 속도는 달라요."
+  }
+]

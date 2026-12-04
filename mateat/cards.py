@@ -2,8 +2,8 @@
 import logging
 from zlib import crc32
 
-from .catalog import (_catalog, exclusion_key, get_recipe_record, lookup_substitution, normalize, recipe_details,
-                      recipe_time)
+from .catalog import (_catalog, exclusion_key, get_recipe_record, lookup_substitution, normalize, rank_substitutes,
+                      recipe_details, recipe_time, substitution_key)
 from .fridge import compare_recipe_to_fridge
 from .difficulty import normalize_difficulty
 from .diet import preferred_minutes
@@ -37,6 +37,8 @@ def recipe_card(recipe_id, session, *, use_fridge=False, fridge=None, include_ti
     if use_fridge and fridge is None:
         fridge = compare_recipe_to_fridge(recipe_id, fridge=session.fridge)
     stock = {exclusion_key(name) for name, (amount, _) in session.fridge.items() if amount > 0}
+    substitute_stock = ({substitution_key(name) for name, (amount, _) in session.fridge.items() if amount > 0}
+                        if use_fridge else set())
     missing = {exclusion_key(name) for name in fridge["missing"]} if fridge else set()
     names = [item["name"] for item in recipe["ingredients"]]
     details = recipe_details(recipe_id)
@@ -49,9 +51,10 @@ def recipe_card(recipe_id, session, *, use_fridge=False, fridge=None, include_ti
         row["state"] = None if not fridge or key == "물" else \
             "missing" if key in missing else "have" if key in stock else None
         found = lookup_substitution(recipe_id, name)["substitutions"]
-        row["substitutes"] = list(dict.fromkeys(
-            s for entry in found for s in entry["substitutes"]
-            if not diet.ingredient(s)[0] and diet.allows_ingredient_recommendation(s)))
+        options = dict.fromkeys(s for entry in found for s in entry["substitutes"]
+                                if not diet.ingredient(s)[0] and diet.allows_ingredient_recommendation(s))
+        row["substitutes"] = rank_substitutes(options, substitute_stock)
+        row["available_substitutes"] = [s for s in row["substitutes"] if substitution_key(s) in substitute_stock]
     card = {**details, **summary(recipe, diet), "tips": recipe.get("tips") or [],
             "ingredients": details["ingredients"], "fridge": fridge,
             "timed_steps": (recipe.get("time") or {}).get("timed_steps") or []}

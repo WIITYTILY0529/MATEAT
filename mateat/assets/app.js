@@ -431,7 +431,21 @@ function turnHTML(t, i) {
       if (name === 'list_fridge_items') parts.push(`<div class="am">${r.map(x => esc(x.name + ' ' + amountText(x))).join(', ') || '냉장고가 비어 있어요.'}</div>`);
       if (name === 'compare_recipe_to_fridge') parts.push(`<div class="am">${linkify(r.details.join(', ') || '필수 재료가 모두 충분해요.')}</div>`);
       if (name === 'lookup_substitution') {
-        for (const s of r.substitutions) parts.push(`<div class="opt"><small>원문의 대체재</small><b>${esc(s.original_ingredient)} → ${esc(s.substitutes.join(', '))}</b><p>${esc(s.evidence_text)}</p></div>`);
+        const sourceCard = s => {
+          const held = s.available_substitutes?.length;
+          const label = held ? '원문 대체재 · 냉장고 보유' : '원문의 대체재';
+          const options = held ? s.available_substitutes : s.substitutes;
+          const others = held ? s.substitutes.filter(name => !options.includes(name)) : [];
+          return `<div class="opt"><small>${label}</small><b>${esc(s.original_ingredient)} → ${esc(options.join(', '))}</b>${others.length ? `<p><span>그 외 원문 후보</span> · ${esc(others.join(', '))}</p>` : ''}<p>${esc(s.evidence_text)}</p></div>`;
+        };
+        for (const s of r.substitutions.filter(s => s.available_substitutes?.length)) parts.push(sourceCard(s));
+        if (r.fridge_candidates?.length) {
+          const candidates = r.fridge_candidates.map(c => `<p><b class="fridge-candidate-name">${esc(c.name)}</b> · ${esc(c.reason)}</p>`).join('');
+          const usage = r.cooking_usage;
+          const evidence = usage ? `<p><b>조리 용도</b> · ${esc(usage.purpose)}</p><p><b>원문 ${esc(usage.step_order)}단계</b> · ${esc(usage.evidence)}</p>` : '';
+          parts.push(`<div class="opt"><small>냉장고 대체 후보</small>${candidates}${evidence}<p>대체 분량은 확인이 필요해요.</p></div>`);
+        }
+        for (const s of r.substitutions.filter(s => !s.available_substitutes?.length)) parts.push(sourceCard(s));
         for (const a of r.alternatives) parts.push(`<div class="opt"><small>${r.kind === 'same_menu' ? '같은 메뉴의 대체재' : '이 재료 없이 만드는 레시피'}</small><b>${esc(a.recipe_name)}</b>${(a.substitutions || []).map(s => `<p>${esc(s.original_ingredient)} → ${esc(s.substitutes.join(', '))}</p>`).join('')}<button class="btn sm2" data-act="selectId" data-r="${esc(a.recipe_id)}">레시피 보기</button></div>`);
       }
       if (['search_recipes', 'find_recipes_by_fridge'].includes(name) && !r.length) empty = true;

@@ -13,6 +13,7 @@ from .catalog import (CATEGORY_ALIASES, MEAL_WORDS, exclusion_key, exclusion_nam
                       split_dish_name, menu_names, normalize, resolve_substitution, search_recipes,
                       strip_suffixes, substitution_answer)
 from .cards import add_search_metrics, add_time_displays, recipe_card
+from .cooking_usage import classify_cooking_usage
 from .errors import InputError, ToolError
 from .fridge import compare_recipe_to_fridge, find_recipes_by_fridge, list_fridge_items, ranked_fridge_matches
 from .preferences import NEUTRAL_SCORE, cuisine_score
@@ -189,7 +190,8 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
 - 냉장고 후보는 fridge.covered == fridge.total이면 지금 만들 수 있는 메뉴, 작으면 부분 충족 후보로 소개하고 fridge.details의 부족 재료를 알려 주세요.
 - 부족한 재료는 도구가 준 재료 이름을 바꾸지 말고 쉼표로 나열하세요. URL은 쓰지 마세요(앱이 재료 이름에 구매 링크를 붙입니다).
 - 검색 결과의 time_known이 false인 레시피는 '조리 시간 미확인'이라고 밝히세요.
-- 대체재는 lookup_substitution 결과(grounded_summary, substitutions, alternatives)에 있는 것만 말하세요.
+- 대체재는 lookup_substitution의 grounded_summary에 나온 순서로 안내하세요. available_substitutes는 원문 후보 중 보유 재료이고, fridge_candidates는 조리 용도로 추론한 냉장고 후보입니다.
+- 원문에만 있고 냉장고에 없는 후보를 보유 중이라고 말하지 마세요. 대체 비율과 분량은 추측하지 마세요.
 - 자료에 없는 양, 시간, 대체재는 추측하지 말고, 결과가 없으면 어떤 조건을 완화할지 물어보세요.
 
 현재 My Fridge 설정: {'ON' if use_fridge else 'OFF'} (ON이면 앱이 검색 결과를 냉장고 기준으로도 보여 줍니다)
@@ -273,6 +275,12 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
         log.info("LLM 호출 %.1fs", time.monotonic() - started)
         return message
 
+    def classify_usage(recipe_name, ingredient, purposes, steps):
+        remaining = deadline - time.monotonic()
+        if remaining >= 3:
+            return classify_cooking_usage(recipe_name, ingredient, purposes, steps, timeout=min(12, remaining))
+        return None
+
     def forced_details(answer):
         """도구 없이 조리법을 글로만 답하면 이 대화에 나온 레시피를 조회하게 합니다. 못 고르면 None입니다."""
         history = json.dumps(session.history(context), ensure_ascii=False)
@@ -300,8 +308,8 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
         if not calls:
             answer = (message.get("content") or "").strip()
             substitutions = [d for n, _, d in results if n == "lookup_substitution" and "error" not in d]
-            if not answer and substitutions:
-                answer = substitutions[-1]["grounded_summary"]
+            if substitutions and (not answer or all(name == "lookup_substitution" for name, _, _ in results)):
+                answer = "\n\n".join(dict.fromkeys(row["grounded_summary"] for row in substitutions))
             if answer:
                 messages.append({"role": "assistant", "content": answer})
             return finish(answer, "answered" if answer else "empty")
@@ -408,6 +416,9 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
                         and diet_filter.check(recipe)["status"] != "blocked",
                         substitute_allowed=lambda name: not diet_filter.ingredient(name)[0]
                         and diet_filter.allows_ingredient_recommendation(name),
+                        inferred_allowed=lambda name: not diet_filter.ingredient(name)[1],
+                        fridge=fridge if use_fridge else None,
+                        classify_usage=classify_usage,
                     )
                     # 도구가 고른 근거 문장을 함께 넘겨 모델이 원문 밖 대체재를 만들지 않게 합니다.
                     data["grounded_summary"] = substitution_answer(data)
@@ -634,10 +645,11 @@ def chat_result(data, session=None, *, on_progress=None):
             answer += "\n\n" + ALLERGY_LABEL_NOTE
         elif substitutions and not searched:
             answer = substitutions[-1]["grounded_summary"]
-            if substitutions[-1]["alternatives"] or substitutions[-1]["substitutions"]:
+            if any(substitutions[-1][key] for key in ("alternatives", "substitutions", "fridge_candidates")):
                 answer += " " + ALLERGY_LABEL_NOTE
         elif status != "fridge_confirmation" and (searched or MENU_RECOMMENDATION.search(request)):
-            alternatives = any(rows["alternatives"] or rows["substitutions"] for rows in substitutions)
+            alternatives = any(rows["alternatives"] or rows["substitutions"] or rows["fridge_candidates"]
+                               for rows in substitutions)
             eligible = alternatives or any(session.diet.allows_recommendation(get_recipe(card["recipe_id"]))
                                            for card in cards)
             answer = ("등록한 알레르기 조건을 적용했어요. " + ALLERGY_LABEL_NOTE

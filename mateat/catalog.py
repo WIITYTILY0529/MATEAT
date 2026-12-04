@@ -1,5 +1,7 @@
 """레시피 카탈로그: 로딩, 검색, 재료 정규화, 대체재 조회."""
 import json
+import re
+from dataclasses import dataclass
 from pathlib import Path
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -363,28 +365,104 @@ def exclusion_names(recipe):
     return names | {name[i:] for name in names for i in range(1, len(name) - 1)}
 
 
+ingredient_dictionary = json.loads((ASSETS_DIR / "ingredient_dictionary.json").read_text(encoding="utf-8"))
+INGREDIENT_ALIASES = {normalize(name): tuple(aliases) for name, aliases in ingredient_dictionary["aliases"].items()}
+SUBSTITUTION_ALIASES = {normalize(alias): key for key, aliases in INGREDIENT_ALIASES.items() for alias in aliases}
+EXCLUSION_FAMILIES = {family: set(members) for family, members in ingredient_dictionary["exclusion_families"].items()}
+INGREDIENT_PARTS = re.compile(r"\s*(?:또는|혹은|/|,|·|및)\s*")
+
+
+def substitution_key(name):
+    key = normalize(name)
+    return SUBSTITUTION_ALIASES.get(key, exclusion_key(name))
+
+
+def substitution_names(recipe):
+    names = exclusion_names(recipe)
+    names.update(substitution_key(part) for item in recipe["ingredients"] for field in ("name", "normalized_name")
+                 if (value := item.get(field)) for part in INGREDIENT_PARTS.split(value) if part)
+    names.update(family for family, members in EXCLUSION_FAMILIES.items() if members & names)
+    return names
+
+
+@dataclass(frozen=True)
+class CookingRule:
+    purpose: str
+    targets: frozenset
+    candidates: tuple
+    roles: frozenset
+    step_pattern: re.Pattern
+    block_pattern: re.Pattern | None
+    reason: str
+    preserve_butter_flavor: bool
+
+
+FRIDGE_SUBSTITUTION_RULES = [
+    CookingRule(
+        purpose=rule["purpose"],
+        targets=frozenset(substitution_key(name) for name in rule["ingredients"]),
+        candidates=tuple(dict.fromkeys(substitution_key(name) for name in rule.get("candidates", rule["ingredients"]))),
+        roles=frozenset(rule["roles"]),
+        step_pattern=re.compile(rule["step_pattern"]),
+        block_pattern=re.compile(rule["block_pattern"]) if rule.get("block_pattern") else None,
+        reason=rule["reason"],
+        preserve_butter_flavor=rule.get("preserve_butter_flavor", False),
+    )
+    for rule in json.loads((ASSETS_DIR / "cooking_substitution_rules.json").read_text(encoding="utf-8"))
+]
+
+BUTTER_INGREDIENTS = {"버터", "가염버터", "무염버터"}
+BUTTER_NAME = r"(?<!땅콩)(?<!피넛)(?<!코코아)(?<!카카오)버터(?!헤드|넛|밀크)"
+BUTTER_IN_TITLE = re.compile(BUTTER_NAME)
+BUTTER_IN_FLAVOR_STEP = re.compile(
+    rf"{BUTTER_NAME}(?:의)?(?:풍미|향|맛|소스|옷|크림)"
+    rf"|(?:브라운|태운){BUTTER_NAME}"
+    rf"|{BUTTER_NAME}.{{0,25}}(?:끼얹|바스팅|향을내|풍미를더|맛을내)"
+    rf"|(?:마지막에|마지막으로|마무리로|불을끄고|불을끈뒤).{{0,20}}{BUTTER_NAME}.{{0,20}}(?:넣|더하|끼얹|바르|녹)"
+)
+NEUTRAL_OILS = {key for rule in FRIDGE_SUBSTITUTION_RULES if rule.preserve_butter_flavor for key in rule.candidates}
+
+
+def item_keys(item):
+    return {substitution_key(name) for name in (item["name"], item.get("normalized_name")) if name}
+
+
+def requires_butter_flavor(recipe, target_items):
+    butter = [item for item in target_items if item_keys(item) & BUTTER_INGREDIENTS]
+    if not butter:
+        return False
+    if BUTTER_IN_TITLE.search(normalize(recipe["recipe_name"])):
+        return True
+    if any(item.get("role") in {"flavoring", "aromatic", "finishing"} for item in butter):
+        return True
+    return any(BUTTER_IN_FLAVOR_STEP.search(normalize(step.get("text") or "")) for step in recipe.get("steps") or ())
+
+
 def lookup_substitution(recipe_id, ingredient):
     recipe = get_recipe_record(recipe_id)
-    key = exclusion_key(ingredient)
-    names = {key}
-    for item in recipe["ingredients"]:
-        item_names = {exclusion_key(item.get("normalized_name") or item["name"]),
-                      exclusion_key(item["name"])}
-        if key in item_names or ingredient.strip() in item["name"].split():
-            names.update(item_names)
+    targets = substitution_targets(recipe, ingredient)
+    names = {substitution_key(ingredient)} | set().union(*(item_keys(item) for item in targets))
+    butter_flavor = requires_butter_flavor(recipe, targets)
 
     entries = []
     for entry in recipe.get("substitutions") or []:
-        original = exclusion_key(entry["original_ingredient"])
+        original = substitution_key(entry["original_ingredient"])
         if original in names or any(
             original.startswith(name) and original[len(name):len(name) + 1].isdigit()
             for name in names
         ):
+            if butter_flavor:
+                options = [option for option in entry["substitutes"]
+                           if not NEUTRAL_OILS & substitution_names({"ingredients": [{"name": option}]})]
+                if options:
+                    entries.append({**entry, "substitutes": options})
+                continue
             entries.append(entry)
     return {
         "recipe_id": recipe_id,
         "recipe_name": recipe["recipe_name"],
         "ingredient": ingredient,
+        "butter_flavor_required": butter_flavor,
         "substitutions": entries,
         "source": recipe.get("source") or {},
     }
@@ -397,54 +475,192 @@ def menu_names(recipe):
     return names | {group for group in groups if any(group in name for name in names)}
 
 
-def resolve_substitution(recipe_id, ingredient, exclude_ingredients=(), *, recipe_allowed=None, substitute_allowed=None):
-    selected = get_recipe(recipe_id)
-    result = lookup_substitution(recipe_id, ingredient)
-    excluded = {exclusion_key(name) for name in exclude_ingredients}
-    def allowed_entries(entries):
-        allowed = []
-        for entry in entries:
-            options = [s for s in entry["substitutes"]
-                       if exclusion_key(s) not in excluded and (substitute_allowed is None or substitute_allowed(s))]
-            if options:
-                allowed.append({**entry, "substitutes": options})
-        return allowed
+def rank_substitutes(options, stock):
+    """보유 후보를 먼저 표시하고 원문의 후보 순서를 유지합니다."""
+    return sorted(options, key=lambda option: substitution_key(option) not in stock)
 
-    result["substitutions"] = allowed_entries(result["substitutions"])
-    result["alternatives"] = []
-    if result["substitutions"]:
+
+def substitution_targets(recipe, ingredient):
+    key = substitution_key(ingredient)
+    matched = [item for item in recipe["ingredients"]
+               if key in item_keys(item) or ingredient.strip() in item["name"].split()]
+    if not matched and key in EXCLUSION_FAMILIES:
+        family = [item for item in recipe["ingredients"]
+                  if key in substitution_names({"ingredients": [item]})]
+        if len({substitution_key(item.get("normalized_name") or item["name"]) for item in family}) == 1:
+            return family
+    return matched
+
+
+def ingredient_step_evidence(recipe, keys):
+    names = keys | {normalize(alias) for key in keys for alias in INGREDIENT_ALIASES.get(key, ())}
+    terms = "|".join(r"\s*".join(map(re.escape, name)) for name in sorted(names, key=lambda name: (-len(name), name)))
+    mention = re.compile(r"(?<!\w)(?:" + terms +
+                         r")(?=$|\d|[^\w]|(?:으로|부터|까지|을|를|은|는|이|가|과|와|도|만|에|로)(?![가-힣]))")
+    evidence = {}
+    for step in recipe.get("steps") or ():
+        text = step.get("text") or ""
+        mentions = [sentence for sentence in re.split(r"(?<=[.!?])\s+|\n+", text) if mention.search(sentence)]
+        if mentions:
+            evidence[step["order"]] = (text, mentions)
+    return evidence
+
+
+def cooking_rule_evidence(recipe, target_items, *, infer_role=False):
+    """대상 재료와 일치하고 원문의 금지 용도에 걸리지 않는 규칙을 고릅니다."""
+    if not target_items:
+        return [], {}
+    roles = {item.get("role") for item in target_items}
+    broad_roles = {None, "", "main", "vegetable", "seasoning", "side", "other", "additional"}
+    target_keys = [item_keys(item) for item in target_items]
+    butter_flavor = requires_butter_flavor(recipe, target_items)
+    rules = [rule for rule in FRIDGE_SUBSTITUTION_RULES
+             if all(rule.targets & keys for keys in target_keys)
+             and not (rule.preserve_butter_flavor and butter_flavor)
+             and roles <= (rule.roles | broad_roles if infer_role else rule.roles)]
+    if not rules:
+        return [], {}
+    evidence = ingredient_step_evidence(recipe, set().union(*target_keys))
+    sentences = [sentence for _, mentions in evidence.values() for sentence in mentions]
+    rules = [rule for rule in rules
+             if not (rule.block_pattern and any(rule.block_pattern.search(sentence) for sentence in sentences))]
+    return rules, evidence
+
+
+def matching_cooking_rules(recipe, target_items):
+    rules, evidence = cooking_rule_evidence(recipe, target_items)
+    return [rule for rule in rules
+            if any(rule.step_pattern.search(sentence) for _, mentions in evidence.values() for sentence in mentions)]
+
+
+def fridge_substitution_candidates(stock, target_keys, rules_for_target, allowed):
+    options = {}
+    for rule in rules_for_target:
+        for key in rule.candidates:
+            if key in stock and key not in target_keys and allowed(stock[key], inferred=True):
+                options.setdefault(key, {"name": stock[key], "reason": rule.reason})
+    return list(options.values())[:3]
+
+
+def classify_rule_usage(recipe, ingredient, target_items, stock, target_keys, allowed, classify):
+    rules, evidence = cooking_rule_evidence(recipe, target_items, infer_role=True)
+    supported = [
+        (rule, {order: text for order, (text, mentions) in evidence.items()
+                if any(rule.step_pattern.search(sentence) for sentence in mentions)})
+        for rule in rules if fridge_substitution_candidates(stock, target_keys, [rule], allowed)
+    ]
+    supported = [(rule, steps) for rule, steps in supported if steps]
+    if not supported:
+        return [], None
+    # 대상 재료가 등장하는 모든 단계를 제공해, 모델이 한 단계만 보고 복수 용도를 놓치지 않게 합니다.
+    steps = {order: text for order, (text, _) in evidence.items()}
+    decision = classify(recipe["recipe_name"], ingredient, [rule.purpose for rule, _ in supported], steps)
+    if decision is None:
+        return [], None
+    choice, order = decision
+    rule, verified = supported[choice]
+    if order not in verified:
+        return [], None
+    options = fridge_substitution_candidates(stock, target_keys, [rule], allowed)
+    return options, {"purpose": rule.purpose, "step_order": order, "evidence": verified[order]}
+
+
+def resolve_substitution(recipe_id, ingredient, exclude_ingredients=(), *, recipe_allowed=None,
+                         substitute_allowed=None, inferred_allowed=None, fridge=None, classify_usage=None):
+    selected = get_recipe_record(recipe_id)
+    result = lookup_substitution(recipe_id, ingredient)
+    target_items = substitution_targets(selected, ingredient)
+    keys = {substitution_key(ingredient)} | set().union(*(item_keys(item) for item in target_items))
+    excluded = {substitution_key(name) for name in exclude_ingredients}
+    stock = {}
+    for name, (amount, _) in (fridge or {}).items():
+        if amount > 0:
+            stock.setdefault(substitution_key(name), name)
+
+    def allowed(name, *, inferred=False):
+        return (not excluded & substitution_names({"ingredients": [{"name": name}]})
+                and (substitute_allowed is None or substitute_allowed(name))
+                and (not inferred or inferred_allowed is None or inferred_allowed(name)))
+
+    def allowed_entries(entries):
+        matches = []
+        for entry in entries:
+            choices = {}
+            for name in entry["substitutes"]:
+                key = substitution_key(name)
+                if key not in keys and allowed(name):
+                    choices.setdefault(key, name)
+            options = rank_substitutes(choices.values(), stock)
+            if options:
+                available = [name for name in options
+                             if (key := substitution_key(name)) in stock and allowed(stock[key])]
+                matches.append({**entry, "substitutes": options, "available_substitutes": available})
+        matches.sort(key=lambda entry: not entry["available_substitutes"])
+        return matches
+
+    result.update(substitutions=allowed_entries(result["substitutions"]), alternatives=[],
+                  fridge_candidates=[], fridge_checked=fridge is not None)
+    sources = result["substitutions"]
+    if sources and (fridge is None or any(entry["available_substitutes"] for entry in sources)):
+        return result
+    if not target_items and not sources:
+        result["kind"] = "unlisted"
         return result
 
-    keys = {exclusion_key(ingredient)}
-    for item in selected["ingredients"]:
-        pair = {exclusion_key(item.get("normalized_name") or item["name"]), exclusion_key(item["name"])}
-        if pair & keys or ingredient.strip() in item["name"].split():
-            keys.update(pair)
+    rules = matching_cooking_rules(selected, target_items)
+    if stock:
+        options = fridge_substitution_candidates(stock, keys, rules, allowed)
+        if not options and classify_usage is not None:
+            options, usage = classify_rule_usage(selected, ingredient, target_items, stock, keys, allowed, classify_usage)
+            if usage:
+                result["cooking_usage"] = usage
+        if options:
+            result["fridge_candidates"] = options
+    if sources:
+        return result
+
+    cooking_uses = {rule.purpose for rule in rules}
     dish = menu_names(selected)
     similar = []
     free = []
     selected_names = exclusion_names(selected)
     catalog = _catalog.get()
-    if isinstance(catalog, ChatCatalog):
-        load_recipe_records([row['recipe_id'] for row in catalog.titles() if dish & menu_names(row)])
-    for other in _catalog.get().values():
-        names = exclusion_names(other)
-        if other["recipe_id"] == recipe_id or names & excluded:
+    search_same_menu = not result["fridge_candidates"] and (fridge is None or bool(cooking_uses))
+    if isinstance(catalog, ChatCatalog) and search_same_menu:
+        load_recipe_records([row["recipe_id"] for row in catalog.titles()
+                             if row["recipe_id"] != recipe_id and dish & menu_names(row)])
+    try:
+        recipes = catalog.values()
+    except RecipeStoreError:
+        if not result["fridge_candidates"]:
+            raise
+        log.warning("대체 후보 안내 중 대안 레시피를 조회하지 못했습니다.")
+        return result
+    for other in recipes:
+        names = substitution_names(other)
+        other_id = other["recipe_id"]
+        if other_id == recipe_id or names & excluded:
             continue
         if recipe_allowed is not None and not recipe_allowed(other):
             continue
         same = bool(dish & menu_names(other))
         card = {k: other.get(k) for k in ("recipe_id", "recipe_name", "recipe_summary", "source")}
-        if same:
+        if same and search_same_menu:
+            record = get_recipe_record(other_id)
             for key in sorted(keys):
-                entries = allowed_entries(lookup_substitution(other["recipe_id"], key)["substitutions"])
+                if fridge is not None:
+                    other_uses = {rule.purpose for rule in matching_cooking_rules(record, substitution_targets(record, key))}
+                    if not cooking_uses & other_uses:
+                        continue
+                entries = allowed_entries(lookup_substitution(other_id, key)["substitutions"])
                 if entries:
                     similar.append({**card, "substitutions": entries})
                     break
         if not keys & names:
             free.append((same, other["category"] == selected["category"],
-                         len(base_names(other) & base_names(selected)), card))
+                         len(base_names(other) & selected_names), card))
     if similar:
+        similar.sort(key=lambda row: not any(entry["available_substitutes"] for entry in row["substitutions"]))
         result.update(kind="same_menu", alternatives=similar)
     else:
         free.sort(key=lambda row: row[:3], reverse=True)
@@ -452,16 +668,100 @@ def resolve_substitution(recipe_id, ingredient, exclude_ingredients=(), *, recip
     return result
 
 
+_NO_SUBSTITUTE_STEP_USES = (
+    (re.compile(r"휘핑|거품을\s*내"), "거품을 내는 재료로 써요. 대신 쓰려면 같은 방식으로 휘핑할 수 있어야 해요."),
+    (re.compile(r"찰기|쫀득"), "반죽에 찰기를 줘 모양을 잡는 데 써요. 반죽을 뭉치는 것만으로는 원문의 쫀득한 식감을 유지하기 어려워요."),
+    (re.compile(r"구멍.{0,30}(?:소를|속을)"), "구멍에 소를 채우는 데 써요. 같은 방식으로 만들려면 소를 채울 수 있는 구조가 필요해요."),
+    (re.compile(r"김\s*위에\s*밥"), "밥과 속재료를 얇게 감싸는 데 써요. 같은 결과를 내려면 김의 맛과 말았을 때의 형태를 함께 유지해야 해요."),
+)
+
+
+def no_substitute_explanation(recipe, ingredient, *, butter_flavor):
+    """선택한 원문에서 확인한 용도와 별도로 생략할 수 있는 마무리를 설명합니다."""
+    targets = substitution_targets(recipe, ingredient)
+    keys = set().union(*(item_keys(item) for item in targets))
+    if not keys:
+        return "", ""
+    if normalize("김밥 김") in keys:
+        keys.add("김")  # 재료 목록의 '김밥 김'을 조리 단계에서 '김'으로 줄여 쓰기도 합니다.
+    evidence = ingredient_step_evidence(recipe, keys)
+    leavening = any(item.get("role") == "leavening" for item in targets)
+    for order, (text, mentions) in evidence.items():
+        prefix = f"**원문 {order}단계**에서 {ingredient}의 쓰임을 보면, "
+        if leavening:
+            return f"**원문 {order}단계**에서 {ingredient}는 반죽을 부풀리는 역할을 해요.", ""
+        if butter_flavor and re.search(r"버터\s*향|풍미", text):
+            reason = (prefix + "버터를 넣어 풍미를 입히는 단계예요. "
+                      "팬에 두르는 기름만으로는 같은 풍미를 내기 어려워요.")
+            next_step = ""
+            if (len(evidence) == 1 and re.search(r"거의\s*다\s*익", text)
+                    and re.search(r"버터를\s*(?:마지막에|마무리로)\s*넣", text)
+                    and re.search(r"불을\s*약하게\s*줄", text) and re.search(r"빠르게\s*섞", text)):
+                next_step = ("**버터 없이 마무리하려면** 재료를 충분히 익힌 뒤, 버터를 넣는 부분을 건너뛰고 "
+                             "약불에서 빠르게 섞어 주세요. 버터 향은 빠져요.")
+            return reason, next_step
+        for pattern, explanation in _NO_SUBSTITUTE_STEP_USES:
+            if any(pattern.search(sentence) for sentence in mentions):
+                return prefix + explanation, ""
+    for order, (_, mentions) in evidence.items():
+        passage = next((" ".join(sentence.split()) for sentence in mentions
+                        if not re.search(r"대신|대체|또는|생략", sentence)), "")
+        if not passage:
+            continue
+        if len(passage) > 110:
+            passage = passage[:107].rstrip() + "…"
+        use = f"**원문 {order}단계**에서는 이렇게 사용해요. “{passage}”"
+        if butter_flavor:
+            use += " 이 요리에서 버터는 풍미를 내는 재료예요."
+        return use, ""
+    return "", ""
+
+
 def substitution_answer(data):
     ingredient = data["ingredient"]
-    if data["substitutions"]:
-        options = [s for entry in data["substitutions"] for s in entry["substitutes"]]
-        return f'{data["recipe_name"]} 원문에서 안내하는 {ingredient} 대체재는 {", ".join(options)}입니다.'
+    sources = data["substitutions"]
+    available = list(dict.fromkeys(name for entry in sources for name in entry["available_substitutes"]))
+    if available:
+        return f'{data["recipe_name"]} 원문에 나온 {ingredient} 대체재 중 냉장고에 {", ".join(available)}이(가) 있어요.'
+    if data["fridge_candidates"]:
+        options = ", ".join(row["name"] for row in data["fridge_candidates"])
+        source_status = ("원문 대체재는 현재 냉장고에 없어요." if sources else
+                         f"원문에서 {ingredient} 대체 안내를 찾지 못했어요.")
+        answer = (f"{source_status} 냉장고에 있는 {options}은(는) 조리 용도에 맞는 대체 후보예요. "
+                  "분량은 확인이 필요해요.")
+        if data["alternatives"]:
+            answer += f"\n\n{ingredient} 없이 만드는 다른 레시피도 아래에서 볼 수 있어요."
+        return answer
+    explanation, next_step = "", ""
+    if data.get("kind") != "unlisted" and (data["fridge_checked"] or not sources):
+        explanation, next_step = no_substitute_explanation(
+            get_recipe_record(data["recipe_id"]), ingredient, butter_flavor=data["butter_flavor_required"],
+        )
+    if sources:
+        options = list(dict.fromkeys(name for entry in sources for name in entry["substitutes"]))
+        answer = f'{data["recipe_name"]} 원문에서 안내하는 {ingredient} 대체재는 {", ".join(options)}입니다.'
+        if data["fridge_checked"]:
+            answer += " 현재 냉장고에서 조리 용도에 맞는 대체재를 확인하지 못했어요."
+        return "\n\n".join(filter(None, (answer, explanation)))
+    if data["kind"] == "unlisted":
+        return f'선택한 {data["recipe_name"]} 레시피의 재료 목록에서 {ingredient}을(를) 확인하지 못했어요.'
     if data["kind"] == "same_menu":
-        return f"선택한 원문에는 {ingredient} 대체 안내가 없습니다. 같은 메뉴의 다른 원문에서 대체재를 찾았습니다."
+        answer = f"선택한 원문에는 {ingredient} 대체 안내가 없습니다. 같은 메뉴의 다른 원문에서 대체재를 찾았습니다."
+        return "\n\n".join(filter(None, (answer, explanation)))
+    if explanation:
+        if data["fridge_checked"]:
+            answer = "냉장고에서 **같은 역할을 할 대체재를 확인하지 못했어요.**"
+        else:
+            answer = "선택한 원문에서 **같은 역할을 할 대체재를 확인하지 못했어요.**"
+        if not next_step and data["alternatives"]:
+            next_step = f"{ingredient} 없이 만드는 다른 레시피를 아래에서 볼 수 있어요."
+        return "\n\n".join(filter(None, (answer, explanation, next_step)))
+    if data["butter_flavor_required"]:
+        answer = "이 요리에서 버터는 풍미를 내는 재료예요. 같은 역할을 할 대체재를 찾지 못했어요."
+        return answer + (" 버터 없이 만드는 다른 레시피를 보여드릴게요." if data["alternatives"] else "")
     if data["alternatives"]:
-        return f"같은 메뉴에서도 {ingredient} 대체 안내를 찾지 못했습니다. 재료 목록에 {ingredient}이(가) 없는 레시피를 제안합니다."
-    return f"{ingredient} 대체 안내와 해당 재료 없이 만드는 다른 레시피를 모두 찾지 못했습니다."
+        return f"{ingredient} 대체재를 찾지 못했어요. 대신 재료 목록에 {ingredient}이(가) 없는 레시피를 보여드릴게요."
+    return f"{ingredient} 대체재를 확인하지 못했어요."
 
 
 def resolve_recipe_id(value):
