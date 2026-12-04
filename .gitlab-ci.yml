@@ -22,6 +22,7 @@ build-miniapp:
   script:
     - |
       podman build \
+        --build-arg "REVIEW_REVISION=$CI_COMMIT_SHORT_SHA" \
         --platform linux/amd64 \
         --layers \
         --cache-from "$CI_REGISTRY_IMAGE/buildcache" \

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MATEAT 화면 검토</title>
+<link rel="stylesheet" href="review.css">
+<script src="screens.js" defer></script>
+<script src="review.js" defer></script>
+<main>
+<header>
+<img src="screens/logo.png" alt="MATEAT">
+<div><p class="eyebrow">MATEAT · 디자인 검토</p><h1>전체 화면 모아보기</h1><p>흐름별로 화면을 비교하고 수정할 곳을 표시하세요.</p></div>
+</header>
+<div class="controls">
+<label for="query">화면 찾기</label><input id="query" type="search" placeholder="예: 프로필, 조리, 냉장고">
+<label class="toggle"><input id="flagged" type="checkbox"> 수정 표시만</label>
+<button id="refresh" type="button">갱신</button>
+<button id="export">메모 내보내기</button>
+</div>
+<div class="filters" id="filters" aria-label="화면 흐름"></div>
+<p class="status"><span id="count" aria-live="polite"></span><span id="version"></span></p>
+<div id="gallery"></div>
+<footer>실제 앱 템플릿에 예시 데이터를 적용한 화면입니다. 수정 표시와 메모는 이 브라우저에 저장됩니다.</footer>
+</main>
+<dialog id="viewer" aria-labelledby="viewerTitle">
+<div class="dialog-head"><h2 id="viewerTitle"></h2><button id="close">닫기</button></div>
+<div class="dialog-body"><iframe id="large" sandbox title="화면 상세 미리보기"></iframe>
+<div class="notes"><label class="toggle"><input id="mark" type="checkbox"> 수정 필요</label><label for="note">수정 메모</label><textarea id="note" rows="7" placeholder="예: 제목 위 여백을 10px 더 늘리기"></textarea><p id="saveState" role="status"></p></div></div>
+<div class="dialog-nav"><button id="previous">이전 화면</button><button id="next">다음 화면</button></div>
+</dialog>
+</html>

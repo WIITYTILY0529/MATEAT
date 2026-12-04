@@ -134,6 +134,11 @@ class DemoHandler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         if url.path in ("/health", "/healthz"):
             return self.respond(200, {"ok": True})
+        if url.path in ("/screen-review", "/screen-review/"):
+            review = ASSETS_DIR / "screen-review.html"
+            if not review.is_file():
+                return self.respond(404, {"error": "Screen review was not built."})
+            return self.respond(200, review.read_bytes(), "text/html; charset=utf-8")
         if url.path in ASSETS:
             if url.path == "/" and "new" in parse_qs(url.query):
                 # /?new=1: 기존 세션(대화 기록·제외 재료·냉장고)을 버리고 새 세션으로 시작합니다.
