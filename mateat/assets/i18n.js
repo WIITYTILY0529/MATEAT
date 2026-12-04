@@ -51,6 +51,32 @@ const I18N = (() => {
     // 프로필
     '로그인하면 냉장고, 요리 노트, 프로필이 계정에 저장돼요.': 'Log in to save your fridge, cooking notes and profile to your account.', '아이디': 'Username', '비밀번호': 'Password', '영문·숫자·_ 3~20자': '3–20 letters, numbers or _', '8자 이상': '8 characters or more', '로그인': 'Log In', '회원가입': 'Sign Up', '로그아웃했어요': 'Logged out', '이름': 'Nickname', '성별': 'Gender', '연령대': 'Age', '가구': 'Household', '요리 경험': 'Cooking Level', '좋아하는 음식': 'Save Dish Foods', '싫어하는 재료': 'Disliked Ingredients', '요리 유형 점수': 'Cuisine Ratings', '식단': 'Diet', '알레르기': 'Allergies', '보유 재료': 'Available Ingredients', '조리 시간': 'Cooking Time', '선호 조리 시간': 'Preferred cooking time', '어떤 요리를 좋아하나요?': 'What kinds of recipes do you enjoy?', '이 재료가 든 레시피는 뒤에 보여 드려요.': 'Recipes with these are shown later.', '좋아하는 유형에 높은 점수를 주세요.': 'Give higher ratings to the cuisines you like.', '맞지 않는 레시피는 추천에서 빠져요. 저탄수는 재료로 판단할 수 없어 챗봇이 참고만 해요.': 'Recipes that do not fit are hidden from your recommendations. Low-carb cannot be judged from ingredients, so the chatbot only takes it into account.', '이 재료가 든 레시피는 추천에서 빠져요. 재료 이름으로 판단하니 제품 성분표를 꼭 확인하세요.': 'Recipes containing these are removed from your recommendations. This is judged by ingredient names, so always check product labels.', '맞는 레시피를 먼저 보여 드려요.': 'Recipes that fit are shown first.', '성별 (선택)': 'Gender (optional)', '연령대 (선택)': 'Age (optional)', '가구 (선택)': 'Household (optional)', '내 냉장고와 연결돼 있어요.': 'Linked to My Fridge.', '내 냉장고 열기': 'Open My Fridge', '예: 덜 짜게, 튀김 요리 제외': 'e.g. less salty, no deep-frying', '직접 추가…': 'Add your own…', 'psave|저장': 'Save changes', '미설정': 'Not set', '이미 추가했어요': 'Already added', '20개까지 고를 수 있어요': 'You can choose up to 20', '20개까지 추가할 수 있어요': 'You can add up to 20', '이름을 입력해 주세요': 'Please enter a name', '프로필을 저장했어요. 추천에 반영돼요.': 'Profile saved. Recommendations updated.',
     '초보': 'Beginner', '중급': 'Intermediate', '고급': 'Advanced', '상관없음': 'Any', '15분 이내': '15 min or less', '30분 이내': '30 min or less', '여성': 'Female', '남성': 'Male', '10대': 'Teens', '60대 이상': '60 or older', '1인': '1 person', '5인 이상': '5 or more', '채식': 'Vegetarian', '비건': 'Vegan', '페스코': 'Pescatarian', '저탄수': 'Low-carb', 'dt|견과류': 'Nuts', 'dt|유제품': 'Dairy', 'dt|계란': 'Eggs', 'dt|해산물': 'Seafood', 'dt|글루텐': 'Gluten', '한식': 'Korean', '양식': 'Western', '중식': 'Chinese', '일식': 'Japanese', '하': 'Easy', '쉬움': 'Easy', '중': 'Medium', '보통': 'Medium', '상': 'Hard', '어려움': 'Hard',
+    // 레시피 탐색
+    '레시피 탐색': 'Explore Recipes',
+    '조건에 맞는 레시피': 'Matching Recipes',
+    '메뉴 확인 중': 'Checking recipes',
+    '프로필과 요리 취향을 반영해 골랐어요.': 'Selected based on your profile and cooking preferences.',
+    '내 냉장고 재료를 더 반영하고, 취향도 함께 고려했어요.': 'Recipes using your fridge ingredients rank higher, along with your preferences.',
+    'AI 예상시간은 범위의 최대값 기준이며 별도 대기는 제외해요.': 'The filter uses the upper end of the AI time estimate and excludes extra waiting.',
+    '레시피 이름 검색': 'Search by recipe name', '어떤 요리가 생각나세요?': 'What would you like to cook?',
+    '검색어 지우기': 'Clear search', '레시피 찾기': 'Find recipes', '요리 카테고리': 'Recipe categories',
+    '음식 문화': 'Cuisine', '모든 음식 문화': 'All cuisines', '조리시간': 'Cooking time', '시간 전체': 'Any cooking time',
+    '난이도 전체': 'Any difficulty', '내 재료 우선': 'Prioritize my ingredients',
+    '전체': 'All', '밥·죽': 'Rice & Porridge', '면': 'Noodles', '국·탕': 'Soups', '찌개·전골': 'Stews & Hot Pot',
+    '볶음': 'Stir-fries', '조림': 'Braised Dishes', '구이': 'Grilled Dishes', '찜·수육': 'Steamed & Boiled Dishes',
+    '튀김': 'Fried Dishes', '전·부침': 'Pan-fried Dishes', '절임·김치': 'Pickles & Kimchi', '소스·양념': 'Sauces & Seasonings',
+    '무침·샐러드': 'Seasoned Dishes & Salads', '빵·디저트': 'Bread & Desserts', '음료': 'Drinks', '미분류': 'Uncategorized',
+    '선택한 요리': 'Selected', '동남아식': 'Southeast Asian', '남아시아식': 'South Asian',
+    '중동·지중해식': 'Middle Eastern & Mediterranean', '중남미식': 'Latin American', '퓨전': 'Fusion',
+    '레시피를 불러오는 중': 'Loading recipes', '목록을 갱신하고 있어요.': 'Updating the list.',
+    '메뉴 목록을 가져오고 있어요. 카테고리와 필터는 바로 선택할 수 있어요.': 'Loading recipes. You can choose categories and filters now.',
+    '카테고리나 필터를 바꿔보세요.': 'Try a different category or filter.',
+    '필터 초기화': 'Reset filters', '레시피 더 보기': 'Show more recipes',
+    '최근 채팅': 'Recent chats', '최근 채팅 닫기': 'Close recent chats', '새 채팅': 'New chat',
+    '최근 대화 목록': 'Recent conversations', '대화를 불러오고 있어요.': 'Loading conversations.',
+    '아직 채팅이 없어요': 'No chats yet', '새 채팅으로 요리 이야기를 시작해 보세요.': 'Start a new chat to talk about cooking.',
+    '이전 대화 더 보기': 'Show older conversations', '내 계정의 대화만 저장하고 불러와요.': 'Only conversations from your account are shown.',
+    '체험 대화는 임시 저장되며 서버 재시작 시 사라져요.': 'Demo conversations are temporary and clear when the server restarts.',
     // 자주 쓰는 요리·재료
     '김치찌개': 'Kimchi Stew', '비빔밥': 'Bibimbap', '볶음밥': 'Fried Rice', '불고기': 'Bulgogi', '파스타': 'Pasta', '디저트': 'Dessert', '고수': 'Cilantro', '사과': 'Apple', '복숭아': 'Peach', '오렌지': 'Orange', '귤': 'Tangerine', '포도': 'Grape', '레몬': 'Lemon', '블루베리': 'Blueberry', '딸기': 'Strawberry', '바나나': 'Banana', '배': 'Pear', '당근': 'Carrot', '양배추': 'Cabbage', '브로콜리': 'Broccoli', '양파': 'Onion', '감자': 'Potato', '토마토': 'Tomato', '오이': 'Cucumber', '마늘': 'Garlic', '버섯': 'Mushroom', '파프리카': 'Bell Pepper', '가지': 'Eggplant', '대파': 'Green Onion', '쪽파': 'Scallion', '애호박': 'Korean Zucchini', '숙주': 'Mung Bean Sprouts', '소고기': 'Beef', '돼지고기': 'Pork', '닭고기': 'Chicken', '소시지': 'Sausage', '스팸': 'Spam', '햄': 'Ham', '베이컨': 'Bacon', '오리고기': 'Duck', '우유': 'Milk', '치즈': 'Cheese', '요거트': 'Yogurt', '버터': 'Butter', '생크림': 'Cream', '새우': 'Shrimp', '연어': 'Salmon', '오징어': 'Squid', '참치': 'Tuna', '명란젓': 'Salted Pollock Roe', '어묵': 'Fish Cake', '조개': 'Clam', '김': 'Dried Seaweed', '밥': 'Rice', '라면': 'Ramyeon', '식빵': 'Bread', '가래떡': 'Rice Cake Sticks', '소면': 'Thin Wheat Noodles', '박력분': 'Cake Flour', '김치': 'Kimchi', '두부': 'Tofu', '간장': 'Soy Sauce', '고추장': 'Gochujang', '된장': 'Doenjang', '참기름': 'Sesame Oil', '식용유': 'Cooking Oil', '설탕': 'Sugar', '고춧가루': 'Red Pepper Powder', '올리브오일': 'Olive Oil', 'item|계란': 'Egg', 'addPick|계란': 'Egg',
     // 서버가 알려 주는 오류
@@ -62,6 +88,20 @@ const I18N = (() => {
   const times = n => n === '1' ? 'once' : n === '2' ? 'twice' : `${n} times`;
   // [정규식, (이름 번역 함수, ...묶음) => 영어]. 이름 번역 함수는 아직 번역이 없으면 한국어를 돌려줍니다.
   const N = '([\\d.]+)', RULES = [
+    ['^(밥·죽|면|국·탕|찌개·전골|볶음|조림|구이|찜·수육|튀김|전·부침|절임·김치|소스·양념|무침·샐러드|빵·디저트|음료|기타|미분류|선택한 요리) 레시피$', (t, category) => `${t(category)} recipes`],
+    ['^레시피 ([0-9,]+)개$', (t, count) => `${count} ${count === '1' ? 'recipe' : 'recipes'}`],
+    ['^([0-9]+)분 이내$', (t, minutes) => `${minutes} min or less`],
+    ['^재료 ([0-9]+)/([0-9]+)개 있어요$', (t, have, total) => `${have} of ${total} ingredients on hand`],
+    ['^(.+) 찜한 요리 (추가|해제)$', (t, name, action) => action === '추가' ? `Save ${t(name)}` : `Remove ${t(name)} from saved dishes`],
+
+    ['^(?=.*초)((?:[0-9]+분(?: [0-9]+초)?|[0-9]+초)(?:~(?:[0-9]+분(?: [0-9]+초)?|[0-9]+초))?)$', (t, duration) => duration.split('~').map(dur).join('–')],
+    ['^별도: (.+)$', (t, duration) => `Extra wait: ${t(duration)}`],
+    ['^예상 (.+초(?:~[0-9]+분)?)$', (t, duration) => `Est. ${t(duration)}`],
+    ['^(.+초) 이상$', (t, duration) => `${t(duration)} or longer`],
+    ['^([0-9]+)~([0-9]+)분$', (t, lo, hi) => `${lo}–${hi} min`],
+    ['^(.+) · 질문 ([0-9]+)개$', (t, date, count) => `${t(date)} · ${count} ${count === '1' ? 'question' : 'questions'}`],
+    ['^([0-9]+)년 ([0-9]+)월 ([0-9]+)일$', (t, y, m, d) => new Intl.DateTimeFormat('en', {year:'numeric',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(+y,+m-1,+d)))],
+
     [`^예상 ${N}(?:~${N})?분$`, (t,a,b) => `Est. ${a}${b ? '–'+b : ''} min`],
     ['^\\((.+) 별도\\)$', (t,x) => `(${x.split(' · ').map(t).join(' · ')} extra)`],
     [`^${N}개$`, (t, n) => pcs(n)], [`^${N}개 → 선택$`, (t, n) => `${pcs(n)} → choose`], ['^(.+) → 선택$', (t, u) => `${u} → choose`],
