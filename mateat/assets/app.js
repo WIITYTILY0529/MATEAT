@@ -1163,7 +1163,9 @@ function fridgeListMarkup(shelves) {
     return dates || fridgeSort.compare(a, b);
   };
   return `<div class="fridge-list">
-    <div class="fridge-list-controls"><label><input id="fridge-expiring" type="checkbox" ${S.fridgeExpiring ? 'checked' : ''}> ${I18N.t('임박 재료만')}</label>
+    <div class="fridge-list-controls"><label class="fridge-expiring-filter">
+      <input id="fridge-expiring" type="checkbox" ${S.fridgeExpiring ? 'checked' : ''}>
+      <span>${svg(S.fridgeExpiring ? P.check : P.clock, 15)}${I18N.t('임박 재료만')}</span></label>
       <label class="fridge-order">${I18N.t('정렬')} <select id="fridge-order">${labels}</select></label></div>
     ${occupied.length ? occupied.map(([category, names]) => `<section><h5>${esc(category)}
       <span class="shelf-count">${I18N.lang === 'en' ? names.length + ' items' : names.length + '종'}</span></h5>

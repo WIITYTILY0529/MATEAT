@@ -582,6 +582,12 @@ a.btn{text-decoration:none}
 .stock-expiry.urgent{color:var(--red-deep);font-weight:700}
 .fridge-list-controls,.fridge-list-row,.browse-ingredient{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .fridge-list-controls{font-size:12px}
+.fridge-expiring-filter{position:relative;cursor:pointer}
+.fridge-expiring-filter input{position:absolute;width:1px;height:1px;opacity:0}
+.fridge-expiring-filter span{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--f-line);border-radius:999px;background:var(--f-card);color:var(--f-ink);font-weight:700;white-space:nowrap}
+.fridge-expiring-filter svg{flex:none;color:var(--sage-deep)}
+.fridge-expiring-filter input:checked+span{background:var(--sage-soft);border-color:var(--sage);color:var(--sage-deep)}
+.fridge-expiring-filter input:focus-visible+span{outline:2px solid var(--sage-deep);outline-offset:2px}
 .fridge-list-row .item{flex:1}
 .fridge-list-row .ib{width:32px;height:36px;flex:0 0 32px}
 .browse-ingredient{margin:6px 18px;font-size:13px}
