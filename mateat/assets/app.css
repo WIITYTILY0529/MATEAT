@@ -597,15 +597,18 @@ a.btn{text-decoration:none}
 .recipe-prep header,.recipe-prep li,.serving-buttons,.unit-help{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .recipe-prep ul,.step-ingredients ul{padding:0;list-style:none}
 .recipe-prep li{padding:7px 0;border-bottom:1px solid var(--f-line)}
-.recipe-prep li small,.shop-product small{display:block;color:var(--f-sub)}
+.recipe-prep li small{display:block;color:var(--f-sub)}
 .recipe-prep li button{flex:none}
 .serving-buttons .ib{width:32px;height:32px}
 .serving-buttons{white-space:nowrap}
 .unit-help{justify-content:flex-start}
-.shop-products{display:grid;gap:8px}
-.shop-products a{color:var(--sage-deep)}
-.shop-product{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--f-line);border-radius:12px}
-.shop-product img,.meal-photo{width:54px;height:54px;object-fit:cover;border-radius:8px}
+.cart-item{min-width:0;overflow-wrap:anywhere}
+.cart-product,.cart-actions{display:flex;align-items:center;gap:6px}
+.cart-product{margin-top:4px}
+.cart-product img{width:26px;height:26px;flex:none;object-fit:cover;border-radius:5px}
+.cart-actions{flex:none}
+.cart-actions .btn{padding-inline:10px;text-decoration:none}
+.meal-photo{width:54px;height:54px;object-fit:cover;border-radius:8px}
 .step-ingredients{border-top:1px solid var(--f-line);margin-top:10px;padding-top:8px;text-align:left;font-size:13px}
 .step-ingredients ul{margin:0;display:flex;flex-wrap:wrap;gap:4px 10px}
 .voice-step{text-align:left}

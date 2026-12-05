@@ -1304,15 +1304,15 @@ F.C5 = renderMeals;
 F.B8 = () => {
   const rows = personalRows('shopping');
   return `${hd('장바구니', S.shoppingFrom || 'B2')}<div class="sc" data-sc><div class="recipe-prep">
-    ${rows.length ? `<ul role="list">${rows.map((row, i) => `<li><div><b>${esc(row.name)}</b>
-      <small>${row.amount === null ? '필요량 확인' : esc(row.amount + row.unit)}</small></div>
-      <button class="btn sm2" data-act="shopRemove" data-index="${i}">빼기</button></li>`).join('')}</ul>
-      <section class="shop-products"><h4>관련 상품</h4>${rows.map(row => {
-        const products = (S.shoppingProducts || []).filter(product => norm(product.ingredient) === norm(row.name));
-        return products.length ? products.map(p => `<a class="shop-product" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">
-          <img src="${esc(p.image)}" alt="" loading="lazy"><span><b>${esc(p.name)}</b><small>${esc(p.capacity)} · ${esc(p.price)}</small></span></a>`).join('')
-          : `<a href="${esc(shopUrl(row.name))}" target="_blank" rel="noopener noreferrer">${esc(row.name)} · 상품 검색</a>`;
-      }).join('')}</section>` : emp('장바구니가 비어 있어요.', '')}
+    ${rows.length ? `<ul role="list">${rows.map((row, i) => {
+      const product = S.shoppingProducts?.find(item => norm(item.ingredient) === norm(row.name));
+      return `<li><div class="cart-item"><b>${esc(row.name)}</b>
+        <small>${row.amount === null ? '필요량 확인' : esc(row.amount + row.unit)}</small>
+        ${product ? `<div class="cart-product"><img src="${esc(product.image)}" alt="" loading="lazy">
+          <small>${esc(product.name)} · ${esc(product.capacity)} · ${esc(product.price)}</small></div>` : ''}</div>
+        <div class="cart-actions"><a class="btn sm2 pri" href="${esc(product?.url || shopUrl(row.name))}" target="_blank" rel="noopener noreferrer">구매</a>
+          <button class="btn sm2" data-act="shopRemove" data-index="${i}">삭제</button></div></li>`;
+    }).join('')}</ul>` : emp('장바구니가 비어 있어요.', '')}
   </div></div>`;
 };
 function renderSug() { const box = $('#sug'), q = norm($('#ing4').value);

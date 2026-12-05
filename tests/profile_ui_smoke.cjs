@@ -103,9 +103,12 @@ assert.equal(ingredientPlan(S.selected)[1].amount,'적당량');
 const realToast=toast;toast=()=>{};
 A.shopAdd({index:'0'});A.shopAdd({index:'0'});
 assert.equal(personalRows('shopping')[0].amount,500);
-assert(F.B8().includes('상품 검색'));
+const cart=F.B8();
+assert(cart.includes('shopping.naver.com')&&cart.includes('>구매</a>')&&cart.includes('>삭제</button>'));
+assert(cart.indexOf('>구매</a>')<cart.indexOf('>삭제</button>'));
 S.shoppingProducts=[{ingredient:'두부',name:'상품 표시 검사',capacity:'300 g',price:'3,000원',url:'https://example.com/',image:'https://example.com/food.jpg'}];
 assert(F.B8().includes('300 g · 3,000원'));
+assert(F.B8().includes('href="https://example.com/"'));
 toast=realToast;S.selected=originalSelected;
 storePersonalRows('meals',[
   {date:'2026-12-05',slot:'dinner',name:'두부구이'},

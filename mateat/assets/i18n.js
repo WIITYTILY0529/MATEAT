@@ -61,7 +61,7 @@ const I18N = (() => {
     '필요한 조리 도구': 'Tools you’ll need', '인분 줄이기': 'Decrease servings', '인분 늘리기': 'Increase servings',
     '장바구니': 'Cart', '장바구니에 담았어요.': 'Added to your cart.',
     '+ 담기': '+ Add', '부족한 재료 한 번에 담기': 'Add all missing ingredients', '필요량 확인': 'Check amount needed',
-    '관련 상품': 'Related products', '상품 검색': 'Search products', '장바구니가 비어 있어요.': 'Your cart is empty.',
+    '구매': 'Buy', '삭제': 'Delete', '장바구니가 비어 있어요.': 'Your cart is empty.',
     '냉장고 재료와 단위가 달라요.': 'The unit differs from your fridge stock.',
     '이번 단계 재료': 'Ingredients for this step', '읽어주는 중': 'Reading aloud', '명령을 듣는 중': 'Listening for a command', '음성 준비 중': 'Preparing audio', '다시 읽기': 'Read again',
     '팩': 'packs', '식단 기록': 'Meal log', '식단 기록 보기': 'View meal log', '식단에 기록하기': 'Log this meal',
