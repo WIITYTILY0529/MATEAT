@@ -180,7 +180,15 @@ assert.equal(waitLabel({type:'cooling',label:'한 김 식히기'}),'Cooling');
 I18N.lang='ko';
 assert.equal(waitLabel({type:'cooling',label:'한 김 식히기'}),'한 김 식히기');
 console.log('Main, browse, chat, recipe, cooking, completion, fridge, notes and profile templates rendered.');
-S.user=null;F.C1();F.L2();
+S.user=null;S.authChoice=null;
+const signedOut=F.C1();
+assert(signedOut.includes('data-form="login"')&&!signedOut.includes('내 계정으로 로그인'));
+assert(signedOut.indexOf('data-go="L2"')<signedOut.indexOf('form="account-form"'));
+A['pick-demo']();
+assert(F.C1().includes('data-act="start-demo"')&&!F.C1().includes('data-form="login"'));
+A['pick-demo']();
+assert(F.C1().includes('data-form="login"'));
+assert(F.L2().includes('data-form="signup"'));
 console.log('Profile settings, 5 setup stages, AEO, signed-out login/signup templates rendered in both languages.');
 `,context);
 

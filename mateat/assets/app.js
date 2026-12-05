@@ -1363,7 +1363,7 @@ function rememberAccount(user) {
 function accountForm(signup) {
   const text = byLanguage;
   const action = signup ? text('회원가입', 'Sign up') : text('로그인', 'Log in');
-  const useForm = signup || S.authChoice === 'member';
+  const useForm = signup || S.authChoice !== 'demo';
   const accounts = signup ? '' : `<div class="auth-accounts" role="group" aria-label="${text('로그인할 계정','Account to log in with')}">
     <button type="button" class="auth-card" data-act="pick-demo" aria-pressed="${S.authChoice === 'demo'}"><b>${text('MATEAT 체험 계정','MATEAT Demo Account')}</b><span>demo@example.com</span></button>
     ${S.recentAccounts.map(account => `<button type="button" class="auth-card" data-act="pick-account" data-user="${esc(account.username)}" aria-pressed="${S.authChoice === 'member' && S.authName === account.username}"><b>${esc(account.name)}</b><span>${esc(account.username)}</span></button>`).join('')}</div>`;
@@ -1371,14 +1371,15 @@ function accountForm(signup) {
   return `${signupStatus()}${heading}<div class="sc" data-sc><div class="onbody auth">
     <img class="auth-logo" src="${LOGO}" alt="MATEAT">
     <h2>${signup ? text('새 계정을 만들어요.', 'Create your account.') : text('다시 오셨네요.', 'Welcome back.')}</h2>
-    <p class="lead">${signup ? text('가입 후 요리 프로필을 설정할 수 있어요.', 'After you sign up, set up your cooking profile.') : text('계정을 선택한 뒤 로그인하세요.', 'Select an account, then log in.')}</p>
+    <p class="lead">${signup ? text('가입 후 요리 프로필을 설정할 수 있어요.', 'After you sign up, set up your cooking profile.') : useForm ? text('아이디와 비밀번호를 입력하거나 체험 계정을 선택하세요.', 'Enter your username and password or select the demo account.') : text('체험 계정 선택을 해제하려면 다시 누르세요.', 'Select the demo account again to clear the selection.')}</p>
     ${accounts}${useForm ? `<form id="account-form" data-form="${signup ? 'signup' : 'login'}">
       <section class="fs"><label class="field-label" for="lu">${text('아이디','Username')}</label><input class="inp" id="lu" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" autocomplete="username" autocapitalize="none" placeholder="${text('영문·숫자·_ 3~20자','3–20 letters, numbers, or underscores')}" value="${esc(S.authName)}"></section>
       <section class="fs"><label class="field-label" for="lp">${text('비밀번호','Password')}</label><input class="inp" id="lp" type="password" required minlength="8" maxlength="72" autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="${text('8자 이상','At least 8 characters')}"></section>
       ${S.authErr ? `<p class="errp" role="alert">${esc(I18N.t(S.authErr))}</p>` : ''}
     </form>` : ''}</div></div>
-    <div class="dock">${useForm ? `<button class="btn pri" type="submit" form="account-form" ${S.authBusy ? 'disabled' : ''}>${action}</button>` : `<button class="btn pri" data-act="start-demo" ${S.authChoice !== 'demo' || S.authBusy ? 'disabled' : ''}>${action}</button>`}
-    ${signup ? `<button class="text-btn" data-go="C1">${text('로그인으로 돌아가기','Back to log in')}</button>` : `<p class="auth-divider">${text('MATEAT가 처음이세요?','New to MATEAT?')}</p><button class="btn" data-go="L2">${text('회원가입','Sign up')}</button><button class="btn pri" data-act="pick-account">${text('내 계정으로 로그인','Log in with my account')}</button>`}</div>`;
+    <div class="dock">${signup ? '' : `<button class="btn" data-go="L2">${text('회원가입','Sign up')}</button>`}
+    ${useForm ? `<button class="btn pri" type="submit" form="account-form" ${S.authBusy ? 'disabled' : ''}>${action}</button>` : `<button class="btn pri" data-act="start-demo" ${S.authBusy ? 'disabled' : ''}>${action}</button>`}
+    ${signup ? `<button class="text-btn" data-go="C1">${text('로그인으로 돌아가기','Back to log in')}</button>` : ''}</div>`;
 }
 F.L2 = () => accountForm(true);
 F.C1 = () => { if (!S.user) return accountForm(false);
@@ -1865,7 +1866,7 @@ const A = {
     } catch (error) { toast(error.message); }
     finally { S.authBusy = false; buttons.forEach(button => { button.disabled = false; }); }
   },
-  'pick-demo'() { S.authChoice = 'demo'; S.authErr = ''; render(true); $('[data-act="pick-demo"]')?.focus({preventScroll:true}); },
+  'pick-demo'() { S.authChoice = S.authChoice === 'demo' ? null : 'demo'; S.authErr = ''; render(true); $('[data-act="pick-demo"]')?.focus({preventScroll:true}); },
   'pick-account'({user}) { S.authChoice = 'member'; S.authName = user || ''; S.authErr = ''; render(true); $(user ? '#lp' : '#lu')?.focus(); },
   lang(d) {
     const v = d.v || (I18N.lang === 'ko' ? 'en' : 'ko');
