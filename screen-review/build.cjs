@@ -30,6 +30,8 @@ const user={username:'review_demo',profile,preferred_foods:['한식'],disliked_i
 const recipes=['채소 계란말이','두부구이','토마토 파스타','감자전'].map((recipe_name,i)=>({recipe_id:'sample-'+i,recipe_name,category:['볶음','구이','면','전·부침'][i],cuisine:i===2?'양식':'한식',art:['계란','양파','소금'],recipe_summary:'냉장고 재료로 간단히 만드는 예시 요리예요.',ingredients:[{name:'계란',amount:'2개'},{name:'양파',amount:'½개'}],cooking_tools:[{name:'프라이팬'}],steps:[{text:'재료를 먹기 좋은 크기로 손질해요.',phase:'손질'},{text:'팬을 예열한 뒤 준비한 재료를 익혀요.',phase:'조리'}],time:{minutes:15,time_known:true},fridge:{present:2,covered:2,total:3,details:[]}}));
 Object.assign(S,{cuisines:['한식','양식','중식','일식','기타'],items:[{name:'계란',amount:6,unit:'개'},{name:'양파',amount:2,unit:'개'}],browse:{total:4,recipes},chat:[{q:'계란으로 만들 수 있는 요리 추천해 줘',res:{answer:'채소 계란말이를 추천해요. 양파를 잘게 썰어 넣어 보세요.',cards:[],results:[]}}],book:recipes.map((r,i)=>({...r,saved_at:i===0?'2026-12-04':null,favorite:i>0})),history:[{...recipes[0],cook_count:2,last_cooked_at:'2026-12-04'}],selected:recipes[0],draftDesign:clone(DESIGN),add:'',cook:{r:recipes[0],step:0,prep:{},qa:[],used:{},done:{ingredients:[],logged_in:true},note:'',rating:0}});
 const cards=[];
+Object.assign(S.items[0],{storage_location:'fridge',use_by:'2026-12-10',created_at:'2026-12-04T09:00:00+09:00'});
+Object.assign(S.items[1],{storage_location:'pantry',created_at:'2026-12-03T09:00:00+09:00'});
 function add(id,name,group,screen,render,auth=false){
  S.cur=screen;
  cards.push({id,name,group,screen,auth,lang:I18N.lang,html:render()});

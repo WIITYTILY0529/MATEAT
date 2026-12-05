@@ -3,7 +3,8 @@ import unittest
 from unittest.mock import patch
 
 from mateat import agent, user_store
-from mateat.fridge import edit_stock
+from mateat.errors import InputError
+from mateat.fridge import edit_stock, stock_details
 from mateat.session import Session
 from mateat.user_store import UserStoreError
 
@@ -16,6 +17,18 @@ class FridgeConfirmationTest(unittest.TestCase):
     def setUp(self):
         self.session = Session()
         self.session.fridge = {"양파": (1, "개"), "김치": (600, "g"), "대파": (2, "개")}
+
+    def test_fridge_details_survive_amount_updates_and_can_be_cleared(self):
+        details = stock_details({"storage_location": "fridge", "use_by": "2026-12-08"})
+        self.session.commit_fridge(self.session.fridge, details={"양파": details})
+        self.session.commit_fridge({**self.session.fridge, "양파": (2, "개")})
+        self.assertEqual(self.session.fridge_items()[0], {"name": "양파", "amount": 2, "unit": "개", **details})
+        self.session.commit_fridge(self.session.fridge, details={"양파": stock_details({"use_by": None})})
+        self.assertIsNone(self.session.fridge_details["양파"]["use_by"])
+        self.assertEqual(self.session.fridge_details["양파"]["storage_location"], "fridge")
+        for invalid in ({"use_by": "2026-02-30"}, {"storage_location": "invalid"}):
+            with self.assertRaises(InputError):
+                stock_details(invalid)
 
     def propose(self, request, *changes):
         message = {"tool_calls": [{"id": "preview", "type": "function", "function": {

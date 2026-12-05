@@ -14,8 +14,8 @@ from .cards import add_time_displays, home, recipe_card, summary
 from .catalog import ASSETS_DIR, get_recipe, has_recipe, recipe_catalog
 from .diet import validate_profile
 from .errors import AgentError, ConfigError, InputError
-from .fridge import (compare_recipe_to_fridge, completion_ingredients, edit_stock, list_fridge_items, suggest_used,
-                     use_stock)
+from .fridge import (compare_recipe_to_fridge, completion_ingredients, edit_stock, stock_details, stock_name,
+                     suggest_used, use_stock)
 from .onboarding import KEY as ONBOARDING_KEY, pending_setup, restriction_choices, save_setup
 from .preferences import CUISINES, validate_preferences
 from .session import sessions
@@ -124,7 +124,7 @@ class DemoHandler(BaseHTTPRequestHandler):
         profile = {key: value for key, value in session.user_profile.items() if key != ONBOARDING_KEY}
         user = {**session.profile, "profile": profile, "cuisines": session.preferences,
                 "onboarding": pending_setup(session), "demo": session.demo} if session.profile else None
-        return {"user": user, "items": list_fridge_items(fridge=session.fridge),
+        return {"user": user, "items": session.fridge_items(),
                 "design": session.design, "layout": session.layout, "cuisines": CUISINES,
                 "language": session.language, "favorite_ids": sorted(session.favorites),
                 "speech": bool(os.environ.get("GROQ_API_KEY", "").strip() and os.environ.get("GOOGLE_TTS_API_KEY", "").strip())}
@@ -178,7 +178,7 @@ class DemoHandler(BaseHTTPRequestHandler):
             if url.path == "/api/cuisines":
                 return self.respond(200, {"cuisines": CUISINES, "preferences": self.session().preferences})
             if url.path == "/api/fridge":
-                return self.respond(200, list_fridge_items(fridge=self.session().fridge))
+                return self.respond(200, self.session().fridge_items())
             if url.path in ("/api/recipe", "/api/fridge/complete"):
                 recipe_id = parse_qs(url.query).get("id", [""])[0]
                 with recipe_catalog(recipe_id=recipe_id):
@@ -278,7 +278,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                         return reply(502, {"error": payload["err"]})
                     cached = payload["res"]
                     if self.path == "/api/fridge/confirm":
-                        cached = {**cached, "items": list_fridge_items(fridge=self.session().fridge), "layout": self.session().layout}
+                        cached = {**cached, "items": self.session().fridge_items(), "layout": self.session().layout}
                     return reply(200, cached)
             if english and isinstance(data, dict):
                 self.read_english(data)
@@ -317,9 +317,11 @@ class DemoHandler(BaseHTTPRequestHandler):
                 session = self.session()
                 with session.fridge_lock:
                     updated = edit_stock(session.fridge, data)
-                    if updated != session.fridge:
-                        session.commit_fridge(updated)
-                    items = list_fridge_items(fridge=session.fridge)
+                    details = stock_details(data) if data["action"] == "save" else {}
+                    changes = {stock_name(session.fridge, data["name"].strip()): details} if details else {}
+                    if updated != session.fridge or changes:
+                        session.commit_fridge(updated, details=changes)
+                    items = session.fridge_items()
                 return self.respond(200, {"items": items})
             with recipe_catalog(chat=True):
                 if self.path == "/api/chat/search-more":
@@ -525,7 +527,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                 elif updated != session.fridge:
                     session.commit_fridge(updated)
                 status = 200
-                result = {"items": list_fridge_items(fridge=session.fridge), "ask_favorite": ask,
+                result = {"items": session.fridge_items(), "ask_favorite": ask,
                           "cook_count": session.recipes.get(recipe_id, {}).get("cook_count")}
         self.respond(status, result)
 

@@ -18,6 +18,7 @@ class Session:
 
     def __init__(self):
         self.fridge = dict(DEFAULT_FRIDGE)
+        self.fridge_details = {}
         self.fridge_revision = 0
         self.fridge_lock = threading.RLock()
         self.fridge_request_id = None
@@ -45,6 +46,7 @@ class Session:
         """로그인·로그아웃. 이전 사용자의 냉장고와 대화가 남지 않게 비운 뒤 계정을 바꿉니다."""
         with self.fridge_lock:
             self.fridge = dict(DEFAULT_FRIDGE)
+            self.fridge_details = {}
             self.fridge_revision = 0
             self.fridge_request_id = self.fridge_change = None
             self.recipe_search = None
@@ -93,6 +95,8 @@ class Session:
 
     def apply_state(self, state):
         self.fridge = {item["name"]: (item["amount"], item["unit"]) for item in state["fridge"]}
+        self.fridge_details = {item["name"]: {key: item.get(key) for key in ("created_at", "storage_location", "use_by")}
+                               for item in state["fridge"]}
         self.fridge_revision = state["revision"]
         self.profile = {key: state[key] for key in ("username", "preferred_foods", "disliked_ingredients")}
         self.preferences = state.get("cuisine_preferences") or {}  # SQL을 다시 실행하기 전에는 없습니다.
@@ -190,18 +194,25 @@ class Session:
             user_store.rpc(self.token(), "set_cuisine_preferences", {"p_preferences": scores})
         self.preferences = scores
 
-    def commit_fridge(self, updated):
+    def fridge_items(self):
+        return [{**row, **self.fridge_details.get(row["name"], {})} for row in list_fridge_items(fridge=self.fridge)]
+
+    def commit_fridge(self, updated, *, details=None):
         """냉장고 변경을 저장합니다. 로그인했으면 DB에 바뀐 항목만 보내고, 아니면 이 세션에만 둡니다."""
+        old = self.fridge
+        details = details or {}
         if self.auth:
-            old = self.fridge
             self.fridge_revision = user_store.rpc(self.token(), "fridge_apply", {
                 "p_revision": self.fridge_revision,
-                "p_upserts": [{"name": name, "amount": amount, "unit": unit}
-                              for name, (amount, unit) in updated.items() if old.get(name) != (amount, unit)],
+                "p_upserts": [{"name": name, "amount": amount, "unit": unit, **details.get(name, {})}
+                              for name, (amount, unit) in updated.items() if old.get(name) != (amount, unit) or name in details],
                 "p_deletes": [name for name in old if name not in updated],
             })
         else:
             self.fridge_revision += 1
+        now = datetime.now(timezone.utc).isoformat()
+        self.fridge_details = {name: {**(self.fridge_details.get(name, {}) if name in old else {"created_at": now}),
+                                      **details.get(name, {})} for name in updated}
         self.fridge = updated
 
     def begin_fridge_request(self):
@@ -237,7 +248,7 @@ class Session:
             answer = "냉장고 변경을 적용했어요." if decision == "apply" else "냉장고 변경을 취소했어요."
             self.record(context, [{"role": "user", "content": "적용" if decision == "apply" else "취소"},
                                   {"role": "assistant", "content": answer}], (), ())
-            return {"answer": answer, "items": list_fridge_items(fridge=self.fridge),
+            return {"answer": answer, "items": self.fridge_items(),
                     "layout": {name: place for name, place in self.layout.items() if name in self.fridge}}
 
     def history(self, context):

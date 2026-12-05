@@ -65,6 +65,20 @@ assert(listedFridge.includes('aria-label="선반 보기"'));
 assert(listedFridge.includes('data-name="계란"'));
 assert(listedFridge.includes('2개'));
 assert(listedFridge.indexOf('class="fridge-list"')<listedFridge.indexOf('data-form="editItem"'));
+S.items=[
+  {name:'오이',amount:2,unit:'개',storage_location:'fridge',use_by:'2026-12-08',created_at:'2026-12-04T00:00:00Z'},
+  {name:'양파',amount:1,unit:'개',use_by:'2026-12-05',created_at:'2026-12-03T00:00:00Z'},
+  {name:'대파',amount:1,unit:'개'},
+  ...S.items
+];
+S.fridgeOrder='expiry';
+const byExpiry=F.B2();
+assert(byExpiry.includes('2026-12-08')&&byExpiry.includes('위치 미등록')&&byExpiry.includes('기한 미등록'));
+assert(byExpiry.includes('3종')&&byExpiry.includes('<details class="fridge-empty">'));
+assert(byExpiry.indexOf('data-name="양파"')<byExpiry.indexOf('data-name="오이"'));
+assert(byExpiry.indexOf('data-name="대파"')>byExpiry.indexOf('data-name="오이"'));
+S.fridgeOrder='recent';
+assert(F.B2().indexOf('data-name="오이"')<F.B2().indexOf('data-name="양파"'));
 A.toggleFridgeView();
 assert(F.B2().includes('class="fridge"'));
 A.unsel();

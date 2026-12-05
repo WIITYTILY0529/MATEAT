@@ -1,5 +1,6 @@
 """냉장고 재고와 레시피 필요량 비교."""
 import math
+from datetime import date
 from decimal import Decimal
 
 from .errors import InputError
@@ -180,6 +181,30 @@ def use_stock(fridge, used):
     return updated
 
 
+def stock_name(fridge, name):
+    key = exclusion_key(name)
+    return next((item for item in fridge if exclusion_key(item) == key), name)
+
+
+def stock_details(data):
+    details = {}
+    if "storage_location" in data:
+        location = data["storage_location"]
+        if location not in (None, "fridge", "freezer", "pantry"):
+            raise InputError("보관 위치를 다시 선택해 주세요.")
+        details["storage_location"] = location
+    if "use_by" in data:
+        value = data["use_by"]
+        if value is not None:
+            try:
+                if date.fromisoformat(value).isoformat() != value:
+                    raise ValueError
+            except (ValueError, TypeError):
+                raise InputError("소비기한을 날짜로 입력해 주세요.") from None
+        details["use_by"] = value
+    return details
+
+
 def edit_stock(fridge, data):
     """검증한 재고 변경을 새 사본에 적용합니다."""
     if not isinstance(data, dict):
@@ -202,8 +227,7 @@ def edit_stock(fridge, data):
         raise InputError("수량은 0보다 큰 숫자로 입력해 주세요.")
     if unit not in UNITS:
         raise InputError("단위는 kg, g, ml, L, 개 중에서 골라 주세요.")
-    key = exclusion_key(name)
-    matching_name = next((item for item in fridge if exclusion_key(item) == key), name)
+    matching_name = stock_name(fridge, name)
     updated = fridge.copy()
     updated[matching_name] = (amount, unit)
     return updated

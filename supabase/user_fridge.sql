@@ -52,6 +52,9 @@ ALTER TABLE mateat_mock.user_profiles ADD COLUMN IF NOT EXISTS fridge_design jso
 ALTER TABLE mateat_mock.user_profiles ADD COLUMN IF NOT EXISTS language text CHECK (language IN ('ko', 'en'));
 ALTER TABLE mateat_mock.user_fridge_items ADD COLUMN IF NOT EXISTS shelf integer CHECK (shelf BETWEEN 0 AND 3);
 ALTER TABLE mateat_mock.user_fridge_items ADD COLUMN IF NOT EXISTS position integer;
+ALTER TABLE mateat_mock.user_fridge_items
+    ADD COLUMN IF NOT EXISTS storage_location text CHECK (storage_location IN ('fridge', 'freezer', 'pantry')),
+    ADD COLUMN IF NOT EXISTS use_by date;
 
 ALTER TABLE mateat_mock.user_recipes ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON mateat_mock.user_recipes FROM anon, PUBLIC;
@@ -105,7 +108,9 @@ BEGIN
         'revision', profile.fridge_revision,
         'fridge', COALESCE((
             SELECT jsonb_agg(jsonb_build_object('name', i.name, 'amount', i.amount, 'unit', i.unit,
-                                                'shelf', i.shelf, 'position', i.position)
+                                                'shelf', i.shelf, 'position', i.position,
+                                                'created_at', i.created_at, 'storage_location', i.storage_location,
+                                                'use_by', i.use_by)
                              ORDER BY i.created_at, i.name)
             FROM mateat_mock.user_fridge_items i WHERE i.user_id = uid
         ), '[]'::jsonb)
@@ -133,11 +138,15 @@ BEGIN
     END IF;
     DELETE FROM mateat_mock.user_fridge_items
     WHERE user_id = uid AND name = ANY (COALESCE(p_deletes, '{}'));
-    INSERT INTO mateat_mock.user_fridge_items (user_id, name, amount, unit)
-    SELECT uid, btrim(e ->> 'name'), (e ->> 'amount')::numeric, btrim(e ->> 'unit')
+    INSERT INTO mateat_mock.user_fridge_items (user_id, name, amount, unit, storage_location, use_by)
+    SELECT uid, btrim(e ->> 'name'), (e ->> 'amount')::numeric, btrim(e ->> 'unit'),
+           CASE WHEN e ? 'storage_location' THEN e ->> 'storage_location' ELSE existing.storage_location END,
+           CASE WHEN e ? 'use_by' THEN (e ->> 'use_by')::date ELSE existing.use_by END
     FROM jsonb_array_elements(COALESCE(p_upserts, '[]'::jsonb)) AS e
+    LEFT JOIN mateat_mock.user_fridge_items existing ON existing.user_id = uid AND existing.name = btrim(e ->> 'name')
     ON CONFLICT (user_id, name) DO UPDATE
-        SET amount = EXCLUDED.amount, unit = EXCLUDED.unit, updated_at = now();
+        SET amount = EXCLUDED.amount, unit = EXCLUDED.unit, storage_location = EXCLUDED.storage_location,
+            use_by = EXCLUDED.use_by, updated_at = now();
     IF (SELECT count(*) FROM mateat_mock.user_fridge_items WHERE user_id = uid) > 200 THEN
         RAISE EXCEPTION '냉장고에는 재료를 200개까지 저장할 수 있어요.' USING ERRCODE = 'PT400';
     END IF;
