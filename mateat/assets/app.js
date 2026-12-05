@@ -1261,17 +1261,20 @@ async function saveMeal() {
 function renderMeals() {
   const month = S.mealMonth || calendarDay().slice(0, 7);
   const [year, countMonth] = month.split('-').map(Number);
+  const firstDay = new Date(year, countMonth - 1, 1);
+  const monthLabel = new Intl.DateTimeFormat(I18N.lang, {year:'numeric', month:'long'}).format(firstDay);
   const dateCounts = new Map();
   const rows = personalRows('meals');
   for (const row of rows) {
     if (row.date.startsWith(month + '-')) dateCounts.set(row.date, (dateCounts.get(row.date) || 0) + 1);
   }
   const selected = S.mealDay;
-  const blanks = '<span></span>'.repeat(new Date(year, countMonth - 1, 1).getDay());
+  const blanks = '<span></span>'.repeat(firstDay.getDay());
   const dates = Array.from({length: new Date(year, countMonth, 0).getDate()}, (_, index) => {
     const day = index + 1, date = `${month}-${String(day).padStart(2, '0')}`, count = dateCounts.get(date) || 0;
     const active = selected === date;
-    return `<button class="btn sm2 ${active ? 'pri' : ''}" data-act="mealDay" data-date="${date}" aria-pressed="${active}" aria-label="${date} · ${count}"><span>${day}</span>${count ? `<small>${count}</small>` : ''}</button>`;
+    const countLabel = I18N.lang === 'en' ? `${count} ${count === 1 ? 'meal' : 'meals'}` : `식단 ${count}건`;
+    return `<button class="btn sm2" data-act="mealDay" data-date="${date}" aria-pressed="${active}" data-meal-level="${Math.min(count, 3)}" aria-label="${date} · ${countLabel}">${day}</button>`;
   });
   const list = rows.filter(row => row.date === selected);
   const details = selected ? `<section class="meal-day-details" aria-label="${esc(selected)}" aria-live="polite">
@@ -1283,8 +1286,15 @@ function renderMeals() {
       `<div><dt>${I18N.t(label)}</dt><dd>${list.filter(row => row.slot === key).length}</dd></div>`).join('')}</dl>
   </section>` : '<p class="hint">날짜를 선택하면 식단 기록을 볼 수 있어요.</p>';
   return `${hd('식단 기록', S.mealFrom || 'C3')}<div class="sc" data-sc><div class="recipe-prep">
-    <label class="stock-field">보기 월<input class="in1" id="meal-month" type="month" value="${esc(month)}"></label>
+    <div class="meal-month">
+      <h5 aria-live="polite" translate="no">${esc(monthLabel)}</h5>
+      <div class="meal-month-controls">
+        <button class="ib" data-act="mealMonth" data-d="1" aria-label="${I18N.t('다음 달')}">${svg(P.down,18)}</button>
+        <button class="ib" data-act="mealMonth" data-d="-1" aria-label="${I18N.t('이전 달')}">${svg(P.down,18)}</button>
+      </div>
+    </div>
     <div class="meal-calendar">${blanks}${dates.join('')}</div>
+    <p class="meal-calendar-key"><span aria-hidden="true"><i data-meal-level="1"></i><i data-meal-level="2"></i><i data-meal-level="3"></i></span>기록이 많은 날일수록 진하게 표시돼요.</p>
     ${details}
   </div></div>`;
 }
@@ -1936,6 +1946,13 @@ const A = {
   },
   openShopping(d) { S.shoppingFrom = d.from; go('B8'); },
   openMeals(d) { S.mealFrom = d.from; S.mealDay = null; go('C5'); },
+  mealMonth(d) {
+    const [year, month] = (S.mealMonth || calendarDay().slice(0, 7)).split('-').map(Number);
+    S.mealMonth = calendarDay(new Date(year, month - 1 + Number(d.d), 1)).slice(0, 7);
+    S.mealDay = null;
+    render(true);
+    $(`.meal-month-controls [data-d="${d.d}"]`, app)?.focus({preventScroll:true});
+  },
   mealDay(d) {
     S.mealDay = d.date;
     render(true);
@@ -2054,10 +2071,6 @@ document.addEventListener('input', e => { if(e.target.dataset.setupCuisine){upda
   if (e.target.id === 'ing4') renderSug();
   if (e.target.id === 'fb' && e.target.value.trim() && !S.cook.save) { S.cook.save = true; S.cook.note = e.target.value; const at = e.target.selectionStart; render(true); $('#fb').focus(); $('#fb').setSelectionRange(at, at); } });
 document.addEventListener('change', e => {
-  if (e.target.id === 'meal-month' && /^\d{4}-\d{2}$/.test(e.target.value)) {
-    S.mealMonth = e.target.value; S.mealDay = null; render(true);
-    return;
-  }
   if (e.target.id === 'fridge-expiring') {
     S.fridgeExpiring = e.target.checked;
     $('.fridge-list', app).outerHTML = fridgeListMarkup(fridgeShelves());

@@ -109,15 +109,20 @@ assert(F.B8().includes('300 g · 3,000원'));
 toast=realToast;S.selected=originalSelected;
 storePersonalRows('meals',[
   {date:'2026-12-05',slot:'dinner',name:'두부구이'},
-  {date:'2026-12-06',slot:'lunch',name:'감자전'}
+  {date:'2026-12-06',slot:'lunch',name:'감자전'},
+  {date:'2026-12-06',slot:'dinner',name:'파스타'},
+  ...['breakfast','lunch','dinner','snack'].map(slot=>({date:'2026-12-08',slot,name:'샐러드'}))
 ]);
 S.mealMonth='2026-12';
 assert(F.C1().includes('data-act="openMeals" data-from="C1"><span>식단 기록</span>'));
 A.openMeals({from:'C1'});
 assert.equal(S.cur,'C5');
 assert(F.C5().includes('data-go="C1"'));
-assert(F.C5().includes('data-date="2026-12-05"'));
-assert(F.C5().includes('data-date="2026-12-07"'));
+const mealCalendar=F.C5();
+assert(mealCalendar.includes('data-date="2026-12-05" aria-pressed="false" data-meal-level="1" aria-label="2026-12-05 · 식단 1건">5</button>'));
+assert(mealCalendar.includes('data-date="2026-12-06" aria-pressed="false" data-meal-level="2"'));
+assert(mealCalendar.includes('data-date="2026-12-07" aria-pressed="false" data-meal-level="0"'));
+assert(mealCalendar.includes('data-date="2026-12-08" aria-pressed="false" data-meal-level="3"'));
 assert(!F.C5().includes('data-act="mealView"'));
 A.mealDay({date:'2026-12-05'});
 const oneDay=F.C5();
@@ -128,6 +133,12 @@ assert(oneDay.includes('<dt>저녁</dt><dd>1</dd>'));
 A.mealDay({date:'2026-12-07'});
 assert(F.C5().includes('이날 식단 기록이 없어요.'));
 assert(F.C5().includes('<dt>저녁</dt><dd>0</dd>'));
+A.mealMonth({d:'1'});
+assert.equal(S.mealMonth,'2027-01');
+assert.equal(S.mealDay,null);
+assert(F.C5().includes('data-date="2027-01-01"'));
+A.mealMonth({d:'-1'});
+assert.equal(S.mealMonth,'2026-12');
 assert(stepIngredients({...S.cook.r,ingredients:[{name:'계란'}]}, {text:'계란 2개를 익힌다.',ingredient_indexes:[0]}).includes('2개'));
 assert(F.A7().indexOf('id="voice-step-text"')<F.A7().indexOf('class="dock voice-controls"'));
 I18N.lang='en';I18N.cachedEnglish=text=>({'요리 소개':'An easy recipe.'})[text]||null;

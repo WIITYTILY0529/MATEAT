@@ -67,7 +67,11 @@ S.sel='계란';add('fridge-edit','냉장고 재료 수량 편집',states,'B2',F.
 S.fridgeList=true;add('fridge-list','냉장고 재료 목록',states,'B2',F.B2);S.fridgeList=false;
 storePersonalRows('shopping',[{name:'두부',key:'두부',amount:250,unit:'g'}]);
 add('shopping-list','장보기 목록',states,'B8',F.B8);
-storePersonalRows('meals',[{name:'채소 계란말이',date:'2026-12-05',slot:'dinner'}]);
+storePersonalRows('meals',[
+ {name:'채소 계란말이',date:'2026-12-05',slot:'dinner'},
+ ...['lunch','dinner'].map(slot=>({name:'두부구이',date:'2026-12-12',slot})),
+ ...['breakfast','lunch','dinner'].map(slot=>({name:'양배추찜',date:'2026-12-21',slot}))
+]);
 S.mealMonth='2026-12';
 add('meals-calendar','식단 기록 · 달력',states,'C5',F.C5);
 S.mealDay='2026-12-05';add('meals-selected','식단 기록 · 날짜 선택',states,'C5',F.C5);
