@@ -571,6 +571,13 @@ a.btn{text-decoration:none}
 .vnote{margin:10px 20px 0;color:var(--f-sub);font-size:12.5px;text-align:center}
 
 /* fridge items + editing */
+.fridge-list{padding:4px 18px 12px;display:grid;gap:16px}
+.fridge-list h5{margin:0 0 7px;display:flex;align-items:center;gap:7px;font-size:13.5px}
+.fridge-list ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.fridge-list .item{width:100%;height:auto;min-height:48px;flex-direction:row;justify-content:flex-start;gap:10px;padding:8px 12px;border:1px solid var(--f-line);box-shadow:none;text-align:left}
+.fridge-list .item .ico{width:28px;font-size:21px}
+.fridge-list .item .nm{flex:1;min-width:0;padding:0;white-space:normal;overflow-wrap:anywhere;font-size:13.5px}
+.fridge-list .item .am2{flex:none;font-size:12px}
 .item.sel{outline:3px solid var(--red);outline-offset:1px}
 .edit{flex:none;margin:8px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--f-card);border-radius:14px;padding:12px 14px;box-shadow:0 -4px 14px rgba(90,66,48,.12);font-weight:600}
 .fc button{cursor:pointer}

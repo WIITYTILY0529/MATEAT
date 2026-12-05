@@ -73,7 +73,7 @@ function readRecentAccounts() {
 }
 const S = { cur: 'S0', fridgeOn: false, user: null, items: [], design: clone(DESIGN), draftDesign: null, target: 'ext', cuisines: [],
   favoriteIds: [], favoriteBusy: [], home: null, homeErr: null, browse: null, browseErr: null, browseLoading: false, browseRequest: 0, browseFilters:{category:'all',cuisine:'all',minutes:'0',difficulty:'all',fridge:false,q:''}, chat: [], chatThreads: [], chatId: null, busy: false, selected: null, from: 'A3', cook: null, mods: {}, voice: { paused: false, speaking: false },
-  cat: '채소', add: null, sel: null, banner: null, newItem: null, book: null, bookTab: 'saved', draft: null, history: null, historyErr: null, authErr: '', authName: '', authBusy: false, recentAccounts: readRecentAccounts() };
+  cat: '채소', add: null, sel: null, fridgeList: false, banner: null, newItem: null, book: null, bookTab: 'saved', draft: null, history: null, historyErr: null, authErr: '', authName: '', authBusy: false, recentAccounts: readRecentAccounts() };
 
 const CHAT_STREAM = 'application/x-ndjson';
 async function readChatStream(response, onProgress) {
@@ -1045,13 +1045,26 @@ F.B1 = () => `${pageHeader('내 냉장고')}
 ${nav('B1')}`;
 const item = n => `<button class="item ${S.newItem === n ? 'new' : ''} ${S.sel === n ? 'sel' : ''}" type="button" data-act="editFridgeItem" aria-expanded="${S.sel === n}" data-name="${esc(n)}" aria-label="${esc(n)} ${esc(amountText(itemOf(n)))}"><span class="ico" aria-hidden="true">${icoFor(n)}</span><span class="nm">${esc(n)}</span><span class="am2">${esc(amountText(itemOf(n)))}</span></button>`;
 const unitSel = u => `<select class="in1" id="unit" required aria-label="단위">${u && !UNITS.includes(u) ? `<option value="">${esc(u)} → 선택</option>` : ''}${UNITS.map(x => `<option ${x === (u || 'g') ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
-F.B2 = () => `${hd('내 냉장고', 'B1')}
+F.B2 = () => {
+  const shelves = fridgeShelves();
+  const switchLabel = I18N.t(S.fridgeList ? '선반 보기' : '목록 보기');
+  const switchIcon = S.fridgeList ? P.fridge : '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>';
+  const toggle = `<button class="ib" type="button" id="fridge-view-toggle" data-act="toggleFridgeView"
+    aria-controls="fridge-stock" aria-label="${esc(switchLabel)}" title="${esc(switchLabel)}">${svg(switchIcon, 20)}</button>`;
+  const contents = S.fridgeList
+    ? (S.items.length ? `<div class="fridge-list">${shelves.filter(([, names]) => names.length).map(([category, names]) =>
+        `<section><h5>${esc(category)} <span class="shelf-count">${names.length}</span></h5>
+          <ul role="list">${names.map(name => `<li>${item(name)}</li>`).join('')}</ul></section>`).join('')}</div>`
+      : `<p class="hint">${I18N.t('냉장고에 재료가 없어요.')}</p>`)
+    : `<div class="fridge"><div class="lt"></div>${shelves.map(([category, names]) => `<section class="shelf" data-category="${category}"><h5>${category}${names.length ? `<span class="shelf-count">${names.length}</span>` : ''}</h5><div class="shelf-items">${names.map(item).join('')}</div></section>`).join('')}</div><div style="height:8px"></div>`;
+  return `${hd('내 냉장고', 'B1', toggle)}
 ${S.banner ? `<div class="banner">${svg(P.check, 18)} <span>${esc(S.banner)}</span></div>` : `<p class="hint">${S.user ? '재료를 눌러 수량을 바꿀 수 있어요.' : '예시 냉장고예요. 로그인하면 내 냉장고가 저장돼요.'}</p>`}
-<div class="sc" data-sc><div class="fridge"><div class="lt"></div>${fridgeShelves().map(([category, names]) => `<section class="shelf" data-category="${category}"><h5>${category}${names.length ? `<span class="shelf-count">${names.length}</span>` : ''}</h5><div class="shelf-items">${names.map(item).join('')}</div></section>`).join('')}</div><div style="height:8px"></div></div>
+<div class="sc" id="fridge-stock" data-sc>${contents}</div>
 ${S.sel ? `<form class="edit" data-form="editItem" aria-labelledby="fridge-edit-name">
   <b id="fridge-edit-name" tabindex="-1">${esc(S.sel)}</b><input class="in1" id="amt" type="number" step="any" min="0" required value="${itemOf(S.sel).amount}" aria-label="수량">${unitSel(itemOf(S.sel).unit)}
   <div class="rowb"><button class="btn pri sm2" type="submit">저장</button><button class="btn sm2" type="button" data-act="removeItem">빼기</button><button class="btn sm2" type="button" data-act="unsel">취소</button></div>
 </form>` : `<div class="bar"><button class="btn" data-act="customize">냉장고 꾸미기</button><button class="btn pri" data-go="B3">+ 재료 추가</button></div>`}`;
+};
 F.B3 = () => `${hd('재료 추가', 'B2')}
 <div class="cat-strip">
   <button class="cat-arrow" data-act="scrollCats" data-dir="-1" aria-controls="ingredient-categories" aria-label="이전 카테고리 보기" disabled>${svg(P.chev, 18)}</button>
@@ -1420,7 +1433,7 @@ async function changeItem(change, banner) {
     S.home = null;
     const editing = S.cur === 'B2' && !!S.sel;
     S.sel = null; S.cur = 'B2'; S.banner = banner; S.newItem = added?.name ?? null; render(editing);
-    $('.fridge .item.new', app)?.scrollIntoView({ block: 'nearest' });
+    $('#fridge-stock .item.new', app)?.scrollIntoView({ block: 'nearest' });
   });
 }
 async function finish() { await busy(async () => {
@@ -1712,6 +1725,11 @@ const A = {
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   },
   cat(d) { if (S.cat !== d.c) { S.cat = d.c; render(); $('.cats .pill.on', app).focus({ preventScroll: true }); } },
+  toggleFridgeView() {
+    S.fridgeList = !S.fridgeList;
+    render();
+    $('#fridge-view-toggle')?.focus({ preventScroll: true });
+  },
   editFridgeItem(d, trigger) {
     if (S.sel === d.name) return A.unsel();
     S.sel = d.name; render(true);
@@ -1723,7 +1741,7 @@ const A = {
   unsel() {
     const name = S.sel;
     S.sel = null; render(true);
-    $$('.fridge .item', app).find(el => el.dataset.name === name)?.focus({ preventScroll: true });
+    $$('#fridge-stock .item', app).find(el => el.dataset.name === name)?.focus({ preventScroll: true });
   },
   customize() { S.draftDesign = clone(S.design); S.target = 'ext'; go('B6'); },
   target(d) { S.target = d.t; render(true); },

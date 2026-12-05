@@ -60,6 +60,7 @@ const response={answer:'채소 계란말이를 추천해요.',results:[],cards:[
 S.chat=[{q:'계란 요리 추천해 줘',res:response}];add('recipe-card-open','채팅 조리 카드 펼침',states,'A3',F.A3);
 S.chat=[{q:'냉장고에 계란 2개 추가해 줘',res:{answer:'계란 2개를 추가할까요?',results:[],cards:[],fridge_confirmation_id:'sample'}}];add('fridge-confirm','채팅에서 냉장고 변경 확인',states,'A3',F.A3);S.chat=mainChat;
 S.sel='계란';add('fridge-edit','냉장고 재료 수량 편집',states,'B2',F.B2);S.sel=null;
+S.fridgeList=true;add('fridge-list','냉장고 재료 목록',states,'B2',F.B2);S.fridgeList=false;
 S.target='int';add('fridge-inner-design','냉장고 꾸미기 · 안쪽',states,'B6',F.B6);S.target='ext';
 S.bookTab='saved';S.book=null;add('book-loading','요리 노트 불러오는 중',states,'B7',F.B7);
 S.book=[];add('book-empty','요리 노트 비어 있음',states,'B7',F.B7);S.book=mainBook;
