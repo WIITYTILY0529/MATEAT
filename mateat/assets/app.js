@@ -1372,7 +1372,7 @@ function accountForm(signup) {
       ${S.authErr ? `<p class="errp" role="alert">${esc(I18N.t(S.authErr))}</p>` : ''}
     </form>` : ''}</div></div>
     <div class="dock">${useForm ? `<button class="btn pri" type="submit" form="account-form" ${S.authBusy ? 'disabled' : ''}>${action}</button>` : `<button class="btn pri" data-act="start-demo" ${S.authChoice !== 'demo' || S.authBusy ? 'disabled' : ''}>${action}</button>`}
-    ${signup ? `<button class="text-btn" data-go="C1">${text('로그인으로 돌아가기','Back to log in')}</button>` : `<p class="auth-divider">${text('MATEAT가 처음이세요?','New to MATEAT?')}</p><button class="btn" data-go="L2">${text('회원가입','Sign up')}</button><button class="text-btn auth-other-account" data-act="pick-account">${text('내 계정으로 로그인','Log in with my account')}</button>`}</div>`;
+    ${signup ? `<button class="text-btn" data-go="C1">${text('로그인으로 돌아가기','Back to log in')}</button>` : `<p class="auth-divider">${text('MATEAT가 처음이세요?','New to MATEAT?')}</p><button class="btn" data-go="L2">${text('회원가입','Sign up')}</button><button class="btn pri" data-act="pick-account">${text('내 계정으로 로그인','Log in with my account')}</button>`}</div>`;
 }
 F.L2 = () => accountForm(true);
 F.C1 = () => { if (!S.user) return accountForm(false);
