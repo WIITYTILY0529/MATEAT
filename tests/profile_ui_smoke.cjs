@@ -80,7 +80,10 @@ assert(byExpiry.indexOf('data-name="대파"')>byExpiry.indexOf('data-name="오�
 S.fridgeOrder='recent';
 assert(F.B2().indexOf('data-name="오이"')<F.B2().indexOf('data-name="양파"'));
 A.toggleFridgeView();
-assert(F.B2().includes('class="fridge"'));
+const shelvesOnly=F.B2();
+assert(shelvesOnly.includes('class="fridge"'));
+assert(shelvesOnly.includes('data-name="오이"')&&shelvesOnly.includes('class="am2">2개'));
+assert(!shelvesOnly.includes('class="stock-location"')&&!shelvesOnly.includes('class="stock-expiry'));
 A.unsel();
 assert(!F.B2().includes('data-form="editItem"'));
 assert(F.B2().includes('data-act="customize"'));

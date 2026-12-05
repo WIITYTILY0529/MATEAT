@@ -1190,7 +1190,7 @@ F.B2 = () => {
     aria-controls="fridge-stock" aria-label="${esc(switchLabel)}" title="${esc(switchLabel)}">${svg(switchIcon, 20)}</button>`;
   const contents = S.fridgeList
     ? fridgeListMarkup(shelves)
-    : `<div class="fridge"><div class="lt"></div>${shelves.map(([category, names]) => `<section class="shelf" data-category="${category}"><h5>${category}${names.length ? `<span class="shelf-count">${names.length}</span>` : ''}</h5><div class="shelf-items">${names.map(item).join('')}</div></section>`).join('')}</div><div style="height:8px"></div>`;
+    : `<div class="fridge"><div class="lt"></div>${shelves.map(([category, names]) => `<section class="shelf" data-category="${category}"><h5>${category}${names.length ? `<span class="shelf-count">${names.length}</span>` : ''}</h5><div class="shelf-items">${names.map(name => item(name)).join('')}</div></section>`).join('')}</div><div style="height:8px"></div>`;
   return `${hd('내 냉장고', 'B1', toggle)}
 ${S.banner ? `<div class="banner">${svg(P.check, 18)} <span>${esc(S.banner)}</span></div>` : `<p class="hint">${S.user ? '재료를 눌러 수량을 바꿀 수 있어요.' : '예시 냉장고예요. 로그인하면 내 냉장고가 저장돼요.'}</p>`}
 <div class="sc" id="fridge-stock" data-sc>${contents}</div>
