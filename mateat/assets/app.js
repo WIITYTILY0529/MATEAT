@@ -1461,6 +1461,7 @@ ${row('아이디', S.user.username)}${row('이름', p.name)}${row('성별', p.ge
 <div><dt>조리 시간</dt><dd>${esc(p.time==='상관없음'?'상관 없음':p.time==='60분 이내'?'1시간 이내':p.time)}</dd></div>${row('기타', p.other)}</dl>
 <button class="btn pri pe" data-go="C2">프로필 설정</button>
 <div class="list"><button data-act="hopen"><span>나의 기록</span>${svg(P.chev,18)}</button><button data-act="openMeals" data-from="C1"><span>식단 기록</span>${svg(P.chev,18)}</button><button data-act="openShopping" data-from="C1"><span>장바구니</span>${svg(P.chev,18)}</button></div>
+<button class="guide-replay" type="button" data-act="guideMenu" translate="no">${byLanguage('안내 다시 보기','Replay guide')}</button>
 <button class="btn sm2 profile-logout" type="button" data-act="logout">로그아웃</button>
 </div>
 ${nav('C1')}`; };
@@ -1611,7 +1612,213 @@ function render(keep) {
     else if (questionTop !== null && questionTop <= 9) showLastQuestion(n, questionTop);
   }
   if (S.cur === 'B4') renderSug();
+  renderUsageGuide();
 }
+const USAGE_GUIDES = {
+  A1: [
+    ["[data-form=\"home\"]", {"ko": "검색", "en": "Search"}, {"ko": "‘계란 요리 추천해 줘’처럼 적고 돋보기를 누르세요.", "en": "Enter a request such as “Suggest an egg dish” and tap Search."}],
+    [".tgrow", {"ko": "내 냉장고 사용", "en": "Use My Fridge"}, {"ko": "스위치를 켜면 냉장고에 등록한 재료를 추천에 반영해요.", "en": "Turn on the switch to use your fridge ingredients in recommendations."}],
+    [".more", {"ko": "추천 레시피", "en": "Recommended recipes"}, {"ko": "추천 레시피를 누르면 레시피 탐색 화면이 열려요.", "en": "Tap Recommended Recipes to open recipe browsing."}],
+  ],
+  A2: [
+    [".browse-search", {"ko": "레시피 이름 검색", "en": "Search by name"}, {"ko": "찾는 요리 이름을 입력하고 돋보기를 누르세요.", "en": "Enter a recipe name and tap Search."}],
+    [".browse-filters", {"ko": "탐색 필터", "en": "Filters"}, {"ko": "음식 문화·조리시간·난이도로 좁히고, ‘내 재료 우선’을 켤 수 있어요.", "en": "Filter by cuisine, cooking time, or difficulty, or prioritize your ingredients."}],
+    [".browse-grid", {"ko": "레시피 카드", "en": "Recipe card"}, {"ko": "카드를 누르면 상세 화면으로 가요. 별을 누른 요리는 요리 노트의 ‘찜한 요리’에서 볼 수 있어요.", "en": "Tap a card for details. Starred recipes appear under Favorites in Recipe Book."}],
+  ],
+  A3: [
+    ["[data-act=\"openCard\"],[data-act=\"closeCard\"]", {"ko": "조리 카드 보기 · 접기", "en": "Expand or collapse"}, {"ko": "‘조리 카드 보기’를 누르면 도구, 재료, 조리 순서가 펼쳐져요. ‘조리카드 접기’를 누르면 다시 접혀요.", "en": "Open the card for tools, ingredients, and steps. Collapse it to return to the summary."}],
+    ["[data-act=\"select\"]", {"ko": "이 레시피 선택", "en": "Choose this recipe"}, {"ko": "이 버튼을 누르면 해당 요리의 레시피 상세 화면이 열려요.", "en": "Tap to open the recipe detail page."}],
+    ["[data-form=\"follow\"]", {"ko": "이어서 물어보세요", "en": "Ask a follow-up"}, {"ko": "아래 입력창에 질문을 적고 보내기 버튼을 누르세요.", "en": "Type a follow-up in the field below and tap Send."}],
+  ],
+  A5: [
+    [".facts", {"ko": "시간 · 출처", "en": "Time and source"}, {"ko": "조리 시간을 보고, 출처 링크가 있으면 원문 레시피를 열어 보세요.", "en": "Check the time and open the original recipe when a source link is shown."}],
+    [".recipe-prep", {"ko": "재료 준비 · 장바구니", "en": "Ingredients and shopping list"}, {"ko": "보유 여부와 부족량을 확인하세요. ‘+ 담기’로 필요한 재료를 장바구니에 담을 수 있어요.", "en": "Check what you have and what is missing. Tap Add to put missing items on the shopping list."}],
+    [".showcta", {"ko": "요리 시작하기", "en": "Start cooking"}, {"ko": "‘요리 시작하기’를 누르면 첫 조리 단계로 이동해요.", "en": "Tap Start Cooking to open the first instruction."}],
+  ],
+  A6: [
+    [".prep", {"ko": "재료 준비", "en": "Ingredient checklist"}, {"ko": "‘재료 준비’를 펼쳐 준비한 재료를 눌러서 체크해요.", "en": "Expand the checklist and tap each ingredient you have prepared."}],
+    [".cook-controls .two", {"ko": "다음 단계 · 요리 완료", "en": "Next step or Finish Cooking"}, {"ko": "준비되면 ‘다음 단계’를 누르세요. 마지막에는 ‘요리 완료’로 바뀌어요.", "en": "Tap Next Step when ready. The last step shows Finish Cooking."}],
+    [".cook-controls [data-go=\"A7\"]", {"ko": "보이스 메이트 켜기", "en": "Turn on Voice Mate"}, {"ko": "조리 중 음성 기능을 쓰려면 ‘보이스 메이트 켜기’를 눌러요. 마이크 권한 안내가 나올 수 있어요.", "en": "Tap Turn On Voice Mate to use voice features while cooking. A microphone permission prompt may appear."}],
+    [".cook-dock [data-act=\"mic\"]", {"ko": "마이크로 조리 안내 받기", "en": "Get cooking guidance by microphone"}, {"ko": "입력창 옆 마이크를 누르고 ‘불은 어느 정도로 켜?’처럼 물어보면 조리 안내를 받을 수 있어요. 질문을 직접 적어도 돼요.", "en": "Tap the microphone next to the input and ask a question like “How high should the heat be?” to get cooking guidance. You can also type your question."}],
+  ],
+  A8: [
+    ["#stars", {"ko": "별점과 메모", "en": "Rating and note"}, {"ko": "별점을 누르고, 다음에 참고할 내용을 메모에 적으세요.", "en": "Pick a rating and write anything you want to remember."}],
+    ["[data-act=\"save\"]", {"ko": "레시피 저장", "en": "Save recipe"}, {"ko": "‘레시피 저장’을 선택하면 요리 노트의 ‘만든 요리’에서 볼 수 있어요.", "en": "Choose Save Recipe to keep it under Cooked in Recipe Book."}],
+    ["#cons", {"ko": "냉장고 재료 업데이트", "en": "Update fridge ingredients"}, {"ko": "사용한 재료를 누르고 사용량을 입력하면 그만큼 냉장고에서 빠져요.", "en": "Select ingredients you used and enter the amounts to subtract."}],
+    ["[data-act=\"complete\"]", {"ko": "완료", "en": "Done"}, {"ko": "선택한 내용을 확인하고 ‘완료’를 눌러 마무리하세요.", "en": "Review your selections and tap Done."}],
+  ],
+  B2: [
+    ["#fridge-stock", {"ko": "재료 수량 바꾸기", "en": "Change quantity"}, {"ko": "종류별로 나뉜 재료에서 수량을 바꿀 재료를 누르세요.", "en": "Tap an ingredient in its category to edit the quantity."}],
+    ["[data-go=\"B3\"]", {"ko": "+ 재료 추가", "en": "Add ingredients"}, {"ko": "‘+ 재료 추가’에서 종류를 골라요. 목록에 없으면 ‘찾는 재료가 없나요? 직접 입력하기’를 누르세요.", "en": "Choose a category under Add Ingredients, or use the manual entry option."}],
+  ],
+  B7: [
+    [".hseg", {"ko": "만든 요리 · 찜한 요리", "en": "Cooked and Favorites"}, {"ko": "요리 완료 후 저장한 레시피는 ‘만든 요리’에, 별을 누른 레시피는 ‘찜한 요리’에 모여요.", "en": "Recipes saved after cooking appear in Cooked. Starred recipes appear in Favorites."}],
+    [".recipe-book-grid", {"ko": "레시피 다시 열기", "en": "Reopen a recipe"}, {"ko": "저장한 요리 카드를 누르면 레시피를 다시 볼 수 있어요.", "en": "Tap a saved recipe card to reopen it."}],
+  ],
+  C1: [
+    ["[data-go=\"C2\"]", {"ko": "프로필 설정", "en": "Profile settings"}, {"ko": "요리 경험, 좋아하는 요리, 식단 제한, 알레르기, 선호 조리 시간을 설정할 수 있어요.", "en": "Set cooking experience, food preferences, dietary restrictions, allergies, and preferred cooking time."}],
+    ["[data-act=\"hopen\"]", {"ko": "나의 기록", "en": "My History"}, {"ko": "‘나의 기록’을 눌러 계정의 활동 기록을 확인하세요.", "en": "Open My History to review account activity."}],
+    ["[data-act=\"openMeals\"]", {"ko": "식단 기록 · 장바구니", "en": "Food record and shopping list"}, {"ko": "프로필에서 식단 기록과 장바구니로 바로 갈 수 있어요.", "en": "Open food records and your shopping list directly from Profile."}],
+  ],
+  B1: [
+    ["[data-go=\"B2\"]", {"ko": "냉장고 열기", "en": "Open fridge"}, {"ko": "냉장고 그림을 누르면 안에 있는 재료와 수량을 볼 수 있어요.", "en": "Tap the fridge to see your ingredients and their quantities."}],
+    ["[data-act=\"openShopping\"]", {"ko": "장바구니", "en": "Shopping list"}, {"ko": "장바구니 아이콘을 누르면 담아 둔 재료를 확인할 수 있어요.", "en": "Tap the shopping list icon to see the ingredients you added."}],
+  ],
+};
+
+const GUIDE_TABS = [
+  ['A1', 'Chat', 'Chat', ['A1','A2','A3','A5','A6','A7','A8']],
+  ['B1', '내 냉장고', 'My Fridge', ['B1','B2','B3','B4','B6']],
+  ['B7', '요리 노트', 'Recipe Book', ['B7']],
+  ['C1', '프로필', 'Profile', ['C1','C2','C3','C5']],
+];
+const usageGuide = {account:null, tab:null, open:false, screen:null, point:0, finished:new Set(), seen:new Set()};
+
+function syncUsageGuide() {
+  const account = S.user?.username ?? null;
+  const tab = account && GUIDE_TABS.find((entry) => entry[3].includes(S.cur));
+  if (account !== usageGuide.account) {
+    usageGuide.account = account;
+    usageGuide.tab = null;
+  }
+  if (tab !== usageGuide.tab) {
+    usageGuide.tab = tab;
+    usageGuide.open = false;
+    usageGuide.finished.clear();
+    usageGuide.screen = null;
+    if (tab) {
+      const key = `mateat.guide.${account}.${tab[0]}`;
+      try { if (localStorage.getItem(key)) usageGuide.seen.add(key); } catch {}
+      usageGuide.open = !usageGuide.seen.has(key);
+      usageGuide.seen.add(key);
+      try { localStorage.setItem(key, '1'); } catch {}
+    }
+  }
+  if (usageGuide.screen !== S.cur) {
+    usageGuide.screen = S.cur;
+    usageGuide.point = 0;
+  }
+}
+
+function renderUsageGuide() {
+  syncUsageGuide();
+  const points = USAGE_GUIDES[S.cur];
+  if (!usageGuide.open || !points || usageGuide.finished.has(S.cur) ||
+      (S.cur === 'A3' && S.chat.at(-1)?.wait) ||
+      (S.cur === 'A8' && S.cook?.end)) return;
+  const overlay = document.createElement('div');
+  overlay.className = 'usage-guide';
+  overlay.setAttribute('translate', 'no');
+  overlay.innerHTML = `<div class="usage-guide-focus" hidden></div><section class="usage-guide-card" aria-label="${byLanguage('사용 안내','Usage guide')}">
+    <div class="usage-guide-copy" role="status" aria-atomic="true"><small></small><h3></h3><p></p></div>
+    <div class="usage-guide-actions"><button type="button" class="btn sm2" data-act="guideClose">${byLanguage('닫기','Close')}</button><button type="button" class="btn pri sm2" data-act="guideNext"></button></div>
+  </section>${points.map((_, i) => `<button type="button" class="usage-guide-marker" data-act="guidePoint" data-i="${i}">${i+1}</button>`).join('')}`;
+  app.append(overlay);
+  setUsageGuidePoint(usageGuide.point);
+}
+
+function setUsageGuidePoint(index, reveal=false) {
+  const overlay = $('.usage-guide', app);
+  if (!overlay) return;
+  const points = USAGE_GUIDES[S.cur];
+  usageGuide.point = index;
+  const [selector, title, text] = points[index];
+  const label = byLanguage(usageGuide.tab[1], usageGuide.tab[2]);
+  $('small', overlay).textContent = `${label} · ${index+1} / ${points.length}`;
+  $('h3', overlay).textContent = title[I18N.lang];
+  $('p', overlay).textContent = text[I18N.lang];
+  $('[data-act="guideNext"]', overlay).textContent = index === points.length-1
+    ? byLanguage('완료','Done') : byLanguage('다음','Next');
+  $$('.usage-guide-marker', overlay).forEach((button, i) => {
+    button.setAttribute('aria-pressed', String(i === index));
+    button.setAttribute('aria-label', `${i+1}. ${points[i][1][I18N.lang]}`);
+  });
+  if (reveal) $(selector, app)?.scrollIntoView({block:'nearest', inline:'nearest'});
+  positionUsageGuide();
+}
+
+function positionUsageGuide() {
+  const overlay = $('.usage-guide', app);
+  if (!overlay) return;
+  const points = USAGE_GUIDES[S.cur], bounds = app.getBoundingClientRect();
+  const card = $('.usage-guide-card', overlay);
+  const focus = $('.usage-guide-focus',overlay);
+  focus.hidden = true;
+  const reserved = $('.nav', app)?.getBoundingClientRect().height ?? 0;
+  const maxY = Math.max(8, bounds.height - reserved - card.offsetHeight - 10);
+  const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+  let targetTop = maxY;
+  $$('.usage-guide-marker', overlay).forEach((button, i) => {
+    const target = $(points[i][0], app), rect = target?.getBoundingClientRect();
+    const scroller = target?.closest('[data-sc]')?.getBoundingClientRect();
+    const visible = rect && rect.width > 0 && rect.height > 0 &&
+      rect.bottom > (scroller?.top ?? bounds.top) && rect.top < (scroller?.bottom ?? bounds.bottom);
+    button.hidden = !visible;
+    if (!visible) return;
+    const top = Math.max(rect.top, scroller?.top ?? bounds.top) - bounds.top;
+    const bottom = Math.min(rect.bottom, scroller?.bottom ?? bounds.bottom) - bounds.top;
+    button.style.left = `${clamp(rect.left - bounds.left - 7, 6, bounds.width - 40)}px`;
+    button.style.top = `${clamp(top - 12, 5, bounds.height - reserved - 35)}px`;
+    if (i === usageGuide.point) {
+      focus.hidden = false;
+      focus.style.left = `${Math.max(2, rect.left - bounds.left)}px`;
+      focus.style.top = `${top}px`;
+      focus.style.width = `${Math.min(rect.width, bounds.right - rect.left - 2)}px`;
+      focus.style.height = `${bottom - top}px`;
+      const below = bottom + 10;
+      targetTop = below <= maxY ? below : clamp(top - card.offsetHeight - 13, 8, maxY);
+    }
+  });
+  card.style.top = `${targetTop}px`;
+}
+
+function hideUsageGuide(all=false) {
+  if (all) usageGuide.open = false;
+  else usageGuide.finished.add(S.cur);
+  const overlay = $('.usage-guide', app);
+  const wasFocused = overlay?.contains(document.activeElement);
+  overlay?.remove();
+  if (wasFocused) $('[aria-current="page"], .guide-replay, header button, [data-go]', app)?.focus({preventScroll:true});
+}
+
+function advanceUsageGuide() {
+  if (!$('.usage-guide', app)) return;
+  const next = usageGuide.point + 1;
+  if (next >= USAGE_GUIDES[S.cur].length) hideUsageGuide();
+  else setUsageGuidePoint(next, true);
+}
+
+function openUsageGuideMenu(trigger) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'usage-guide-menu';
+  dialog.setAttribute('translate', 'no');
+  dialog.setAttribute('aria-labelledby', 'usage-guide-menu-title');
+  dialog.innerHTML = `<h3 id="usage-guide-menu-title">${byLanguage('어느 탭의 안내를 볼까요?','Which tab would you like help with?')}</h3>
+    ${GUIDE_TABS.map(([screen, ko, en]) => `<button type="button" class="btn" data-replay-tab="${screen}">${byLanguage(ko,en)} <span aria-hidden="true">›</span></button>`).join('')}
+    <form method="dialog"><button class="btn sm2">${byLanguage('닫기','Close')}</button></form>`;
+  dialog.addEventListener('click', (event) => {
+    const choice = event.target.closest('[data-replay-tab]');
+    if (!choice) return;
+    dialog.close();
+    const screen = choice.dataset.replayTab;
+    go(screen);
+    usageGuide.open = true;
+    usageGuide.point = 0;
+    usageGuide.finished.clear();
+    $('.usage-guide', app)?.remove();
+    renderUsageGuide();
+    $('[data-act="guideNext"]', app)?.focus({preventScroll:true});
+  });
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    if (trigger.isConnected) trigger.focus({preventScroll:true});
+  }, {once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+document.addEventListener('scroll', positionUsageGuide, true);
+
 function showLastQuestion(box, offset = 8) { const last = $$('.u', box).at(-1); if (last) box.scrollTop += last.getBoundingClientRect().top - box.getBoundingClientRect().top - offset; }
 const load = (path, key, screen) => api(path).then(d => { S[key] = d.recipes; if (S.cur === screen) render(true); });
 function loadHome() { S.homeErr = null; load('/api/home', 'home', 'A2').catch(e => { S.homeErr = e.message; if (S.cur === 'A2') render(); }); }
@@ -2218,11 +2425,23 @@ const A = {
   saveDesign() { busy(async () => { S.design = (await api('/api/fridge/design', S.draftDesign)).design; applyFridge(); go('B2'); toast('냉장고 디자인을 저장했어요'); }); },
   logout() { busy(async () => { const user = S.user; applyAccount(await api('/api/logout', {})); if (user && !user.demo) rememberAccount(user); S.authChoice = null; S.chat = []; S.chatThreads = []; S.chatId = null; S.chatBefore = null; S.cook = null; S.mods = {}; go('C1'); toast('로그아웃했어요'); }); },
   hopen() { go('C3'); },
+  guideMenu(_data, trigger) { openUsageGuideMenu(trigger); },
+  guideClose() { hideUsageGuide(true); },
+  guideNext() { advanceUsageGuide(); },
+  guidePoint(data) { setUsageGuidePoint(Number(data.i), true); },
   hdel(d) { const l = searches(); l.splice(+d.i, 1); setSearches(l); render(true); },
   hclear() { setSearches([]); render(); toast('검색 기록을 지웠어요'); },
   hsearch(d) { const q = I18N.t(searches()[+d.i].q); go('A1'); $('#q').value = q; $('#q').focus(); },
 };
-document.addEventListener('click', e => { const t = e.target.closest('[data-act],[data-go]'); if (!t || t.disabled || !app.contains(t)) return; t.dataset.act ? A[t.dataset.act](t.dataset, t) : go(t.dataset.go); });
+document.addEventListener('click', e => {
+  if (!app.contains(e.target)) return;
+  const t = e.target.closest('[data-act],[data-go]');
+  if (t) {
+    if (!t.disabled) t.dataset.act ? A[t.dataset.act](t.dataset, t) : go(t.dataset.go);
+  } else if (!e.target.closest('button, a, input, textarea, select, label, summary, dialog, .usage-guide')) {
+    advanceUsageGuide();
+  }
+});
 document.addEventListener('submit', e => { if(e.target.dataset.form==='browse'){e.preventDefault();S.browseFilters.q=$('#browse-query').value.trim();loadBrowse();return;} const f = e.target.dataset.form; if (!f) return; e.preventDefault();
   if (f === 'home') ask($('#q').value);
   if (f === 'follow') ask($('#fq').value);
