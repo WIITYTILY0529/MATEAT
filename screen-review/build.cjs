@@ -73,8 +73,9 @@ S.cartSelected.add(0);S.cartSelected.add(1);
 add('shopping-list','장바구니',states,'B8',F.B8);
 S.cartPurchase=[...S.cartSelected];
 add('shopping-purchase','장바구니 · 구매할 재료',states,'B9',F.B9);
-S.cartReceipt={row:personalRows('shopping')[1],from:'B9'};
-add('shopping-complete','장바구니 · 구매 완료',states,'B10',F.B10);
+S.cartReceipt={row:personalRows('shopping')[1]};
+add('shopping-complete','장바구니 · 구매 완료',states,'B8',()=>F.B8()+'<dialog open class="cart-receipt-sheet">'+cartReceiptMarkup()+'</dialog>');
+S.cartReceipt=null;
 S.cartSelected.clear();S.cartPurchase=[];
 storePersonalRows('meals',[
  {name:'채소 계란말이',date:'2026-12-05',slot:'dinner'},

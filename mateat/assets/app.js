@@ -1327,17 +1327,19 @@ F.B8 = () => {
 F.B9 = () => {
   const rows = personalRows('shopping').map((row, index) => ({row, index})).filter(({index}) => S.cartPurchase.includes(index));
   return `${hd('구매할 재료', 'B8')}<div class="sc" data-sc><div class="recipe-prep">
-    <p>구매할 재료의 상품이나 검색 결과를 열어 쇼핑몰에서 주문하세요.</p>
+    ${rows.length ? `<p>구매할 재료의 상품이나 검색 결과를 열어 쇼핑몰에서 주문하세요.</p>
     <ul role="list">${rows.map(({row, index}) => `<li class="cart-purchase-row"><b>${esc(row.name)}</b><div class="cart-purchase-options">
       ${cartOptions(row.name).map(option => `<a class="btn sm2" href="${esc(cartPurchaseUrl(option))}" target="_blank" rel="noopener noreferrer">${esc(option)}</a>`).join('')}
       <button class="btn sm2" data-act="cartComplete" data-index="${index}">구매 완료</button>
-    </div></li>`).join('')}</ul>
+    </div></li>`).join('')}</ul>` : emp('구매할 재료가 없어요.', '')}
   </div></div>`;
 };
-F.B10 = () => {
+function cartReceiptMarkup() {
   const purchase = S.cartReceipt, options = cartOptions(purchase.row.name);
   const {name, amount, unit} = purchase.data || purchase;
-  return `${hd('구매 완료', purchase.from)}<div class="sc" data-sc><form class="recipe-prep" data-form="cartReceipt">
+  return `<div class="time-dialog-heading"><h3 id="cart-receipt-title">구매 완료</h3>
+    <button class="ib" type="button" data-act="closeCartReceipt" aria-label="${esc(I18N.t('구매 완료 창 닫기'))}" ${S.busy ? 'disabled' : ''}>${svg(P.x,18)}</button></div>
+  <form data-form="cartReceipt">
     <p>실제로 구매한 재료와 수량을 확인해 주세요.</p>
     <fieldset class="cart-receipt" ${purchase.data || S.busy ? 'disabled' : ''}>
       <label class="stock-field">구매한 재료<select class="in1" name="ingredient" required>
@@ -1350,8 +1352,28 @@ F.B10 = () => {
     </fieldset>
     ${purchase.error ? `<p class="errp" role="alert">${esc(purchase.error)}</p>` : ''}
     <button class="btn pri" type="submit" ${S.busy || purchase.conflict ? 'disabled' : ''}>${S.busy ? '저장 중…' : '냉장고에 추가'}</button>
-  </form></div>`;
-};
+  </form>`;
+}
+function updateCartReceiptSheet() {
+  const dialog = $('#cart-receipt-sheet', app);
+  if (dialog) dialog.innerHTML = cartReceiptMarkup();
+}
+function openCartReceiptSheet(trigger) {
+  const purchase = S.cartReceipt;
+  const dialog = document.createElement('dialog');
+  dialog.id = 'cart-receipt-sheet';
+  dialog.className = 'cart-receipt-sheet';
+  dialog.setAttribute('aria-labelledby', 'cart-receipt-title');
+  dialog.addEventListener('cancel', event => { if (S.busy) event.preventDefault(); });
+  dialog.addEventListener('close', () => {
+    if (S.cartReceipt === purchase) S.cartReceipt = null;
+    dialog.remove();
+    if (trigger?.isConnected) trigger.focus({preventScroll:true});
+  }, {once:true});
+  app.append(dialog);
+  updateCartReceiptSheet();
+  dialog.showModal();
+}
 function renderSug() { const box = $('#sug'), q = norm($('#ing4').value);
   const all = [...new Set([...Object.values(CATS).flat(), ...(S.home || []).flatMap(r => r.art)])];
   const list = q ? all.filter(n => (norm(n).includes(q) || norm(I18N.t(n)).includes(q)) && norm(n) !== q && norm(I18N.t(n)) !== q).slice(0, 6) : [];
@@ -1541,6 +1563,10 @@ function syncCategoryArrows(row) {
   row.nextElementSibling.disabled = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
 }
 function render(keep) {
+  if (S.cartReceipt && $('#cart-receipt-sheet', app)?.open) {
+    if (['B8', 'B9'].includes(S.cur) && S.cartReceipt.owner === personalKey('shopping')) return;
+    S.cartReceipt = null;
+  }
   const sc = $('[data-sc]', app), y = keep && sc ? sc.scrollTop : 0;
   const question = keep && sc?.id === 'chatsc' ? $('.chat-turn:last-child .u', sc) : null;
   const questionTop = question ? question.getBoundingClientRect().top - sc.getBoundingClientRect().top : null;
@@ -1582,7 +1608,6 @@ function showLastQuestion(box, offset = 8) { const last = $$('.u', box).at(-1); 
 const load = (path, key, screen) => api(path).then(d => { S[key] = d.recipes; if (S.cur === screen) render(true); });
 function loadHome() { S.homeErr = null; load('/api/home', 'home', 'A2').catch(e => { S.homeErr = e.message; if (S.cur === 'A2') render(); }); }
 function go(id) {
-  if (S.cur === 'B10' && S.busy) return;
   if(id==='C4')id='C2';
   if (id === 'O1' && !S.user?.onboarding) id = S.user ? 'A1' : 'C1';
   if (['C2', 'C3', 'C4'].includes(id) && !S.user) id = 'C1';
@@ -1606,7 +1631,7 @@ function go(id) {
   if (id === 'A2') loadBrowse();
   if (id === 'B8' && !S.shoppingProducts) api('/api/shopping/products').then(data => {
     S.shoppingProducts = data.products;
-    if (S.cur === 'B8') render(true);
+    if (S.cur === 'B8' && !S.cartReceipt) render(true);
   }).catch(() => {});
   if (id === 'B4' && !S.home) load('/api/home', 'home', 'A2').catch(() => {});
   if (id === 'B7' && S.user) load('/api/book', 'book', 'B7').catch(e => toast(e.message));
@@ -1733,7 +1758,7 @@ async function saveCartReceipt(form) {
   }
   S.busy = true;
   purchase.error = '';
-  render(true);
+  updateCartReceiptSheet();
   try {
     if (!purchase.saved) {
       if (!purchase.data) {
@@ -1762,8 +1787,9 @@ async function saveCartReceipt(form) {
       purchase.error = '냉장고에 추가했어요. 장바구니를 정리하려면 다시 눌러 주세요.';
       return;
     }
-    S.busy = false;
-    go('B8');
+    S.cartReceipt = null;
+    $('#cart-receipt-sheet', app)?.close();
+    render(true);
     toast(index >= 0 ? '구매한 재료를 냉장고에 추가했어요.' : '냉장고에 추가했어요. 변경된 장바구니 항목은 직접 확인해 주세요.');
   } catch (error) {
     purchase.error = error.message;
@@ -1781,7 +1807,7 @@ async function saveCartReceipt(form) {
     if (error.status === 409) purchase.conflict = true;
   } finally {
     S.busy = false;
-    if (S.cur === 'B10') render(true);
+    if (S.cartReceipt === purchase) updateCartReceiptSheet();
   }
 }
 function removeCartRow(rows, index) {
@@ -1789,6 +1815,7 @@ function removeCartRow(rows, index) {
   if (!storePersonalRows('shopping', rows)) return false;
   S.cartSelected.delete(index);
   S.cartSelected = new Set([...S.cartSelected].map(i => i > index ? i - 1 : i));
+  S.cartPurchase = S.cartPurchase.filter(i => i !== index).map(i => i > index ? i - 1 : i);
   return true;
 }
 async function finish() { await busy(async () => {
@@ -2064,14 +2091,16 @@ const A = {
     S.cartPurchase = d.index === undefined ? [...S.cartSelected] : [Number(d.index)];
     if (S.cartPurchase.length) go('B9');
   },
-  cartComplete(d) {
+  cartComplete(d, trigger) {
+    if (S.busy || S.cartReceipt) return;
     const index = Number(d.index), row = personalRows('shopping')[index];
     if (!row) return;
     const options = cartOptions(row.name);
-    S.cartReceipt = {row, from:S.cur, owner:personalKey('shopping'), data:row.purchaseRequest,
+    S.cartReceipt = {row, owner:personalKey('shopping'), data:row.purchaseRequest,
       name:options.length === 1 ? options[0] : '', amount:UNITS.includes(row.unit) ? row.amount : null, unit:row.unit};
-    go('B10');
+    openCartReceiptSheet(trigger);
   },
+  closeCartReceipt() { if (!S.busy) $('#cart-receipt-sheet', app)?.close(); },
   openMeals(d) { S.mealFrom = d.from; S.mealDay = null; go('C5'); },
   mealMonth(d) {
     const [year, month] = (S.mealMonth || calendarDay().slice(0, 7)).split('-').map(Number);

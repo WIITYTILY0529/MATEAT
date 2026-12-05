@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const saved=new Map(),storage={getItem:key=>saved.get(key)||null,setItem(key,value){saved.set(key,value);}};
-const element={style:{setProperty(){}},classList:{toggle(){}},setAttribute(){},focus(){},querySelector(){return null},querySelectorAll(){return []}};
+const element={style:{setProperty(){}},classList:{toggle(){}},setAttribute(){},focus(){},close(){},querySelector(){return null},querySelectorAll(){return []}};
 const handlers={};
 const context={handlers,assert,console,Blob,URL,URLSearchParams,sessionStorage:storage,localStorage:storage,window:{},navigator:{},Audio:class{addEventListener(){}},document:{querySelector:()=>element,querySelectorAll:()=>[],addEventListener(type,fn){handlers[type]=fn;},documentElement:element},addEventListener(){},I18N:{lang:'ko',t:s=>s,back:s=>s},setTimeout(){},clearTimeout(){},clearInterval(){}};
 vm.createContext(context);
@@ -248,9 +248,10 @@ vm.runInContext(`(async()=>{
    {name:'감자',amount:1,unit:'개'}
  ]);
  S.cur='B8';
+ openCartReceiptSheet=()=>{};
  A.cartComplete({index:'0'});
- assert.equal(S.cur,'B10');
- assert(F.B10().includes('재료 선택')&&F.B10().includes('냉장고에 추가'));
+ assert.equal(S.cur,'B8');
+ assert(cartReceiptMarkup().includes('재료 선택')&&cartReceiptMarkup().includes('냉장고에 추가'));
  let request;
  const fields={elements:{ingredient:{value:'모짜렐라치즈'},amount:{valueAsNumber:200},unit:{value:'g'}}};
  api=async(path,data)=>{
@@ -265,10 +266,13 @@ vm.runInContext(`(async()=>{
  await saveCartReceipt(fields);
  assert.equal(personalRows('shopping').length,2);
  assert.equal(personalRows('shopping')[0].purchaseRequest.request_id,request.request_id);
- S.cur='B8';
+ S.cartReceipt=null;
+ S.cur='B9';S.cartPurchase=[0,1];
  A.cartComplete({index:'0'});
  await saveCartReceipt(fields);
- assert.equal(S.cur,'B8');
+ assert.equal(S.cur,'B9');
+ assert.equal(S.cartReceipt,null);
+ assert(F.B9().includes('감자')&&!F.B9().includes('모짜렐라치즈'));
  assert.equal(S.items[0].name,'모짜렐라치즈');
  assert.equal(personalRows('shopping').length,1);
  assert.equal(personalRows('shopping')[0].name,'감자');

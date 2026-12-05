@@ -614,6 +614,11 @@ a.btn{text-decoration:none}
 .cart-actions:has(.cart-complete){display:grid;grid-template-columns:repeat(2,auto)}
 .cart-actions .cart-complete{grid-column:1/-1;color:var(--sage-deep)}
 .cart-receipt{display:grid;gap:10px;border:0;margin:0;padding:0;min-width:0}
+.cart-receipt-sheet{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,440px);max-width:none;max-height:calc(var(--app-height,100dvh) - 16px);overflow:auto;border:0;border-radius:24px 24px 0 0;padding:16px 20px calc(18px + env(safe-area-inset-bottom,0px));background:var(--f-card);color:var(--f-ink);box-shadow:0 -8px 35px #2e262024}
+.cart-receipt-sheet::backdrop{background:#2e262064}
+.cart-receipt-sheet form{display:grid;gap:12px;margin-top:10px}
+.cart-receipt-sheet form p{margin:0;font-size:14px}
+@media(min-width:560px) and (min-height:760px){.cart-receipt-sheet{bottom:max(20px,calc((var(--app-height,100dvh) - 880px)/2));border-radius:24px 24px 36px 36px}}
 .recipe-prep .cart-purchase-row{align-items:flex-start;flex-direction:column}
 .cart-purchase-options{display:flex;flex-wrap:wrap;gap:6px}
 .cart-purchase-options a{text-decoration:none;max-width:100%;height:auto;min-height:40px;white-space:normal;overflow-wrap:anywhere}

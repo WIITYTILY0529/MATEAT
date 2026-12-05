@@ -62,6 +62,7 @@ const I18N = (() => {
     '구매': 'Buy', '삭제': 'Delete', '장바구니가 비어 있어요.': 'Your cart is empty.',
     '전체 선택': 'Select all', '일괄 구매': 'Buy selected', '구매할 재료': 'Ingredients to buy',
     '구매 완료': 'Mark purchased', '구매한 재료': 'Purchased ingredient', '구매 수량': 'Quantity purchased',
+    '구매 완료 창 닫기': 'Close purchase confirmation', '구매할 재료가 없어요.': 'No ingredients left to buy.',
     '실제로 구매한 재료와 수량을 확인해 주세요.': 'Confirm the ingredient and quantity you bought.',
     '재료 선택': 'Choose an ingredient', '단위 선택': 'Choose a unit', '냉장고에 추가': 'Add to fridge',
     '구매한 재료를 냉장고에 추가했어요.': 'Added the purchased ingredient to your fridge.',
