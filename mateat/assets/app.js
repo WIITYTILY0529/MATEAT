@@ -517,7 +517,7 @@ function recipePrep(r) {
       ${g.substitutes?.length ? `<small>원문 대체재 · ${esc(g.substitutes.join(', '))}</small>` : ''}</div>
       ${missing ? `<button class="btn sm2" data-act="shopAdd" data-index="${i}">+ 담기</button>` : ''}</li>`).join('')}</ul>
     ${rows.some(row => /큰술|작은술|tbsp|tsp/i.test(row.amount)) ? '<div class="unit-help"><button class="btn sm2" data-act="measurement" data-unit="tbsp">큰술</button><button class="btn sm2" data-act="measurement" data-unit="tsp">작은술</button></div>' : ''}
-    <div class="rowb">${rows.some(row => row.missing) ? '<button class="btn sm2" data-act="shopAdd">부족한 재료 한 번에 담기</button>' : ''}<button class="btn sm2" data-act="openShopping" data-from="A5">장보기 목록</button></div>
+    <div class="rowb">${rows.some(row => row.missing) ? '<button class="btn sm2" data-act="shopAdd">부족한 재료 한 번에 담기</button>' : ''}<button class="btn sm2" data-act="openShopping" data-from="A5">장바구니</button></div>
   </section>`;
 }
 F.A5 = () => { const r = S.selected, f = r.fridge;
@@ -1200,7 +1200,7 @@ ${S.sel ? `<form class="edit" data-form="editItem" aria-labelledby="fridge-edit-
   <b id="fridge-edit-name" tabindex="-1">${esc(S.sel)}</b><input class="in1" id="amt" type="number" step="any" min="0" required value="${itemOf(S.sel).amount}" aria-label="수량">${unitSel(itemOf(S.sel).unit)}
   ${fridgeFields(itemOf(S.sel))}
   <div class="rowb"><button class="btn pri sm2" type="submit">저장</button><button class="btn sm2" type="button" data-act="removeItem">빼기</button><button class="btn sm2" type="button" data-act="unsel">취소</button></div>
-</form>` : `<div class="bar"><button class="btn" data-act="customize">냉장고 꾸미기</button><button class="btn" data-act="openShopping" data-from="B2">장보기</button><button class="btn pri" data-go="B3">+ 재료 추가</button></div>`}`;
+</form>` : `<div class="bar"><button class="btn" data-act="customize">냉장고 꾸미기</button><button class="btn" data-act="openShopping" data-from="B2">장바구니</button><button class="btn pri" data-go="B3">+ 재료 추가</button></div>`}`;
 };
 F.B3 = () => `${hd('재료 추가', 'B2')}
 <div class="cat-strip">
@@ -1303,7 +1303,7 @@ function renderMeals() {
 F.C5 = renderMeals;
 F.B8 = () => {
   const rows = personalRows('shopping');
-  return `${hd('장보기 목록', S.shoppingFrom || 'B2')}<div class="sc" data-sc><div class="recipe-prep">
+  return `${hd('장바구니', S.shoppingFrom || 'B2')}<div class="sc" data-sc><div class="recipe-prep">
     ${rows.length ? `<ul role="list">${rows.map((row, i) => `<li><div><b>${esc(row.name)}</b>
       <small>${row.amount === null ? '필요량 확인' : esc(row.amount + row.unit)}</small></div>
       <button class="btn sm2" data-act="shopRemove" data-index="${i}">빼기</button></li>`).join('')}</ul>
@@ -1312,7 +1312,7 @@ F.B8 = () => {
         return products.length ? products.map(p => `<a class="shop-product" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">
           <img src="${esc(p.image)}" alt="" loading="lazy"><span><b>${esc(p.name)}</b><small>${esc(p.capacity)} · ${esc(p.price)}</small></span></a>`).join('')
           : `<a href="${esc(shopUrl(row.name))}" target="_blank" rel="noopener noreferrer">${esc(row.name)} · 상품 검색</a>`;
-      }).join('')}</section>` : emp('장보기 목록이 비어 있어요.', '')}
+      }).join('')}</section>` : emp('장바구니가 비어 있어요.', '')}
   </div></div>`;
 };
 function renderSug() { const box = $('#sug'), q = norm($('#ing4').value);
@@ -1944,7 +1944,7 @@ const A = {
       if (previous && next.amount !== null) previous.amount = shortAmount(previous.amount + next.amount);
       else if (!previous) rows.push(next);
     }
-    if (storePersonalRows('shopping', rows)) toast('장보기 목록에 담았어요.');
+    if (storePersonalRows('shopping', rows)) toast('장바구니에 담았어요.');
   },
   openShopping(d) { S.shoppingFrom = d.from; go('B8'); },
   openMeals(d) { S.mealFrom = d.from; S.mealDay = null; go('C5'); },

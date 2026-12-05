@@ -66,7 +66,7 @@ S.chat=[{q:'냉장고에 계란 2개 추가해 줘',res:{answer:'계란 2개를 
 S.sel='계란';add('fridge-edit','냉장고 재료 수량 편집',states,'B2',F.B2);S.sel=null;
 S.fridgeList=true;add('fridge-list','냉장고 재료 목록',states,'B2',F.B2);S.fridgeList=false;
 storePersonalRows('shopping',[{name:'두부',key:'두부',amount:250,unit:'g'}]);
-add('shopping-list','장보기 목록',states,'B8',F.B8);
+add('shopping-list','장바구니',states,'B8',F.B8);
 storePersonalRows('meals',[
  {name:'채소 계란말이',date:'2026-12-05',slot:'dinner'},
  ...['lunch','dinner'].map(slot=>({name:'두부구이',date:'2026-12-12',slot})),
