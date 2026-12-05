@@ -761,6 +761,7 @@ a.tag{text-decoration:none}
 .signup-screen .dock .skip-setup{height:44px;font-size:14px}
 .signup-screen .dock .skip-step{align-self:center;min-height:40px;font-size:13px}
 .signup-screen .auth-accounts{display:grid;gap:10px}
+.signup-screen .auth-other-account{justify-self:center;min-height:36px;padding:0 8px;font-size:13px;text-decoration:underline;text-underline-offset:3px}
 .signup-screen .auth-accounts .auth-card b{overflow-wrap:anywhere}
 .signup-screen .auth{padding:32px 24px 24px}
 .signup-screen .auth-logo{width:100px;height:74px;object-fit:contain;margin-bottom:20px}

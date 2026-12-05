@@ -40,7 +40,7 @@ function add(id,name,group,screen,render,auth=false){
 }
 add('splash','시작 화면','시작·가입','S0',F.S0);
 add('accounts','계정 선택','시작·가입','C1',F.C1,true);
-S.authChoice='member';add('login','내 계정 로그인','시작·가입','C1',F.C1,true);
+add('login','다른 계정으로 로그인','시작·가입','L3',F.L3,true);
 add('signup','회원가입','시작·가입','L2',F.L2,true);
 S.user=user;S.setupDraft=setupFields({...profile,pref:user.preferred_foods,disliked:user.disliked_ingredients,cuisines:user.cuisines,avail:[]});
 ['요리 경험 설정','요리 취향 설정','식단·알레르기 설정','내 주방 설정','첫 설정 완료'].forEach((name,i)=>add('setup-'+(i+1),name,'시작·가입',i===4?'O5':'O1',()=>renderSetup(i+1,S.setupDraft,false),true));
@@ -80,7 +80,7 @@ S.target='int';add('fridge-inner-design','냉장고 꾸미기 · 안쪽',states,
 S.bookTab='saved';S.book=null;add('book-loading','요리 노트 불러오는 중',states,'B7',F.B7);
 S.book=[];add('book-empty','요리 노트 비어 있음',states,'B7',F.B7);S.book=mainBook;
 S.user=null;add('book-login','요리 노트 로그인 필요',states,'B7',F.B7);
-S.authChoice='member';S.authErr='아이디 또는 비밀번호를 확인해 주세요.';add('login-error','로그인 오류',states,'C1',F.C1,true);S.authErr='';S.user=user;
+S.authErr='아이디 또는 비밀번호를 확인해 주세요.';add('login-error','로그인 오류',states,'L3',F.L3,true);S.authErr='';S.user=user;
 S.history=[];add('history-empty','나의 기록 없음',states,'C3',F.C3);
 S.history=null;S.historyErr='요리 기록을 불러오지 못했어요.';add('history-error','나의 기록 조회 오류',states,'C3',F.C3);S.historyErr=null;S.history=mainHistory;
 S.cook.end=null;S.cook.err='저장에 실패했어요. 다시 시도해 주세요.';add('complete-error','요리 완료 저장 오류',states,'A8',F.A8);S.cook.err='';
