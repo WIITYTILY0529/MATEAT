@@ -611,11 +611,11 @@ a.btn{text-decoration:none}
 .meal-form form{display:grid;gap:10px}
 .meal-month{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .meal-month h5{margin:0;font:700 17px var(--body)}
-.meal-month-controls{display:grid;gap:4px}
-.meal-month-controls .ib{height:32px;border-radius:8px}
+.meal-month-controls{display:flex;gap:4px}
+.meal-month-controls .ib{width:36px;height:32px;flex:0 0 36px;border-radius:8px}
 .meal-month-controls [data-d="1"] svg{transform:rotate(180deg)}
 .meal-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;align-items:center;text-align:center}
-.meal-calendar .btn{min-width:0;height:auto;min-height:80px;padding:6px 2px;display:grid;align-content:start;justify-items:center;line-height:1.25}
+.meal-calendar .btn{min-width:0;height:auto;min-height:70px;padding:6px 2px;display:grid;align-content:start;justify-items:center;line-height:1.25}
 .meal-calendar .btn[aria-pressed="true"]{border-color:var(--sage-deep);box-shadow:inset 0 0 0 1px var(--sage-deep)}
 .meal-calendar [data-meal-level="1"],.meal-calendar-key [data-meal-level="1"]{background:var(--sage-soft)}
 .meal-calendar [data-meal-level="2"],.meal-calendar-key [data-meal-level="2"]{background:#c0cdad}
