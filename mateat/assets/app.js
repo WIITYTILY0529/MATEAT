@@ -1616,7 +1616,7 @@ function render(keep) {
 }
 const USAGE_GUIDES = {
   A1: [
-    ["[data-form=\"home\"]", {"ko": "검색", "en": "Search"}, {"ko": "‘계란 요리 추천해 줘’처럼 적고 돋보기를 누르세요.", "en": "Enter a request such as “Suggest an egg dish” and tap Search."}],
+    ["[data-form=\"home\"]", {"ko": "검색", "en": "Search"}, {"ko": "먹고 싶은 메뉴를 적고 돋보기를 눌러 보세요. ‘계란 요리 추천해 줘’처럼 물어봐도 좋아요.", "en": "Enter the dish you feel like eating and tap Search. You can also ask, “Suggest an egg dish.”"}],
     [".tgrow", {"ko": "내 냉장고 사용", "en": "Use My Fridge"}, {"ko": "스위치를 켜면 냉장고에 등록한 재료를 추천에 반영해요.", "en": "Turn on the switch to use your fridge ingredients in recommendations."}],
     [".more", {"ko": "추천 레시피", "en": "Recommended recipes"}, {"ko": "추천 레시피를 누르면 레시피 탐색 화면이 열려요.", "en": "Tap Recommended Recipes to open recipe browsing."}],
   ],
@@ -1710,8 +1710,11 @@ function renderUsageGuide() {
   overlay.className = 'usage-guide';
   overlay.setAttribute('translate', 'no');
   overlay.innerHTML = `<div class="usage-guide-focus" hidden></div><section class="usage-guide-card" aria-label="${byLanguage('사용 안내','Usage guide')}">
-    <div class="usage-guide-copy" role="status" aria-atomic="true"><small></small><h3></h3><p></p></div>
-    <div class="usage-guide-actions"><button type="button" class="btn sm2" data-act="guideClose">${byLanguage('닫기','Close')}</button><button type="button" class="btn pri sm2" data-act="guideNext"></button></div>
+    <div class="usage-guide-copy" role="status" aria-atomic="true">
+      <div class="usage-guide-meta"><span class="usage-guide-label"></span><span class="usage-guide-count"></span></div>
+      <div class="usage-guide-progress" aria-hidden="true"></div><h3></h3><p></p>
+    </div>
+    <div class="usage-guide-actions"><button type="button" class="btn sm2 guide-close" data-act="guideClose">${byLanguage('닫기','Close')}</button><button type="button" class="btn pri sm2 guide-next" data-act="guideNext"><span></span><span aria-hidden="true"></span></button></div>
   </section>${points.map((_, i) => `<button type="button" class="usage-guide-marker" data-act="guidePoint" data-i="${i}">${i+1}</button>`).join('')}`;
   app.append(overlay);
   setUsageGuidePoint(usageGuide.point);
@@ -1723,12 +1726,14 @@ function setUsageGuidePoint(index, reveal=false) {
   const points = USAGE_GUIDES[S.cur];
   usageGuide.point = index;
   const [selector, title, text] = points[index];
-  const label = byLanguage(usageGuide.tab[1], usageGuide.tab[2]);
-  $('small', overlay).textContent = `${label} · ${index+1} / ${points.length}`;
+  $('.usage-guide-label', overlay).textContent = byLanguage(usageGuide.tab[1], usageGuide.tab[2]);
+  $('.usage-guide-count', overlay).textContent = `${index+1} / ${points.length}`;
+  overlay.style.setProperty('--guide-progress', `${(index+1)/points.length*100}%`);
   $('h3', overlay).textContent = title[I18N.lang];
   $('p', overlay).textContent = text[I18N.lang];
-  $('[data-act="guideNext"]', overlay).textContent = index === points.length-1
-    ? byLanguage('완료','Done') : byLanguage('다음','Next');
+  const last = index === points.length-1;
+  $('.guide-next span', overlay).textContent = last ? byLanguage('완료','Done') : byLanguage('다음','Next');
+  $('.guide-next [aria-hidden]', overlay).textContent = last ? '✓' : '→';
   $$('.usage-guide-marker', overlay).forEach((button, i) => {
     button.setAttribute('aria-pressed', String(i === index));
     button.setAttribute('aria-label', `${i+1}. ${points[i][1][I18N.lang]}`);
@@ -1742,12 +1747,14 @@ function positionUsageGuide() {
   if (!overlay) return;
   const points = USAGE_GUIDES[S.cur], bounds = app.getBoundingClientRect();
   const card = $('.usage-guide-card', overlay);
-  const focus = $('.usage-guide-focus',overlay);
+  const focus = $('.usage-guide-focus', overlay);
   focus.hidden = true;
   const reserved = $('.nav', app)?.getBoundingClientRect().height ?? 0;
-  const maxY = Math.max(8, bounds.height - reserved - card.offsetHeight - 10);
+  const height = card.offsetHeight;
+  const maxY = Math.max(8, bounds.height - reserved - height - 10);
   const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
-  let targetTop = maxY;
+  const obstacles = [];
+  let preferred = maxY;
   $$('.usage-guide-marker', overlay).forEach((button, i) => {
     const target = $(points[i][0], app), rect = target?.getBoundingClientRect();
     const scroller = target?.closest('[data-sc]')?.getBoundingClientRect();
@@ -1758,18 +1765,37 @@ function positionUsageGuide() {
     const top = Math.max(rect.top, scroller?.top ?? bounds.top) - bounds.top;
     const bottom = Math.min(rect.bottom, scroller?.bottom ?? bounds.bottom) - bounds.top;
     button.style.left = `${clamp(rect.left - bounds.left - 7, 6, bounds.width - 40)}px`;
-    button.style.top = `${clamp(top - 12, 5, bounds.height - reserved - 35)}px`;
+    const markerTop = clamp(top - 12, 5, bounds.height - reserved - 35);
+    button.style.top = `${markerTop}px`;
+    obstacles.push([markerTop, markerTop + 30, 1]);
     if (i === usageGuide.point) {
       focus.hidden = false;
-      focus.style.left = `${Math.max(2, rect.left - bounds.left)}px`;
-      focus.style.top = `${top}px`;
-      focus.style.width = `${Math.min(rect.width, bounds.right - rect.left - 2)}px`;
-      focus.style.height = `${bottom - top}px`;
-      const below = bottom + 10;
-      targetTop = below <= maxY ? below : clamp(top - card.offsetHeight - 13, 8, maxY);
+      const left = Math.max(2, rect.left - bounds.left - 3);
+      const right = Math.min(bounds.width - 2, rect.right - bounds.left + 3);
+      focus.style.left = `${left}px`;
+      focus.style.top = `${Math.max(2, top - 3)}px`;
+      focus.style.width = `${right - left}px`;
+      focus.style.height = `${Math.min(bounds.height - 2, bottom + 3) - Math.max(2, top - 3)}px`;
+      obstacles.push([top - 3, bottom + 3, 10]);
+      preferred = bottom + 10 <= maxY ? bottom + 10 : clamp(top - height - 13, 8, maxY);
     }
   });
-  card.style.top = `${targetTop}px`;
+  const replay = $('.guide-replay', app);
+  if (replay) {
+    const rect = replay.getBoundingClientRect();
+    const scroller = replay.closest('[data-sc]').getBoundingClientRect();
+    if (rect.bottom > scroller.top && rect.top < scroller.bottom) {
+      obstacles.push([rect.top - bounds.top, rect.bottom - bounds.top, 20]);
+    }
+  }
+  const candidates = [preferred, 8, maxY, ...obstacles.flatMap(([top,bottom]) => [
+    clamp(top-height-8, 8, maxY), clamp(bottom+8, 8, maxY),
+  ])];
+  const penalty = y => obstacles.reduce((score, [top,bottom,weight]) =>
+    score + (y < bottom && y+height > top ? weight : 0), 0);
+  candidates.sort((a,b) => penalty(a)-penalty(b) || Math.abs(a-preferred)-Math.abs(b-preferred));
+  overlay.classList.toggle('no-focus', focus.hidden);
+  card.style.top = `${candidates[0]}px`;
 }
 
 function hideUsageGuide(all=false) {

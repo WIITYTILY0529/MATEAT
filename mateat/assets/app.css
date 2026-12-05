@@ -21,26 +21,55 @@
 /* ===== phone ===== */
 .phone{position:relative;width:390px;height:844px;border-radius:36px;background:var(--f-bg);color:var(--f-ink);overflow:hidden;display:flex;flex-direction:column;box-shadow:0 0 0 6px var(--bezel);font-size:15px;line-height:1.4}
 .phone *{-webkit-tap-highlight-color:transparent}
-.usage-guide{position:absolute;inset:0;z-index:16;pointer-events:none}
+.usage-guide{--guide-shade:rgba(0,0,0,.24);position:absolute;inset:0;z-index:16;pointer-events:none}
+.usage-guide.no-focus{background:var(--guide-shade)}
 .usage-guide-card{
-  position:absolute;left:16px;right:16px;z-index:1;pointer-events:auto;
-  padding:13px 15px;border:1px solid var(--f-line);border-left:4px solid var(--red-deep);
-  border-radius:18px;background:var(--f-bg);box-shadow:0 8px 28px #3a2e273d;
+  position:absolute;left:18px;right:18px;z-index:2;pointer-events:auto;
+  padding:18px 19px 16px;border:1px solid #e6ded1;border-radius:22px;background:#fffcf7;
+  box-shadow:0 14px 34px rgba(0,0,0,.18),0 2px 5px rgba(0,0,0,.08);
   max-height:62%;overflow:auto
 }
-.usage-guide-copy small{color:var(--red-deep);font-weight:700}
-.usage-guide-copy h3{font:700 19px/1.3 var(--body);margin:4px 0}
-.usage-guide-copy p{margin:0;font:500 14px/1.5 var(--body);word-break:keep-all}
-.usage-guide-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
-.usage-guide-actions .btn{min-height:42px}
-.usage-guide-focus{position:absolute;outline:2px solid var(--red-deep);outline-offset:2px;border-radius:12px}
+.usage-guide-meta{
+  display:flex;justify-content:space-between;align-items:center;gap:12px;
+  color:#a92720;font:800 13px/1.25 var(--body);letter-spacing:.015em
+}
+.usage-guide-count{
+  padding:4px 9px;border-radius:12px;background:#f5ede2;color:#5f5147;
+  font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap
+}
+.usage-guide-progress{height:3px;margin:9px 0 13px;border-radius:999px;background:#ece3d7;overflow:hidden}
+.usage-guide-progress::before{
+  content:"";display:block;width:var(--guide-progress,0%);height:100%;
+  border-radius:inherit;background:#d0392e;transition:width .2s ease
+}
+.usage-guide-copy h3{
+  margin:0 0 6px;color:#292019;font:800 25px/1.25 var(--body);
+  letter-spacing:-.035em;word-break:keep-all
+}
+.usage-guide-copy p{margin:0;color:#584a40;font:500 16px/1.55 var(--body);letter-spacing:-.01em;word-break:keep-all}
+.usage-guide-actions{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  margin-top:15px;padding-top:10px;border-top:1px solid #ece3d7
+}
+.usage-guide-actions .btn{min-height:44px;border-radius:12px;font:800 15px/1.2 var(--body)}
+.usage-guide-actions .guide-close{border-color:transparent;background:transparent;color:#665950}
+.usage-guide-actions .guide-close:hover{background:#f4ede4}
+.usage-guide-actions .guide-next{min-width:104px;background:#bb2c24;border-color:#bb2c24;color:white}
+.usage-guide-actions .guide-next:hover{background:#a32620}
+.usage-guide-actions .guide-next [aria-hidden]{margin-left:10px}
+.usage-guide-actions .btn:focus-visible{outline:2px solid #292019;outline-offset:2px}
+.usage-guide-focus{
+  position:absolute;border:2px solid #e84138;border-radius:14px;
+  box-shadow:0 0 0 2px rgba(255,252,247,.86),0 0 0 1800px var(--guide-shade)
+}
 .usage-guide-marker{
-  position:absolute;display:grid;place-items:center;pointer-events:auto;
+  position:absolute;z-index:1;display:grid;place-items:center;pointer-events:auto;
   width:30px;height:30px;padding:0;border:2px solid var(--red-deep);border-radius:50%;
   background:var(--f-bg);color:var(--red-deep);font:700 14px var(--body)
 }
 .usage-guide-marker[hidden]{display:none}
-.usage-guide-marker[aria-pressed="true"]{background:var(--red-deep);color:white}
+.usage-guide-marker[aria-pressed="true"]{background:#bb2c24;border-color:#fffcf7;color:white}
+@media(prefers-reduced-motion:reduce){.usage-guide-progress::before{transition:none}}
 .guide-replay{
   align-self:flex-end;min-height:44px;padding:0 12px;border:0;border-radius:10px;
   background:transparent;color:var(--f-sub);font:700 13px var(--body)
