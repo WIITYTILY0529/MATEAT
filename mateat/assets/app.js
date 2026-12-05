@@ -73,7 +73,7 @@ function readRecentAccounts() {
 }
 const S = { cur: 'S0', fridgeOn: false, user: null, items: [], design: clone(DESIGN), draftDesign: null, target: 'ext', cuisines: [],
   favoriteIds: [], favoriteBusy: [], home: null, homeErr: null, browse: null, browseErr: null, browseLoading: false, browseRequest: 0, browseFilters:{category:'all',cuisine:'all',minutes:'0',difficulty:'all',fridge:false,q:''}, chat: [], chatThreads: [], chatId: null, busy: false, selected: null, from: 'A3', cook: null, mods: {}, voice: { paused: false, speaking: false },
-  cat: '채소', add: null, sel: null, fridgeList: false, fridgeOrder: 'name', banner: null, newItem: null, book: null, bookTab: 'saved', draft: null, history: null, historyErr: null, authErr: '', authName: '', authBusy: false, recentAccounts: readRecentAccounts() };
+  cat: '채소', add: null, sel: null, fridgeList: false, fridgeOrder: 'name', banner: null, newItem: null, book: null, bookTab: 'saved', draft: null, history: null, historyErr: null, authErr: '', authName: '', authBusy: false, recentAccounts: readRecentAccounts(), cartSelected: new Set(), cartPurchase: [] };
 
 const CHAT_STREAM = 'application/x-ndjson';
 async function readChatStream(response, onProgress) {
@@ -1137,7 +1137,6 @@ const cartIconButton = from => {
 F.B1 = () => `${pageHeader('내 냉장고', false, cartIconButton('B1'))}
 <div class="b1c"><button class="ext" data-go="B2" aria-label="냉장고 열기" style="cursor:pointer;--w:238px">${extFridge(S.design)}</button><div class="plinth" style="width:214px"></div><p class="tap">냉장고를 눌러 안을 확인하세요</p></div>
 ${nav('B1')}`;
-const FRIDGE_LOCATIONS = {fridge:'냉장', freezer:'냉동', pantry:'실온'};
 const FRIDGE_ORDER = {name:'이름순', expiry:'소비기한순', recent:'최근 등록순'};
 const EXPIRING_DAYS = 3;
 const calendarDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -1146,11 +1145,10 @@ function daysUntil(useBy, today = calendarDay()) {
 }
 function item(n, list = false) {
   const stock = itemOf(n), amount = amountText(stock);
-  const location = I18N.t(FRIDGE_LOCATIONS[stock.storage_location] || '위치 미등록');
   const days = daysUntil(stock.use_by);
   const expiry = days === null ? I18N.t('기한 미등록') : days < 0 ? I18N.t('기한 지남') : days === 0 ? I18N.t('오늘') : days <= EXPIRING_DAYS ? `D-${days}` : stock.use_by;
-  const meta = list ? ` · ${location} · ${expiry}` : '';
-  return `<button class="item ${S.newItem === n ? 'new' : ''} ${S.sel === n ? 'sel' : ''}" type="button" data-act="editFridgeItem" aria-expanded="${S.sel === n}" data-name="${esc(n)}" aria-label="${esc(n + ' ' + amount + meta)}"><span class="ico" aria-hidden="true">${icoFor(n)}</span><span class="nm">${esc(n)}</span><span class="am2">${esc(amount)}</span>${list ? `<span class="stock-location">${esc(location)}</span><span class="stock-expiry ${days !== null && days <= EXPIRING_DAYS ? 'urgent' : ''}" title="${esc(stock.use_by || '')}">${esc(expiry)}</span>` : ''}</button>`;
+  const meta = list ? ` · ${expiry}` : '';
+  return `<button class="item ${S.newItem === n ? 'new' : ''} ${S.sel === n ? 'sel' : ''}" type="button" data-act="editFridgeItem" aria-expanded="${S.sel === n}" data-name="${esc(n)}" aria-label="${esc(n + ' ' + amount + meta)}"><span class="ico" aria-hidden="true">${icoFor(n)}</span><span class="nm">${esc(n)}</span><span class="am2">${esc(amount)}</span>${list ? `<span class="stock-expiry ${days !== null && days <= EXPIRING_DAYS ? 'urgent' : ''}" title="${esc(stock.use_by || '')}">${esc(expiry)}</span>` : ''}</button>`;
 }
 function fridgeListMarkup(shelves) {
   const labels = Object.entries(FRIDGE_ORDER).map(([key, label]) =>
@@ -1181,12 +1179,9 @@ function fridgeListMarkup(shelves) {
   </div>`;
 }
 function fridgeFields(stock = {}) {
-  return `<label class="stock-field">${I18N.t('보관 위치')}<select id="storage-location" class="in1">
-    <option value="">${I18N.t('미등록')}</option>${Object.entries(FRIDGE_LOCATIONS).map(([key, label]) =>
-      `<option value="${key}" ${stock.storage_location === key ? 'selected' : ''}>${I18N.t(label)}</option>`).join('')}</select></label>
-    <label class="stock-field">${I18N.t('소비기한')}<input id="use-by" class="in1" type="date" value="${esc(stock.use_by || '')}"></label>`;
+  return `<label class="stock-field">${I18N.t('소비기한')}<input id="use-by" class="in1" type="date" value="${esc(stock.use_by || '')}"></label>`;
 }
-const fridgeFieldValues = () => ({storage_location: $('#storage-location').value || null, use_by: $('#use-by').value || null});
+const fridgeFieldValues = () => ({use_by: $('#use-by').value || null});
 const unitSel = u => `<select class="in1" id="unit" required aria-label="단위">${u && !UNITS.includes(u) ? `<option value="">${esc(u)} → 선택</option>` : ''}${UNITS.map(x => `<option ${x === (u || 'g') ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
 F.B2 = () => {
   const shelves = fridgeShelves();
@@ -1305,18 +1300,36 @@ function renderMeals() {
   </div></div>`;
 }
 F.C5 = renderMeals;
+const cartOptions = name => [...new Set(name.split(/\s+또는\s+|\s+or\s+/i).map(option => option.trim()).filter(Boolean))];
+const cartProduct = name => S.shoppingProducts?.find(item => norm(item.ingredient) === norm(name));
+const cartPurchaseUrl = name => cartProduct(name)?.url || 'https://search.shopping.naver.com/search/all?query=' + encodeURIComponent(name);
 F.B8 = () => {
   const rows = personalRows('shopping');
+  const allSelected = rows.length > 0 && rows.every((_, index) => S.cartSelected.has(index));
   return `${hd('장바구니', S.shoppingFrom || 'B2')}<div class="sc" data-sc><div class="recipe-prep">
-    ${rows.length ? `<ul role="list">${rows.map((row, i) => {
-      const product = S.shoppingProducts?.find(item => norm(item.ingredient) === norm(row.name));
-      return `<li><div class="cart-item"><b>${esc(row.name)}</b>
+    ${rows.length ? `<header><label class="cart-select"><input id="cart-select-all" type="checkbox" ${allSelected ? 'checked' : ''}>전체 선택</label>
+      <button class="btn sm2 pri" data-act="cartBuy" ${S.cartSelected.size ? '' : 'disabled'}>일괄 구매</button></header>
+      <ul role="list">${rows.map((row, i) => {
+      const options = cartOptions(row.name);
+      const product = options.length === 1 ? cartProduct(options[0]) : null;
+      return `<li><label class="cart-select"><input type="checkbox" data-cart-index="${i}" aria-label="${esc(row.name)}" ${S.cartSelected.has(i) ? 'checked' : ''}></label>
+        <div class="cart-item"><b>${esc(row.name)}</b>
         <small>${row.amount === null ? '필요량 확인' : esc(row.amount + row.unit)}</small>
         ${product ? `<div class="cart-product"><img src="${esc(product.image)}" alt="" loading="lazy">
           <small>${esc(product.name)} · ${esc(product.capacity)} · ${esc(product.price)}</small></div>` : ''}</div>
-        <div class="cart-actions"><a class="btn sm2 pri" href="${esc(product?.url || shopUrl(row.name))}" target="_blank" rel="noopener noreferrer">구매</a>
+        <div class="cart-actions">${options.length > 1 ? `<button class="btn sm2 pri" data-act="cartBuy" data-index="${i}">구매</button>`
+          : `<a class="btn sm2 pri" href="${esc(cartPurchaseUrl(options[0] || row.name))}" target="_blank" rel="noopener noreferrer">구매</a>`}
           <button class="btn sm2" data-act="shopRemove" data-index="${i}">삭제</button></div></li>`;
     }).join('')}</ul>` : emp('장바구니가 비어 있어요.', '')}
+  </div></div>`;
+};
+F.B9 = () => {
+  const rows = personalRows('shopping').filter((_, index) => S.cartPurchase.includes(index));
+  return `${hd('구매할 재료', 'B8')}<div class="sc" data-sc><div class="recipe-prep">
+    <p>구매할 재료의 상품이나 검색 결과를 열어 쇼핑몰에서 주문하세요.</p>
+    <ul role="list">${rows.map(row => `<li class="cart-purchase-row"><b>${esc(row.name)}</b><div class="cart-purchase-options">
+      ${cartOptions(row.name).map(option => `<a class="btn sm2" href="${esc(cartPurchaseUrl(option))}" target="_blank" rel="noopener noreferrer">${esc(option)}</a>`).join('')}
+    </div></li>`).join('')}</ul>
   </div></div>`;
 };
 function renderSug() { const box = $('#sug'), q = norm($('#ing4').value);
@@ -1956,7 +1969,11 @@ const A = {
     }
     if (storePersonalRows('shopping', rows)) toast('장바구니에 담았어요.');
   },
-  openShopping(d) { S.shoppingFrom = d.from; go('B8'); },
+  openShopping(d) { S.shoppingFrom = d.from; S.cartSelected.clear(); go('B8'); },
+  cartBuy(d) {
+    S.cartPurchase = d.index === undefined ? [...S.cartSelected] : [Number(d.index)];
+    if (S.cartPurchase.length) go('B9');
+  },
   openMeals(d) { S.mealFrom = d.from; S.mealDay = null; go('C5'); },
   mealMonth(d) {
     const [year, month] = (S.mealMonth || calendarDay().slice(0, 7)).split('-').map(Number);
@@ -1972,8 +1989,13 @@ const A = {
   },
   shopRemove(d) {
     const rows = personalRows('shopping');
-    rows.splice(+d.index, 1);
-    if (storePersonalRows('shopping', rows)) render(true);
+    const index = Number(d.index);
+    rows.splice(index, 1);
+    if (storePersonalRows('shopping', rows)) {
+      S.cartSelected.delete(index);
+      S.cartSelected = new Set([...S.cartSelected].map(i => i > index ? i - 1 : i));
+      render(true);
+    }
   },
   originalRecipe() { S.cook.showOriginal = true; render(true); },
   englishRecipe() { S.cook.showOriginal = false; render(true); },
@@ -2083,6 +2105,15 @@ document.addEventListener('input', e => { if(e.target.dataset.setupCuisine){upda
   if (e.target.id === 'ing4') renderSug();
   if (e.target.id === 'fb' && e.target.value.trim() && !S.cook.save) { S.cook.save = true; S.cook.note = e.target.value; const at = e.target.selectionStart; render(true); $('#fb').focus(); $('#fb').setSelectionRange(at, at); } });
 document.addEventListener('change', e => {
+  if (S.cur === 'B8' && (e.target.id === 'cart-select-all' || e.target.dataset.cartIndex !== undefined)) {
+    const index = e.target.dataset.cartIndex;
+    if (index === undefined) S.cartSelected = new Set(e.target.checked ? personalRows('shopping').keys() : []);
+    else if (e.target.checked) S.cartSelected.add(Number(index));
+    else S.cartSelected.delete(Number(index));
+    render(true);
+    $(index === undefined ? '#cart-select-all' : `[data-cart-index="${index}"]`, app)?.focus({preventScroll:true});
+    return;
+  }
   if (e.target.id === 'fridge-expiring') {
     S.fridgeExpiring = e.target.checked;
     $('.fridge-list', app).outerHTML = fridgeListMarkup(fridgeShelves());

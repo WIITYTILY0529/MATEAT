@@ -65,8 +65,15 @@ S.chat=[{q:'계란 요리 추천해 줘',res:response}];add('recipe-card-open','
 S.chat=[{q:'냉장고에 계란 2개 추가해 줘',res:{answer:'계란 2개를 추가할까요?',results:[],cards:[],fridge_confirmation_id:'sample'}}];add('fridge-confirm','채팅에서 냉장고 변경 확인',states,'A3',F.A3);S.chat=mainChat;
 S.sel='계란';add('fridge-edit','냉장고 재료 수량 편집',states,'B2',F.B2);S.sel=null;
 S.fridgeList=true;add('fridge-list','냉장고 재료 목록',states,'B2',F.B2);S.fridgeList=false;
-storePersonalRows('shopping',[{name:'두부',key:'두부',amount:250,unit:'g'}]);
+storePersonalRows('shopping',[
+ {name:'두부',key:'두부',amount:250,unit:'g'},
+ {name:'슈레드치즈 또는 모짜렐라치즈',amount:null,unit:null}
+]);
+S.cartSelected.add(0);S.cartSelected.add(1);
 add('shopping-list','장바구니',states,'B8',F.B8);
+S.cartPurchase=[...S.cartSelected];
+add('shopping-purchase','장바구니 · 구매할 재료',states,'B9',F.B9);
+S.cartSelected.clear();S.cartPurchase=[];
 storePersonalRows('meals',[
  {name:'채소 계란말이',date:'2026-12-05',slot:'dinner'},
  ...['lunch','dinner'].map(slot=>({name:'두부구이',date:'2026-12-12',slot})),

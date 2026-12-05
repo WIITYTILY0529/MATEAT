@@ -73,7 +73,8 @@ S.items=[
 ];
 S.fridgeOrder='expiry';
 const byExpiry=F.B2();
-assert(byExpiry.includes('2026-12-08')&&byExpiry.includes('위치 미등록')&&byExpiry.includes('기한 미등록'));
+assert(byExpiry.includes('2026-12-08')&&byExpiry.includes('기한 미등록'));
+assert(!byExpiry.includes('stock-location')&&!byExpiry.includes('storage-location'));
 assert(byExpiry.includes('3종')&&byExpiry.includes('<details class="fridge-empty">'));
 assert(byExpiry.indexOf('data-name="양파"')<byExpiry.indexOf('data-name="오이"'));
 assert(byExpiry.indexOf('data-name="대파"')>byExpiry.indexOf('data-name="오이"'));
@@ -115,6 +116,25 @@ for (const from of ['B1','B2','C1']) {
   assert.equal(S.cur,'B8');
   assert(F.B8().includes('data-go="'+from+'"'));
 }
+const cheese='슈레드치즈 또는 모짜렐라치즈';
+storePersonalRows('shopping',[...personalRows('shopping'),{name:cheese,amount:null,unit:null}]);
+assert(F.B8().includes('일괄 구매')&&F.B8().includes('data-cart-index="1"'));
+A.cartBuy({index:'1'});
+assert(F.B9().includes('query='+encodeURIComponent('슈레드치즈')));
+assert(F.B9().includes('query='+encodeURIComponent('모짜렐라치즈')));
+assert(!F.B9().includes(encodeURIComponent(cheese)));
+go('B8');
+handlers.change({target:{dataset:{cartIndex:'1'},checked:true}});
+A.cartBuy({});
+assert.equal(S.cur,'B9');
+assert(!F.B9().includes('두부'));
+go('B8');
+handlers.change({target:{id:'cart-select-all',dataset:{},checked:true}});
+assert.equal(S.cartSelected.size,2);
+A.shopRemove({index:'0'});
+assert(S.cartSelected.has(0)&&!S.cartSelected.has(1));
+A.cartBuy({});
+assert(F.B9().includes(cheese)&&!F.B9().includes('두부'));
 toast=realToast;S.selected=originalSelected;
 storePersonalRows('meals',[
   {date:'2026-12-05',slot:'dinner',name:'두부구이'},

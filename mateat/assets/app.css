@@ -575,10 +575,10 @@ a.btn{text-decoration:none}
 .fridge-list{padding:4px 18px 12px;display:grid;gap:16px}
 .fridge-list h5{margin:0 0 7px;display:flex;align-items:center;gap:7px;font-size:13.5px}
 .fridge-list ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}
-.fridge-list .item{width:100%;height:auto;min-height:48px;display:grid;grid-template-columns:24px minmax(0,1fr) auto auto auto;gap:7px;padding:8px 10px;border:1px solid var(--f-line);box-shadow:none;text-align:left}
+.fridge-list .item{width:100%;height:auto;min-height:48px;display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;gap:7px;padding:8px 10px;border:1px solid var(--f-line);box-shadow:none;text-align:left}
 .fridge-list .item .ico{width:24px;font-size:20px}
 .fridge-list .item .nm{min-width:0;padding:0;font-size:13px}
-.fridge-list .item .am2,.stock-location,.stock-expiry{font-size:11px;color:var(--f-sub);white-space:nowrap}
+.fridge-list .item .am2,.stock-expiry{font-size:11px;color:var(--f-sub);white-space:nowrap}
 .stock-expiry{font-variant-numeric:tabular-nums}
 .stock-expiry.urgent{color:var(--red-deep);font-weight:700}
 .fridge-list-controls,.fridge-list-row,.browse-ingredient{display:flex;align-items:center;justify-content:space-between;gap:6px}
@@ -603,12 +603,17 @@ a.btn{text-decoration:none}
 .serving-buttons .ib{width:32px;height:32px}
 .serving-buttons{white-space:nowrap}
 .unit-help{justify-content:flex-start}
-.cart-item{min-width:0;overflow-wrap:anywhere}
+.cart-item{flex:1;min-width:0;overflow-wrap:anywhere}
+.cart-select{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.cart-select input{width:18px;height:18px;margin:0;accent-color:var(--sage-deep)}
 .cart-product,.cart-actions{display:flex;align-items:center;gap:6px}
 .cart-product{margin-top:4px}
 .cart-product img{width:26px;height:26px;flex:none;object-fit:cover;border-radius:5px}
 .cart-actions{flex:none}
 .cart-actions .btn{padding-inline:10px;text-decoration:none}
+.recipe-prep .cart-purchase-row{align-items:flex-start;flex-direction:column}
+.cart-purchase-options{display:flex;flex-wrap:wrap;gap:6px}
+.cart-purchase-options a{text-decoration:none;max-width:100%;height:auto;min-height:40px;white-space:normal;overflow-wrap:anywhere}
 .meal-photo{width:54px;height:54px;object-fit:cover;border-radius:8px}
 .step-ingredients{border-top:1px solid var(--f-line);margin-top:10px;padding-top:8px;text-align:left;font-size:13px}
 .step-ingredients ul{margin:0;display:flex;flex-wrap:wrap;gap:4px 10px}
@@ -789,7 +794,8 @@ a.tag{text-decoration:none}
 .time-estimate-badge{display:inline-flex;align-items:center;white-space:nowrap;border-radius:5px;background:var(--sage-soft);color:var(--sage-deep);padding:2px 6px;font:600 10px/1.5 var(--body);letter-spacing:0}
 .time-waiting{margin:5px 0 0;color:var(--f-sub);font:400 12px/1.6 var(--body);overflow-wrap:anywhere}
 .time-info-link{border:0;background:transparent;color:var(--f-sub);font:600 12px/1.5 var(--body);text-decoration:underline;text-underline-offset:3px;padding:6px 0;cursor:pointer}
-.time-detail-extra{margin-top:12px}.time-detail-extra>.time-estimate-badge{margin-bottom:3px}
+.time-detail-extra{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px}
+.time-detail-extra>.time-waiting{flex-basis:100%;margin:0}
 .recipe-time-dialog{box-sizing:border-box;width:min(360px,calc(100vw - 32px));max-height:80dvh;overflow:auto;border:1px solid var(--f-line);border-radius:24px;background:var(--f-card);color:var(--f-ink);padding:20px;font:400 13px/1.7 var(--body);box-shadow:0 18px 44px rgba(70,50,38,.18)}
 .recipe-time-dialog::backdrop{background:rgba(55,43,33,.36)}.time-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.time-dialog-heading h3{margin:0;font:600 23px/1.2 var(--disp)}.time-dialog-heading .ib{width:32px;height:32px;flex-basis:32px}
 .time-basis-row{border-top:1px solid var(--f-line);padding:14px 0}.time-basis-row>b{display:block;margin-bottom:6px}.time-basis-row>p,.recipe-time-dialog li{font-size:12px;color:var(--f-sub)}.time-basis-row blockquote{margin:10px 0 0;padding-left:10px;border-left:2px solid var(--sage);font-size:12px;color:var(--f-sub)}.recipe-time-dialog summary{cursor:pointer;color:var(--sage-deep)}.recipe-time-dialog .time-basis-note{font-size:11px;color:var(--f-sub);padding:10px 12px;border-radius:12px;background:var(--f-surface)}
