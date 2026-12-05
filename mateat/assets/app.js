@@ -1260,33 +1260,32 @@ async function saveMeal() {
 }
 function renderMeals() {
   const month = S.mealMonth || calendarDay().slice(0, 7);
-  const rows = personalRows('meals').filter(row => row.date.startsWith(month)).sort((a, b) => b.date.localeCompare(a.date));
-  const view = S.mealView || 'calendar';
   const [year, countMonth] = month.split('-').map(Number);
   const dateCounts = new Map();
-  for (const row of rows) dateCounts.set(row.date, (dateCounts.get(row.date) || 0) + 1);
-  const selected = S.mealDay;
-  let content;
-  if (view === 'calendar') {
-    const blanks = '<span></span>'.repeat(new Date(year, countMonth - 1, 1).getDay());
-    const dates = Array.from({length: new Date(year, countMonth, 0).getDate()}, (_, index) => {
-      const day = index + 1, date = `${month}-${String(day).padStart(2, '0')}`, count = dateCounts.get(date);
-      return count ? `<button class="btn sm2" data-act="mealDay" data-date="${date}" aria-label="${date} · ${count}">${day}<small>${count}</small></button>` : `<span>${day}</span>`;
-    });
-    content = `<div class="meal-calendar">${blanks}${dates.join('')}</div>`;
-  } else if (view === 'stats') {
-    content = `<p>이번 달 ${rows.length}끼 · ${dateCounts.size}일 기록</p><ul role="list">${Object.entries(MEAL_SLOTS).map(([key,label]) =>
-      `<li>${I18N.t(label)} · ${rows.filter(row => row.slot === key).length}</li>`).join('')}</ul>`;
-  } else {
-    const list = rows.filter(row => !selected || row.date === selected);
-    content = `${selected ? `<p>${esc(selected)} <button class="btn sm2" data-act="mealView" data-view="list">전체 날짜</button></p>` : ''}
-      ${list.length ? `<ul role="list">${list.map(row => `<li><div><b>${esc(row.name)}</b><small>${esc(row.date)} · ${I18N.t(MEAL_SLOTS[row.slot])}</small></div>
-        ${/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(row.photo || '') ? `<img class="meal-photo" src="${esc(row.photo)}" alt="완성 사진">` : ''}</li>`).join('')}</ul>` : '<p>식단 기록이 없어요.</p>'}`;
+  const rows = personalRows('meals');
+  for (const row of rows) {
+    if (row.date.startsWith(month + '-')) dateCounts.set(row.date, (dateCounts.get(row.date) || 0) + 1);
   }
+  const selected = S.mealDay;
+  const blanks = '<span></span>'.repeat(new Date(year, countMonth - 1, 1).getDay());
+  const dates = Array.from({length: new Date(year, countMonth, 0).getDate()}, (_, index) => {
+    const day = index + 1, date = `${month}-${String(day).padStart(2, '0')}`, count = dateCounts.get(date) || 0;
+    const active = selected === date;
+    return `<button class="btn sm2 ${active ? 'pri' : ''}" data-act="mealDay" data-date="${date}" aria-pressed="${active}" aria-label="${date} · ${count}"><span>${day}</span>${count ? `<small>${count}</small>` : ''}</button>`;
+  });
+  const list = rows.filter(row => row.date === selected);
+  const details = selected ? `<section class="meal-day-details" aria-label="${esc(selected)}" aria-live="polite">
+    <h5>${esc(selected)}</h5>
+    ${list.length ? `<ul role="list">${list.map(row => `<li><div><b>${esc(row.name)}</b><small>${I18N.t(MEAL_SLOTS[row.slot])}</small></div>
+      ${/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(row.photo || '') ? `<img class="meal-photo" src="${esc(row.photo)}" alt="완성 사진">` : ''}</li>`).join('')}</ul>` : '<p>이날 식단 기록이 없어요.</p>'}
+    <h5>끼니별 통계</h5>
+    <dl class="meal-day-stats">${Object.entries(MEAL_SLOTS).map(([key,label]) =>
+      `<div><dt>${I18N.t(label)}</dt><dd>${list.filter(row => row.slot === key).length}</dd></div>`).join('')}</dl>
+  </section>` : '<p class="hint">날짜를 선택하면 식단 기록을 볼 수 있어요.</p>';
   return `${hd('식단 기록', S.mealFrom || 'C3')}<div class="sc" data-sc><div class="recipe-prep">
     <label class="stock-field">보기 월<input class="in1" id="meal-month" type="month" value="${esc(month)}"></label>
-    <div class="rowb">${Object.entries({calendar:'달력',list:'목록',stats:'통계'}).map(([key,label]) =>
-      `<button class="btn sm2 ${key===view?'pri':''}" data-act="mealView" data-view="${key}" aria-pressed="${key===view}">${label}</button>`).join('')}</div>${content}
+    <div class="meal-calendar">${blanks}${dates.join('')}</div>
+    ${details}
   </div></div>`;
 }
 F.C5 = renderMeals;
@@ -1937,8 +1936,11 @@ const A = {
   },
   openShopping(d) { S.shoppingFrom = d.from; go('B8'); },
   openMeals(d) { S.mealFrom = d.from; S.mealDay = null; go('C5'); },
-  mealView(d) { S.mealView = d.view; S.mealDay = null; render(true); },
-  mealDay(d) { S.mealDay = d.date; S.mealView = 'list'; render(true); },
+  mealDay(d) {
+    S.mealDay = d.date;
+    render(true);
+    $('.meal-calendar [aria-pressed="true"]', app)?.focus({preventScroll:true});
+  },
   shopRemove(d) {
     const rows = personalRows('shopping');
     rows.splice(+d.index, 1);

@@ -104,15 +104,27 @@ assert(F.B8().includes('상품 검색'));
 S.shoppingProducts=[{ingredient:'두부',name:'상품 표시 검사',capacity:'300 g',price:'3,000원',url:'https://example.com/',image:'https://example.com/food.jpg'}];
 assert(F.B8().includes('300 g · 3,000원'));
 toast=realToast;S.selected=originalSelected;
-storePersonalRows('meals',[{date:'2026-12-05',slot:'dinner',name:'두부구이'}]);
+storePersonalRows('meals',[
+  {date:'2026-12-05',slot:'dinner',name:'두부구이'},
+  {date:'2026-12-06',slot:'lunch',name:'감자전'}
+]);
 S.mealMonth='2026-12';
 assert(F.C1().includes('data-act="openMeals" data-from="C1"><span>식단 기록</span>'));
 A.openMeals({from:'C1'});
 assert.equal(S.cur,'C5');
 assert(F.C5().includes('data-go="C1"'));
 assert(F.C5().includes('data-date="2026-12-05"'));
-S.mealView='list';assert(F.C5().includes('두부구이'));
-S.mealView='stats';assert(F.C5().includes('이번 달 1끼'));
+assert(F.C5().includes('data-date="2026-12-07"'));
+assert(!F.C5().includes('data-act="mealView"'));
+A.mealDay({date:'2026-12-05'});
+const oneDay=F.C5();
+assert(oneDay.indexOf('class="meal-calendar"')<oneDay.indexOf('class="meal-day-details"'));
+assert(oneDay.includes('data-date="2026-12-05" aria-pressed="true"'));
+assert(oneDay.includes('두부구이')&&!oneDay.includes('감자전'));
+assert(oneDay.includes('<dt>저녁</dt><dd>1</dd>'));
+A.mealDay({date:'2026-12-07'});
+assert(F.C5().includes('이날 식단 기록이 없어요.'));
+assert(F.C5().includes('<dt>저녁</dt><dd>0</dd>'));
 assert(stepIngredients({...S.cook.r,ingredients:[{name:'계란'}]}, {text:'계란 2개를 익힌다.',ingredient_indexes:[0]}).includes('2개'));
 assert(F.A7().indexOf('id="voice-step-text"')<F.A7().indexOf('class="dock voice-controls"'));
 I18N.lang='en';I18N.cachedEnglish=text=>({'요리 소개':'An easy recipe.'})[text]||null;

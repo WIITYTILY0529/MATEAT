@@ -69,9 +69,9 @@ storePersonalRows('shopping',[{name:'두부',key:'두부',amount:250,unit:'g'}])
 add('shopping-list','장보기 목록',states,'B8',F.B8);
 storePersonalRows('meals',[{name:'채소 계란말이',date:'2026-12-05',slot:'dinner'}]);
 S.mealMonth='2026-12';
-for(const [view,label] of [['calendar','달력'],['list','목록'],['stats','통계']]){
- S.mealView=view;add('meals-'+view,'식단 기록 · '+label,states,'C5',F.C5);
-}
+add('meals-calendar','식단 기록 · 달력',states,'C5',F.C5);
+S.mealDay='2026-12-05';add('meals-selected','식단 기록 · 날짜 선택',states,'C5',F.C5);
+S.mealDay=null;
 S.target='int';add('fridge-inner-design','냉장고 꾸미기 · 안쪽',states,'B6',F.B6);S.target='ext';
 S.bookTab='saved';S.book=null;add('book-loading','요리 노트 불러오는 중',states,'B7',F.B7);
 S.book=[];add('book-empty','요리 노트 비어 있음',states,'B7',F.B7);S.book=mainBook;
