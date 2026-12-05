@@ -43,7 +43,7 @@ DEFAULT_FRIDGE = {
 }
 
 # 냉장고 재고에 쓸 수 있는 단위. 레시피와 비교할 때는 kg→g, L→ml로 바꿔 같은 단위끼리 비교합니다.
-UNITS = ("kg", "g", "ml", "L", "개")
+UNITS = ("kg", "g", "ml", "L", "개", "팩")
 BASE_UNITS = {"kg": ("g", 1000), "L": ("ml", 1000), "l": ("ml", 1000)}
 
 
@@ -226,7 +226,7 @@ def edit_stock(fridge, data):
     if not valid_amount:
         raise InputError("수량은 0보다 큰 숫자로 입력해 주세요.")
     if unit not in UNITS:
-        raise InputError("단위는 kg, g, ml, L, 개 중에서 골라 주세요.")
+        raise InputError("단위는 kg, g, ml, L, 개, 팩 중에서 골라 주세요.")
     matching_name = stock_name(fridge, name)
     updated = fridge.copy()
     updated[matching_name] = (amount, unit)

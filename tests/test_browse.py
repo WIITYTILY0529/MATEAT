@@ -9,6 +9,14 @@ def row(rid,known=False,minutes=None,present=0):
     return {'recipe_id':rid,'recipe_name':rid,'time':{'time_known':known,'minutes':minutes},'fridge':{'present':present,'total':5}}
 
 class BrowseTests(unittest.TestCase):
+    def test_ingredient_filter_uses_the_actual_ingredients(self):
+        rows = [{**row("title"), "recipe_name": "두부 스테이크", "art": ["감자"]},
+                {**row("ingredient"), "recipe_name": "매콤 볶음", "art": ["두부"]}]
+        with patch.object(module, "home_rows", return_value=rows), patch.object(module, "browse_categories", return_value={}), \
+                patch.object(module, "add_time_displays", side_effect=lambda r:r):
+            result = module.browse(None, {"ingredient": "두부"})
+        self.assertEqual([r["recipe_id"] for r in result["recipes"]], ["ingredient"])
+
     def test_filters_all_recipes_not_just_the_first_home_page(self):
         rows=[row('rice'+str(n)) for n in range(35)]+[row('last-noodle')]
         facets={r['recipe_id']:{'dish_type_code':'rice','cuisine_code':'korean'} for r in rows};facets['last-noodle']['dish_type_code']='noodles'

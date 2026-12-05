@@ -18,7 +18,9 @@ const overlays=[];
 stub.append=element=>overlays.push(element);
 const recentList=previewElement('nav');
 const newElement=tag=>{const el=previewElement(tag);if(tag==='dialog')el.querySelector=selector=>selector==='.recent-chat-list'?recentList:null;return el;};
-const ctx = vm.createContext({Blob,URL,document:{...stub,body:stub,createElement:newElement,querySelector:selector=>selector==='#app'?stub:null},window:{SpeechRecognition:class{}},navigator:{userAgent:''},overlays,recentList,Audio:class{},I18N:{lang:'ko',t:s=>s,back:s=>s}});
+const reviewStorage = new Map();
+const localStorage = {getItem:key=>reviewStorage.get(key)||null,setItem:(key,value)=>reviewStorage.set(key,value)};
+const ctx = vm.createContext({Blob,URL,localStorage,document:{...stub,body:stub,createElement:newElement,querySelector:selector=>selector==='#app'?stub:null},window:{SpeechRecognition:class{}},navigator:{userAgent:''},overlays,recentList,Audio:class{},I18N:{lang:'ko',t:s=>s,back:s=>s}});
 const js=readAsset('app.js').toString('utf8');
 const startup=js.indexOf("addEventListener('resize', fit);");
 if(startup<0) throw Error('MATEAT boot marker changed');
@@ -63,6 +65,13 @@ S.chat=[{q:'계란 요리 추천해 줘',res:response}];add('recipe-card-open','
 S.chat=[{q:'냉장고에 계란 2개 추가해 줘',res:{answer:'계란 2개를 추가할까요?',results:[],cards:[],fridge_confirmation_id:'sample'}}];add('fridge-confirm','채팅에서 냉장고 변경 확인',states,'A3',F.A3);S.chat=mainChat;
 S.sel='계란';add('fridge-edit','냉장고 재료 수량 편집',states,'B2',F.B2);S.sel=null;
 S.fridgeList=true;add('fridge-list','냉장고 재료 목록',states,'B2',F.B2);S.fridgeList=false;
+storePersonalRows('shopping',[{name:'두부',key:'두부',amount:250,unit:'g'}]);
+add('shopping-list','장보기 목록',states,'B8',F.B8);
+storePersonalRows('meals',[{name:'채소 계란말이',date:'2026-12-05',slot:'dinner'}]);
+S.mealMonth='2026-12';
+for(const [view,label] of [['calendar','달력'],['list','목록'],['stats','통계']]){
+ S.mealView=view;add('meals-'+view,'식단 기록 · '+label,states,'C5',F.C5);
+}
 S.target='int';add('fridge-inner-design','냉장고 꾸미기 · 안쪽',states,'B6',F.B6);S.target='ext';
 S.bookTab='saved';S.book=null;add('book-loading','요리 노트 불러오는 중',states,'B7',F.B7);
 S.book=[];add('book-empty','요리 노트 비어 있음',states,'B7',F.B7);S.book=mainBook;

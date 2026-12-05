@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const storage={getItem:()=>null,setItem(){}};
+const saved=new Map(),storage={getItem:key=>saved.get(key)||null,setItem(key,value){saved.set(key,value);}};
 const element={style:{setProperty(){}},classList:{toggle(){}},setAttribute(){},focus(){},querySelector(){return null},querySelectorAll(){return []}};
 const handlers={};
 const context={handlers,assert,console,Blob,URL,URLSearchParams,sessionStorage:storage,localStorage:storage,window:{},navigator:{},Audio:class{addEventListener(){}},document:{querySelector:()=>element,querySelectorAll:()=>[],addEventListener(type,fn){handlers[type]=fn;},documentElement:element},addEventListener(){},I18N:{lang:'ko',t:s=>s,back:s=>s},setTimeout(){},clearTimeout(){},clearInterval(){}};
@@ -85,6 +85,32 @@ A.unsel();
 assert(!F.B2().includes('data-form="editItem"'));
 assert(F.B2().includes('data-act="customize"'));
 S.cook.end={cook_count:1};assert(F.A8().includes('잘 먹겠습니다!'));
+assert(F.A8().includes('data-form="mealLog"'));
+assert.equal(daysUntil('2026-12-07','2026-12-05'),2);
+assert.equal(daysUntil('2026-12-05','2026-12-05'),0);
+assert.equal(daysUntil(null,'2026-12-05'),null);
+const originalSelected=S.selected;
+S.selected={...originalSelected,servings:{min:2,max:2},planServings:4,ingredients:[
+  {name:'두부',stock_key:'두부',measure:{amount_value:200,unit:'g'},stock:[{amount:0.15,unit:'kg'}]},
+  {name:'대파',stock_key:'대파',amount:'적당량',state:'missing'}
+]};
+assert.equal(ingredientPlan(S.selected)[0].amount,'400g');
+assert.equal(ingredientPlan(S.selected)[0].missing.amount,250);
+assert.equal(ingredientPlan(S.selected)[1].amount,'적당량');
+const realToast=toast;toast=()=>{};
+A.shopAdd({index:'0'});A.shopAdd({index:'0'});
+assert.equal(personalRows('shopping')[0].amount,500);
+assert(F.B8().includes('상품 검색'));
+S.shoppingProducts=[{ingredient:'두부',name:'상품 표시 검사',capacity:'300 g',price:'3,000원',url:'https://example.com/',image:'https://example.com/food.jpg'}];
+assert(F.B8().includes('300 g · 3,000원'));
+toast=realToast;S.selected=originalSelected;
+storePersonalRows('meals',[{date:'2026-12-05',slot:'dinner',name:'두부구이'}]);
+S.mealMonth='2026-12';
+assert(F.C5().includes('data-date="2026-12-05"'));
+S.mealView='list';assert(F.C5().includes('두부구이'));
+S.mealView='stats';assert(F.C5().includes('이번 달 1끼'));
+assert(stepIngredients({...S.cook.r,ingredients:[{name:'계란'}]}, {text:'계란 2개를 익힌다.',ingredient_indexes:[0]}).includes('2개'));
+assert(F.A7().indexOf('id="voice-step-text"')<F.A7().indexOf('class="dock voice-controls"'));
 I18N.lang='en';I18N.cachedEnglish=text=>({'요리 소개':'An easy recipe.'})[text]||null;
 const englishCard=recipeListCard({...S.selected,english_title:'Layout Test'},'A2');
 assert(englishCard.includes('Layout Test'));assert(!englishCard.includes('화면 간격 확인'));

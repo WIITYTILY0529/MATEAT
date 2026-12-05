@@ -179,6 +179,16 @@ class DemoHandler(BaseHTTPRequestHandler):
                 return self.respond(200, {"cuisines": CUISINES, "preferences": self.session().preferences})
             if url.path == "/api/fridge":
                 return self.respond(200, self.session().fridge_items())
+            if url.path == "/api/shopping/products":
+                try:
+                    catalog = json.loads(os.environ.get("SHOPPING_PRODUCTS_JSON", "[]"))
+                except ValueError:
+                    catalog = []
+                fields = ("ingredient", "name", "capacity", "price", "image", "url")
+                products = [row for row in catalog[:100] if isinstance(row, dict)
+                            and all(isinstance(row.get(key), str) and row[key].strip() for key in fields)
+                            and all(row[key].startswith("https://") for key in ("image", "url"))] if isinstance(catalog, list) else []
+                return self.respond(200, {"products": [{key: row[key] for key in fields} for row in products]})
             if url.path in ("/api/recipe", "/api/fridge/complete"):
                 recipe_id = parse_qs(url.query).get("id", [""])[0]
                 with recipe_catalog(recipe_id=recipe_id):

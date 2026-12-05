@@ -1,5 +1,6 @@
 """화면에 그리는 레시피 자료: 조리 카드와 홈 추천 목록."""
 import logging
+import re
 from zlib import crc32
 
 from .catalog import (_catalog, exclusion_key, get_recipe_record, lookup_substitution, normalize, rank_substitutes,
@@ -48,6 +49,10 @@ def recipe_card(recipe_id, session, *, use_fridge=False, fridge=None, include_ti
         if names.count(item["name"]) > 1:  # 같은 이름이 여러 번 나오면 상품명이나 쓰임새로 구분합니다.
             row["note"] = item.get("product_name") or item.get("component")
         row["shop"] = name
+        row["stock_key"] = key
+        row["measure"] = {field: item.get(field) for field in ("amount_value", "amount_min", "amount_max", "unit")}
+        row["stock"] = [{"amount": amount, "unit": unit} for label, (amount, unit) in session.fridge.items()
+                        if exclusion_key(label) == key] if use_fridge else []
         row["state"] = None if not fridge or key == "물" else \
             "missing" if key in missing else "have" if key in stock else None
         found = lookup_substitution(recipe_id, name)["substitutions"]
@@ -58,6 +63,13 @@ def recipe_card(recipe_id, session, *, use_fridge=False, fridge=None, include_ti
     card = {**details, **summary(recipe, diet), "tips": recipe.get("tips") or [],
             "ingredients": details["ingredients"], "fridge": fridge,
             "timed_steps": (recipe.get("time") or {}).get("timed_steps") or []}
+    if use_fridge:
+        names_in_steps = [re.compile(r"(?<![가-힣A-Za-z])" + re.escape(row["name"]) +
+                                     r"(?=(?:을|를|이|가|과|와|은|는|에|도)?(?:[^가-힣A-Za-z]|$))")
+                          for row in card["ingredients"]]
+        for step in card["steps"]:
+            step["ingredient_indexes"] = [index for index, pattern in enumerate(names_in_steps)
+                                          if pattern.search(step["text"])]
     if include_time_display:
         add_time_displays([card])
     return card

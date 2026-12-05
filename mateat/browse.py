@@ -1,5 +1,6 @@
 """Recipe browsing uses existing DB classification, profile safety and source/estimated time."""
 from .cards import home_rows, add_time_displays
+from .catalog import exclusion_key
 from .errors import InputError
 from .recipe_store import RecipeStoreError, browse_categories, in_filter, query
 
@@ -9,14 +10,20 @@ CUISINES={'all':'모든 음식 문화','korean':'한식','western':'양식','jap
 
 def browse(session, params):
     category=params.get('category','all');cuisine=params.get('cuisine','all');q=params.get('q','').strip()
+    ingredient=params.get('ingredient','').strip()
     try: minutes=int(params.get('minutes','0'));offset=int(params.get('offset','0'))
     except (ValueError,TypeError):raise InputError('검색 조건을 확인해 주세요.') from None
     fridge=params.get('fridge','0');difficulty=params.get('difficulty','all')
     if difficulty not in ('all','low','medium','high','unknown') or category not in CATEGORIES or cuisine not in CUISINES or minutes not in (0,15,30,60) or not 0<=offset<=100000 or len(q)>80 or fridge not in ('0','1'):
         raise InputError('검색 조건을 확인해 주세요.')
+    if len(ingredient)>100:
+        raise InputError('재료 이름을 확인해 주세요.')
+    ingredient_key = exclusion_key(ingredient) if ingredient else None
     facets=browse_categories()
     rows=[]
     for row in home_rows(session, prefer_fridge=fridge=='1'):
+        if ingredient_key and not any(exclusion_key(name) == ingredient_key for name in row.get('art', ())):
+            continue
         if difficulty!='all' and row.get('difficulty_info',{}).get('code','unknown')!=difficulty:continue
         facet=facets.get(row['recipe_id'],{})
         dish=facet.get('dish_type_code','unknown');culture=facet.get('cuisine_code','unknown')

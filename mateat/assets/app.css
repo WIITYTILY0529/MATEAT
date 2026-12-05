@@ -579,6 +579,39 @@ a.btn{text-decoration:none}
 .fridge-list .item .nm{min-width:0;padding:0;font-size:13px}
 .fridge-list .item .am2,.stock-location,.stock-expiry{font-size:11px;color:var(--f-sub);white-space:nowrap}
 .stock-expiry{font-variant-numeric:tabular-nums}
+.stock-expiry.urgent{color:var(--red-deep);font-weight:700}
+.fridge-list-controls,.fridge-list-row,.browse-ingredient{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.fridge-list-controls{font-size:12px}
+.fridge-list-row .item{flex:1}
+.fridge-list-row .ib{width:32px;height:36px;flex:0 0 32px}
+.browse-ingredient{margin:6px 18px;font-size:13px}
+.recipe-prep{margin:14px 0;padding:14px;border:1px solid var(--f-line);border-radius:16px;background:var(--f-card);display:grid;gap:10px}
+.sc>.recipe-prep{margin:12px 16px}
+.recipe-prep h4,.recipe-prep p,.recipe-prep ul,.voice-step p{margin:0}
+.recipe-prep header,.recipe-prep li,.serving-buttons,.unit-help{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.recipe-prep ul,.step-ingredients ul{padding:0;list-style:none}
+.recipe-prep li{padding:7px 0;border-bottom:1px solid var(--f-line)}
+.recipe-prep li small,.shop-product small{display:block;color:var(--f-sub)}
+.recipe-prep li button{flex:none}
+.serving-buttons .ib{width:32px;height:32px}
+.serving-buttons{white-space:nowrap}
+.unit-help{justify-content:flex-start}
+.shop-products{display:grid;gap:8px}
+.shop-products a{color:var(--sage-deep)}
+.shop-product{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--f-line);border-radius:12px}
+.shop-product img,.meal-photo{width:54px;height:54px;object-fit:cover;border-radius:8px}
+.step-ingredients{border-top:1px solid var(--f-line);margin-top:10px;padding-top:8px;text-align:left;font-size:13px}
+.step-ingredients ul{margin:0;display:flex;flex-wrap:wrap;gap:4px 10px}
+.voice-step{text-align:left}
+.voice-step p{font:600 20px/1.5 var(--body)}
+.voice-step.reading p,.voice-step mark{background:var(--sage-soft);border-radius:6px;color:inherit}
+.voice-step mark{background:var(--f-line)}
+.voice-controls .rowb{flex-wrap:nowrap}
+.voice-controls .btn{min-width:0;padding-inline:6px;font-size:13px}
+.meal-form form{display:grid;gap:10px}
+.meal-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;align-items:center;text-align:center}
+.meal-calendar .btn{min-width:0;padding:4px;display:grid}
+.meal-calendar small{font-size:10px}
 .fridge-order{justify-self:end;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--f-sub)}
 .fridge-order select{padding:5px 8px;border:1px solid var(--f-line);border-radius:9px;background:var(--f-card);color:var(--f-ink)}
 .fridge-empty{font-size:13px;color:var(--f-sub);padding:8px 0}
