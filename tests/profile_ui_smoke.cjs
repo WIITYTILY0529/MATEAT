@@ -4,6 +4,7 @@ const element={style:{setProperty(){}},classList:{toggle(){}},setAttribute(){},f
 const handlers={};
 const context={handlers,assert,console,Blob,URL,URLSearchParams,sessionStorage:storage,localStorage:storage,window:{},navigator:{},Audio:class{addEventListener(){}},document:{querySelector:()=>element,querySelectorAll:()=>[],addEventListener(type,fn){handlers[type]=fn;},documentElement:element},addEventListener(){},I18N:{lang:'ko',t:s=>s,back:s=>s},setTimeout(){},clearTimeout(){},clearInterval(){}};
 vm.createContext(context);
+context.crypto=require('crypto');
 let source=fs.readFileSync('mateat/assets/app.js','utf8');source=source.replace(/addEventListener\('resize', fit\);[\s\S]*?(?=function updateSetupCuisine)/,'');
 vm.runInContext(source,context);
 vm.runInContext(`
@@ -241,5 +242,35 @@ vm.runInContext(`(async()=>{
  api=async()=>({ingredients:[],book:null});const renderStates=[];render=()=>renderStates.push(S.busy);go=id=>{S.cur=id;render();};
  await finish();assert.equal(S.cur,'A8');assert.equal(S.busy,false);assert.equal(renderStates.at(-1),false);
  console.log('Cooking completion controls render again after busy state clears.');
+
+ storePersonalRows('shopping',[
+   {name:'슈레드치즈 또는 모짜렐라치즈',amount:100,unit:'g'},
+   {name:'감자',amount:1,unit:'개'}
+ ]);
+ S.cur='B8';
+ A.cartComplete({index:'0'});
+ assert.equal(S.cur,'B10');
+ assert(F.B10().includes('재료 선택')&&F.B10().includes('냉장고에 추가'));
+ let request;
+ const fields={elements:{ingredient:{value:'모짜렐라치즈'},amount:{valueAsNumber:200},unit:{value:'g'}}};
+ api=async(path,data)=>{
+   if (path==='/api/fridge?purchase=1') return {revision:5};
+   assert.equal(path,'/api/fridge');
+   assert.equal(data.name,'모짜렐라치즈');
+   assert.equal(data.amount,200);
+   if (!request) {request=data;throw Error('응답 연결이 끊겼어요.');}
+   assert.deepEqual(data,request);
+   return {items:[{name:data.name,amount:200,unit:'g'}]};
+ };
+ await saveCartReceipt(fields);
+ assert.equal(personalRows('shopping').length,2);
+ assert.equal(personalRows('shopping')[0].purchaseRequest.request_id,request.request_id);
+ S.cur='B8';
+ A.cartComplete({index:'0'});
+ await saveCartReceipt(fields);
+ assert.equal(S.cur,'B8');
+ assert.equal(S.items[0].name,'모짜렐라치즈');
+ assert.equal(personalRows('shopping').length,1);
+ assert.equal(personalRows('shopping')[0].name,'감자');
 
 })()`,context).catch(error=>{console.error(error);process.exitCode=1;});

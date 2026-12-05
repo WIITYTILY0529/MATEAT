@@ -215,7 +215,7 @@ def edit_stock(fridge, data):
     name = name.strip()
     if action == "delete":
         return {key: stock for key, stock in fridge.items() if key != name}
-    if action != "save":
+    if action not in ("save", "purchase"):
         raise InputError("지원하지 않는 재고 변경입니다.")
 
     amount, unit = data.get("amount"), data.get("unit")
@@ -228,6 +228,17 @@ def edit_stock(fridge, data):
     if unit not in UNITS:
         raise InputError("단위는 kg, g, ml, L, 개, 팩 중에서 골라 주세요.")
     matching_name = stock_name(fridge, name)
+    if action == "purchase" and matching_name in fridge:
+        current, current_unit = fridge[matching_name]
+        current_base, current_kind = base_amount(current, current_unit)
+        added_base, added_kind = base_amount(amount, unit)
+        if current_kind != added_kind:
+            raise InputError(f"냉장고의 {matching_name}은(는) {current_unit} 단위로 보관 중이에요. 같은 단위로 입력해 주세요.")
+        factor, _ = base_amount(1, current_unit)
+        amount = round((current_base + added_base) / factor, 9)
+        if not math.isfinite(amount):
+            raise InputError("합산한 수량이 너무 커요.")
+        unit = current_unit
     updated = fridge.copy()
     updated[matching_name] = (amount, unit)
     return updated

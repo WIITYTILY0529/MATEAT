@@ -23,6 +23,7 @@ class Session:
         self.fridge_lock = threading.RLock()
         self.fridge_request_id = None
         self.fridge_change = None
+        self.purchase_receipts = {}
         self.recipe_search = None
         self.demo_chats = {}
         self.turns = {}          # context → [[messages of one turn], ...]
@@ -49,6 +50,7 @@ class Session:
             self.fridge_details = {}
             self.fridge_revision = 0
             self.fridge_request_id = self.fridge_change = None
+            self.purchase_receipts.clear()
             self.recipe_search = None
             self.demo_chats = {}
             self.turns, self.exclusions, self.candidates, self.profile = {}, {}, {}, {}

@@ -1319,18 +1319,38 @@ F.B8 = () => {
           <small>${esc(product.name)} · ${esc(product.capacity)} · ${esc(product.price)}</small></div>` : ''}</div>
         <div class="cart-actions">${options.length > 1 ? `<button class="btn sm2 pri" data-act="cartBuy" data-index="${i}">구매</button>`
           : `<a class="btn sm2 pri" href="${esc(cartPurchaseUrl(options[0] || row.name))}" target="_blank" rel="noopener noreferrer">구매</a>`}
-          <button class="btn sm2" data-act="shopRemove" data-index="${i}">삭제</button></div></li>`;
+          <button class="btn sm2" data-act="shopRemove" data-index="${i}">삭제</button>
+          <button class="btn sm2 cart-complete" data-act="cartComplete" data-index="${i}">구매 완료</button></div></li>`;
     }).join('')}</ul>` : emp('장바구니가 비어 있어요.', '')}
   </div></div>`;
 };
 F.B9 = () => {
-  const rows = personalRows('shopping').filter((_, index) => S.cartPurchase.includes(index));
+  const rows = personalRows('shopping').map((row, index) => ({row, index})).filter(({index}) => S.cartPurchase.includes(index));
   return `${hd('구매할 재료', 'B8')}<div class="sc" data-sc><div class="recipe-prep">
     <p>구매할 재료의 상품이나 검색 결과를 열어 쇼핑몰에서 주문하세요.</p>
-    <ul role="list">${rows.map(row => `<li class="cart-purchase-row"><b>${esc(row.name)}</b><div class="cart-purchase-options">
+    <ul role="list">${rows.map(({row, index}) => `<li class="cart-purchase-row"><b>${esc(row.name)}</b><div class="cart-purchase-options">
       ${cartOptions(row.name).map(option => `<a class="btn sm2" href="${esc(cartPurchaseUrl(option))}" target="_blank" rel="noopener noreferrer">${esc(option)}</a>`).join('')}
+      <button class="btn sm2" data-act="cartComplete" data-index="${index}">구매 완료</button>
     </div></li>`).join('')}</ul>
   </div></div>`;
+};
+F.B10 = () => {
+  const purchase = S.cartReceipt, options = cartOptions(purchase.row.name);
+  const {name, amount, unit} = purchase.data || purchase;
+  return `${hd('구매 완료', purchase.from)}<div class="sc" data-sc><form class="recipe-prep" data-form="cartReceipt">
+    <p>실제로 구매한 재료와 수량을 확인해 주세요.</p>
+    <fieldset class="cart-receipt" ${purchase.data || S.busy ? 'disabled' : ''}>
+      <label class="stock-field">구매한 재료<select class="in1" name="ingredient" required>
+        ${options.length > 1 ? '<option value="">재료 선택</option>' : ''}
+        ${options.map(option => `<option ${option === name ? 'selected' : ''}>${esc(option)}</option>`).join('')}
+      </select></label>
+      <label class="stock-field">구매 수량<input class="in1" name="amount" type="number" inputmode="decimal" min="0.000001" step="any" value="${esc(amount ?? '')}" required></label>
+      <label class="stock-field">단위<select class="in1" name="unit" required><option value="">단위 선택</option>
+        ${UNITS.map(option => `<option ${option === unit ? 'selected' : ''}>${option}</option>`).join('')}</select></label>
+    </fieldset>
+    ${purchase.error ? `<p class="errp" role="alert">${esc(purchase.error)}</p>` : ''}
+    <button class="btn pri" type="submit" ${S.busy || purchase.conflict ? 'disabled' : ''}>${S.busy ? '저장 중…' : '냉장고에 추가'}</button>
+  </form></div>`;
 };
 function renderSug() { const box = $('#sug'), q = norm($('#ing4').value);
   const all = [...new Set([...Object.values(CATS).flat(), ...(S.home || []).flatMap(r => r.art)])];
@@ -1562,6 +1582,7 @@ function showLastQuestion(box, offset = 8) { const last = $$('.u', box).at(-1); 
 const load = (path, key, screen) => api(path).then(d => { S[key] = d.recipes; if (S.cur === screen) render(true); });
 function loadHome() { S.homeErr = null; load('/api/home', 'home', 'A2').catch(e => { S.homeErr = e.message; if (S.cur === 'A2') render(); }); }
 function go(id) {
+  if (S.cur === 'B10' && S.busy) return;
   if(id==='C4')id='C2';
   if (id === 'O1' && !S.user?.onboarding) id = S.user ? 'A1' : 'C1';
   if (['C2', 'C3', 'C4'].includes(id) && !S.user) id = 'C1';
@@ -1700,6 +1721,75 @@ async function changeItem(change, banner) {
     S.sel = null; S.cur = 'B2'; S.banner = banner; S.newItem = added?.name ?? null; render(editing);
     $('#fridge-stock .item.new', app)?.scrollIntoView({ block: 'nearest' });
   });
+}
+async function saveCartReceipt(form) {
+  const purchase = S.cartReceipt;
+  if (S.busy || purchase.conflict || personalKey('shopping') !== purchase.owner) return;
+  const fields = form.elements;
+  if (!purchase.data) {
+    const name = fields.ingredient.value, amount = fields.amount.valueAsNumber, unit = fields.unit.value;
+    if (!cartOptions(purchase.row.name).includes(name) || !Number.isFinite(amount) || amount <= 0 || !UNITS.includes(unit)) return;
+    Object.assign(purchase, {name, amount, unit});
+  }
+  S.busy = true;
+  purchase.error = '';
+  render(true);
+  try {
+    if (!purchase.saved) {
+      if (!purchase.data) {
+        const {revision} = await api('/api/fridge?purchase=1');
+        if (!Number.isInteger(revision) || personalKey('shopping') !== purchase.owner) throw Error('냉장고를 다시 열어 확인해 주세요.');
+        const data = {action:'purchase', request_id:crypto.randomUUID(), revision,
+          name:purchase.name, amount:purchase.amount, unit:purchase.unit};
+        const rows = personalRows('shopping');
+        const index = rows.findIndex(row => JSON.stringify(row) === JSON.stringify(purchase.row));
+        if (index < 0) throw Error('장바구니가 변경됐어요. 목록을 다시 확인해 주세요.');
+        rows[index] = {...rows[index], purchaseRequest:data};
+        if (!storePersonalRows('shopping', rows)) throw Error('구매 완료 상태를 이 브라우저에 저장하지 못했어요.');
+        purchase.row = rows[index];
+        purchase.data = data;
+      }
+      const result = await api('/api/fridge', purchase.data);
+      if (personalKey('shopping') !== purchase.owner) throw Error('구매 내역의 계정이 바뀌었어요. 냉장고를 확인해 주세요.');
+      if (!Array.isArray(result.items)) throw Error('냉장고 저장 결과를 확인하지 못했어요. 다시 시도해 주세요.');
+      setItems(result.items);
+      S.home = S.browse = null;
+      purchase.saved = true;
+    }
+    const rows = personalRows('shopping');
+    const index = rows.findIndex(row => JSON.stringify(row) === JSON.stringify(purchase.row));
+    if (index >= 0 && !removeCartRow(rows, index)) {
+      purchase.error = '냉장고에 추가했어요. 장바구니를 정리하려면 다시 눌러 주세요.';
+      return;
+    }
+    S.busy = false;
+    go('B8');
+    toast(index >= 0 ? '구매한 재료를 냉장고에 추가했어요.' : '냉장고에 추가했어요. 변경된 장바구니 항목은 직접 확인해 주세요.');
+  } catch (error) {
+    purchase.error = error.message;
+    if ((error.status === 400 || error.status === 409) && purchase.data && personalKey('shopping') === purchase.owner) {
+      const rows = personalRows('shopping');
+      const row = rows.find(item => item.purchaseRequest?.request_id === purchase.data.request_id);
+      if (row) {
+        delete row.purchaseRequest;
+        if (storePersonalRows('shopping', rows)) {
+          purchase.row = row;
+          purchase.data = null;
+        }
+      }
+    }
+    if (error.status === 409) purchase.conflict = true;
+  } finally {
+    S.busy = false;
+    if (S.cur === 'B10') render(true);
+  }
+}
+function removeCartRow(rows, index) {
+  rows.splice(index, 1);
+  if (!storePersonalRows('shopping', rows)) return false;
+  S.cartSelected.delete(index);
+  S.cartSelected = new Set([...S.cartSelected].map(i => i > index ? i - 1 : i));
+  return true;
 }
 async function finish() { await busy(async () => {
   timerOff();
@@ -1963,7 +2053,7 @@ const A = {
     const additions = d.index === undefined ? plan.map(row => row.missing).filter(Boolean) : [plan[+d.index]?.missing].filter(Boolean);
     const rows = personalRows('shopping');
     for (const next of additions) {
-      const previous = rows.find(row => (row.key || norm(row.name)) === next.key && row.unit === next.unit);
+      const previous = rows.find(row => !row.purchaseRequest && (row.key || norm(row.name)) === next.key && row.unit === next.unit);
       if (previous && next.amount !== null) previous.amount = shortAmount(previous.amount + next.amount);
       else if (!previous) rows.push(next);
     }
@@ -1973,6 +2063,14 @@ const A = {
   cartBuy(d) {
     S.cartPurchase = d.index === undefined ? [...S.cartSelected] : [Number(d.index)];
     if (S.cartPurchase.length) go('B9');
+  },
+  cartComplete(d) {
+    const index = Number(d.index), row = personalRows('shopping')[index];
+    if (!row) return;
+    const options = cartOptions(row.name);
+    S.cartReceipt = {row, from:S.cur, owner:personalKey('shopping'), data:row.purchaseRequest,
+      name:options.length === 1 ? options[0] : '', amount:UNITS.includes(row.unit) ? row.amount : null, unit:row.unit};
+    go('B10');
   },
   openMeals(d) { S.mealFrom = d.from; S.mealDay = null; go('C5'); },
   mealMonth(d) {
@@ -1989,13 +2087,7 @@ const A = {
   },
   shopRemove(d) {
     const rows = personalRows('shopping');
-    const index = Number(d.index);
-    rows.splice(index, 1);
-    if (storePersonalRows('shopping', rows)) {
-      S.cartSelected.delete(index);
-      S.cartSelected = new Set([...S.cartSelected].map(i => i > index ? i - 1 : i));
-      render(true);
-    }
+    if (removeCartRow(rows, Number(d.index))) render(true);
   },
   originalRecipe() { S.cook.showOriginal = true; render(true); },
   englishRecipe() { S.cook.showOriginal = false; render(true); },
@@ -2084,6 +2176,7 @@ document.addEventListener('submit', e => { if(e.target.dataset.form==='browse'){
   if (f === 'login') login('/api/login');
   if (f === 'signup') login('/api/signup');
   if (f === 'mealLog') saveMeal();
+  if (f === 'cartReceipt') void saveCartReceipt(e.target);
   if (f === 'editItem') changeItem({ action: 'save', name: S.sel, amount: $('#amt').valueAsNumber, unit: $('#unit').value, ...fridgeFieldValues() }, `${S.sel} 정보를 바꿨어요`);
   if (f === 'addItem') {
     const name = I18N.back($('#ing4').value.trim());

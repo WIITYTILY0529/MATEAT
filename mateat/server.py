@@ -178,7 +178,12 @@ class DemoHandler(BaseHTTPRequestHandler):
             if url.path == "/api/cuisines":
                 return self.respond(200, {"cuisines": CUISINES, "preferences": self.session().preferences})
             if url.path == "/api/fridge":
-                return self.respond(200, self.session().fridge_items())
+                session = self.session()
+                with session.fridge_lock:
+                    items = session.fridge_items()
+                    if parse_qs(url.query).get("purchase") == ["1"]:
+                        return self.respond(200, {"items": items, "revision": session.fridge_revision})
+                return self.respond(200, items)
             if url.path == "/api/shopping/products":
                 try:
                     catalog = json.loads(os.environ.get("SHOPPING_PRODUCTS_JSON", "[]"))
@@ -326,11 +331,24 @@ class DemoHandler(BaseHTTPRequestHandler):
             if self.path == "/api/fridge":
                 session = self.session()
                 with session.fridge_lock:
+                    purchase = isinstance(data, dict) and data.get("action") == "purchase"
+                    if purchase:
+                        request_id, revision = data.get("request_id"), data.get("revision")
+                        if not isinstance(request_id, str) or len(request_id) != 36 or type(revision) is not int:
+                            raise InputError("구매 완료 요청을 다시 확인해 주세요.")
+                        if request_id in session.purchase_receipts:
+                            return self.respond(200, {"items": session.fridge_items()})
+                        if revision != session.fridge_revision:
+                            return self.respond(409, {"error": "냉장고가 변경됐어요. 이미 추가됐는지 확인한 뒤 다시 진행해 주세요."})
                     updated = edit_stock(session.fridge, data)
                     details = stock_details(data) if data["action"] == "save" else {}
                     changes = {stock_name(session.fridge, data["name"].strip()): details} if details else {}
                     if updated != session.fridge or changes:
                         session.commit_fridge(updated, details=changes)
+                    if purchase:
+                        session.purchase_receipts[request_id] = True
+                        if len(session.purchase_receipts) > 128:
+                            del session.purchase_receipts[next(iter(session.purchase_receipts))]
                     items = session.fridge_items()
                 return self.respond(200, {"items": items})
             with recipe_catalog(chat=True):

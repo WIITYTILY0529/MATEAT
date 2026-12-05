@@ -611,6 +611,9 @@ a.btn{text-decoration:none}
 .cart-product img{width:26px;height:26px;flex:none;object-fit:cover;border-radius:5px}
 .cart-actions{flex:none}
 .cart-actions .btn{padding-inline:10px;text-decoration:none}
+.cart-actions:has(.cart-complete){display:grid;grid-template-columns:repeat(2,auto)}
+.cart-actions .cart-complete{grid-column:1/-1;color:var(--sage-deep)}
+.cart-receipt{display:grid;gap:10px;border:0;margin:0;padding:0;min-width:0}
 .recipe-prep .cart-purchase-row{align-items:flex-start;flex-direction:column}
 .cart-purchase-options{display:flex;flex-wrap:wrap;gap:6px}
 .cart-purchase-options a{text-decoration:none;max-width:100%;height:auto;min-height:40px;white-space:normal;overflow-wrap:anywhere}

@@ -1,10 +1,13 @@
+import io
 import json
 import unittest
-from unittest.mock import patch
+from email.message import Message
+from unittest.mock import Mock, patch
 
 from mateat import agent, user_store
 from mateat.errors import InputError
 from mateat.fridge import edit_stock, stock_details
+from mateat.server import DemoHandler
 from mateat.session import Session
 from mateat.user_store import UserStoreError
 
@@ -17,6 +20,35 @@ class FridgeConfirmationTest(unittest.TestCase):
     def setUp(self):
         self.session = Session()
         self.session.fridge = {"양파": (1, "개"), "김치": (600, "g"), "대파": (2, "개")}
+
+    def test_cart_purchase_merges_compatible_stock_and_checks_retry_revision(self):
+        handler = object.__new__(DemoHandler)
+        handler.path = "/api/fridge"
+        handler.headers = Message()
+        handler.headers["Content-Type"] = "application/json"
+        handler.session = lambda: self.session
+        handler.respond = Mock()
+        request = {**change("purchase", "김치", 0.2, "kg"),
+                   "request_id": "00000000-0000-4000-8000-000000000001", "revision": 0}
+
+        def submit(data):
+            body = json.dumps(data).encode()
+            handler.rfile = io.BytesIO(body)
+            del handler.headers["Content-Length"]
+            handler.headers["Content-Length"] = str(len(body))
+            handler.do_POST()
+            return handler.respond.call_args.args[0]
+
+        self.assertEqual(submit(request), 200)
+        self.assertEqual(submit(request), 200)
+        self.assertEqual(self.session.fridge["김치"], (800, "g"))
+        self.assertEqual(self.session.fridge_revision, 1)
+        another = {**request, "request_id": "00000000-0000-4000-8000-000000000002"}
+        self.assertEqual(submit(another), 409)
+        self.assertEqual(submit({**another, "revision": 1, "unit": "팩"}), 400)
+        self.assertEqual(self.session.fridge["김치"], (800, "g"))
+        self.assertEqual(submit({**another, "revision": 1, "name": "치즈", "amount": 1, "unit": "팩"}), 200)
+        self.assertEqual(self.session.fridge["치즈"], (1, "팩"))
 
     def test_fridge_details_survive_amount_updates_and_can_be_cleared(self):
         details = stock_details({"storage_location": "fridge", "use_by": "2026-12-08"})
