@@ -109,6 +109,12 @@ assert(cart.indexOf('>구매</a>')<cart.indexOf('>삭제</button>'));
 S.shoppingProducts=[{ingredient:'두부',name:'상품 표시 검사',capacity:'300 g',price:'3,000원',url:'https://example.com/',image:'https://example.com/food.jpg'}];
 assert(F.B8().includes('300 g · 3,000원'));
 assert(F.B8().includes('href="https://example.com/"'));
+for (const from of ['B1','B2','C1']) {
+  assert(F[from]().includes('data-act="openShopping" data-from="'+from+'"'));
+  A.openShopping({from});
+  assert.equal(S.cur,'B8');
+  assert(F.B8().includes('data-go="'+from+'"'));
+}
 toast=realToast;S.selected=originalSelected;
 storePersonalRows('meals',[
   {date:'2026-12-05',slot:'dinner',name:'두부구이'},

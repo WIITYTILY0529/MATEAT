@@ -213,7 +213,7 @@ const fmt = text => text.replace(/^#{1,6}\s+(.+)$/gm, (_, t) => '**' + t.replace
 const noteMissing = row => { for (const n of (row && row.missing) || []) missing.add(n); };
 
 /* ---------- 공통 조각 ---------- */
-const pageHeader = (title, showRecent = false) => `<header class="topbar">${showRecent ? recentChatButton('sp') : '<span class="sp" aria-hidden="true"></span>'}<h4 class="page-header-title">${esc(title)}</h4><button class="sp langb" data-act="lang" aria-label="한국어·영어 바꾸기" translate="no"><span class="ko">EN</span><span class="en">한</span></button></header>`;
+const pageHeader = (title, showRecent = false, left = '<span class="sp" aria-hidden="true"></span>') => `<header class="topbar">${showRecent ? recentChatButton('sp') : left}<h4 class="page-header-title">${esc(title)}</h4><button class="sp langb" data-act="lang" aria-label="한국어·영어 바꾸기" translate="no"><span class="ko">EN</span><span class="en">한</span></button></header>`;
 const langSeg = () => `<div class="segf langs" role="group" aria-label="언어">${[['ko', '한국어'], ['en', 'English']].map(([v, l]) => `<button data-act="lang" data-v="${v}" translate="no" lang="${v}">${l}</button>`).join('')}</div>`;
 const nav = a => `<nav class="nav" aria-label="메인 메뉴">${[['A1', 'Chat', 'aeo'], ['B1', '내 냉장고', 'fridge'], ['B7', '요리 노트', 'book'], ['C1', '프로필', 'user']].map(([id, l, ic]) => `<button class="${a === id ? 'on' : ''}" data-go="${id}" ${a === id ? 'aria-current="page"' : ''}><span>${svg(P[ic], 20)}</span>${l}</button>`).join('')}</nav>`;
 const hd = (t, back, right = '') => `<div class="hd"><button class="ib" data-go="${back}" aria-label="뒤로">${svg(P.back)}</button><h4>${esc(t)}</h4>${right}</div>`;
@@ -1130,7 +1130,11 @@ ${c.err ? `<p class="errp" role="alert">${esc(c.err)}</p>` : ''}</div>
 
 /* B 내 냉장고 */
 const extFridge = d => `${d.logo ? '<img class="lg" src="/logo.png" alt="MATEat">' : ''}<span class="hd2"></span>`;
-F.B1 = () => `${pageHeader('내 냉장고')}
+const cartIconButton = from => {
+  const label = esc(I18N.t('장바구니'));
+  return `<button class="ib" type="button" data-act="openShopping" data-from="${from}" aria-label="${label}" title="${label}">${svg('<path d="M2 3h3l3 12h11l2-8H6"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/>', 18)}</button>`;
+};
+F.B1 = () => `${pageHeader('내 냉장고', false, cartIconButton('B1'))}
 <div class="b1c"><button class="ext" data-go="B2" aria-label="냉장고 열기" style="cursor:pointer;--w:238px">${extFridge(S.design)}</button><div class="plinth" style="width:214px"></div><p class="tap">냉장고를 눌러 안을 확인하세요</p></div>
 ${nav('B1')}`;
 const FRIDGE_LOCATIONS = {fridge:'냉장', freezer:'냉동', pantry:'실온'};
@@ -1193,14 +1197,14 @@ F.B2 = () => {
   const contents = S.fridgeList
     ? fridgeListMarkup(shelves)
     : `<div class="fridge"><div class="lt"></div>${shelves.map(([category, names]) => `<section class="shelf" data-category="${category}"><h5>${category}${names.length ? `<span class="shelf-count">${names.length}</span>` : ''}</h5><div class="shelf-items">${names.map(name => item(name)).join('')}</div></section>`).join('')}</div><div style="height:8px"></div>`;
-  return `${hd('내 냉장고', 'B1', toggle)}
+  return `${hd('내 냉장고', 'B1', cartIconButton('B2') + toggle)}
 ${S.banner ? `<div class="banner">${svg(P.check, 18)} <span>${esc(S.banner)}</span></div>` : `<p class="hint">${S.user ? '재료를 눌러 수량을 바꿀 수 있어요.' : '예시 냉장고예요. 로그인하면 내 냉장고가 저장돼요.'}</p>`}
 <div class="sc" id="fridge-stock" data-sc>${contents}</div>
 ${S.sel ? `<form class="edit" data-form="editItem" aria-labelledby="fridge-edit-name">
   <b id="fridge-edit-name" tabindex="-1">${esc(S.sel)}</b><input class="in1" id="amt" type="number" step="any" min="0" required value="${itemOf(S.sel).amount}" aria-label="수량">${unitSel(itemOf(S.sel).unit)}
   ${fridgeFields(itemOf(S.sel))}
   <div class="rowb"><button class="btn pri sm2" type="submit">저장</button><button class="btn sm2" type="button" data-act="removeItem">빼기</button><button class="btn sm2" type="button" data-act="unsel">취소</button></div>
-</form>` : `<div class="bar"><button class="btn" data-act="customize">냉장고 꾸미기</button><button class="btn" data-act="openShopping" data-from="B2">장바구니</button><button class="btn pri" data-go="B3">+ 재료 추가</button></div>`}`;
+</form>` : `<div class="bar"><button class="btn" data-act="customize">냉장고 꾸미기</button><button class="btn pri" data-go="B3">+ 재료 추가</button></div>`}`;
 };
 F.B3 = () => `${hd('재료 추가', 'B2')}
 <div class="cat-strip">
@@ -1389,7 +1393,7 @@ ${row('아이디', S.user.username)}${row('이름', p.name)}${row('성별', p.ge
 <div><dt>식단</dt><dd>${pills([...p.diet, ...(p.custom_diet || [])])}</dd></div><div><dt>알레르기</dt><dd>${pills(p.allergy)}</dd></div>
 <div><dt>조리 시간</dt><dd>${esc(p.time==='상관없음'?'상관 없음':p.time==='60분 이내'?'1시간 이내':p.time)}</dd></div>${row('기타', p.other)}</dl>
 <button class="btn pri pe" data-go="C2">프로필 설정</button>
-<div class="list"><button data-act="hopen"><span>나의 기록</span>${svg(P.chev,18)}</button><button data-act="openMeals" data-from="C1"><span>식단 기록</span>${svg(P.chev,18)}</button><button data-act="logout"><span>로그아웃</span>${svg(P.chev,18)}</button></div>
+<div class="list"><button data-act="hopen"><span>나의 기록</span>${svg(P.chev,18)}</button><button data-act="openMeals" data-from="C1"><span>식단 기록</span>${svg(P.chev,18)}</button><button data-act="openShopping" data-from="C1"><span>장바구니</span>${svg(P.chev,18)}</button><button data-act="logout"><span>로그아웃</span>${svg(P.chev,18)}</button></div>
 </div>
 ${nav('C1')}`; };
 const SETUP_KO = {disliked:PRESET.disliked,pref:['한식','건강식','빠른 요리','가성비','매운 요리','한 팬 요리'],
