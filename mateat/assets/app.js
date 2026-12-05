@@ -1378,7 +1378,7 @@ ${row('아이디', S.user.username)}${row('이름', p.name)}${row('성별', p.ge
 <div><dt>식단</dt><dd>${pills([...p.diet, ...(p.custom_diet || [])])}</dd></div><div><dt>알레르기</dt><dd>${pills(p.allergy)}</dd></div>
 <div><dt>조리 시간</dt><dd>${esc(p.time==='상관없음'?'상관 없음':p.time==='60분 이내'?'1시간 이내':p.time)}</dd></div>${row('기타', p.other)}</dl>
 <button class="btn pri pe" data-go="C2">프로필 설정</button>
-<div class="list"><button data-act="hopen"><span>나의 기록</span>${svg(P.chev,18)}</button><button data-act="logout"><span>로그아웃</span>${svg(P.chev,18)}</button></div>
+<div class="list"><button data-act="hopen"><span>나의 기록</span>${svg(P.chev,18)}</button><button data-act="openMeals" data-from="C1"><span>식단 기록</span>${svg(P.chev,18)}</button><button data-act="logout"><span>로그아웃</span>${svg(P.chev,18)}</button></div>
 </div>
 ${nav('C1')}`; };
 const SETUP_KO = {disliked:PRESET.disliked,pref:['한식','건강식','빠른 요리','가성비','매운 요리','한 팬 요리'],
