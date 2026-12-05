@@ -364,6 +364,7 @@ textarea.fb{width:100%;height:56px;border:1.5px solid var(--f-line);border-radiu
 .list button{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--f-line);background:var(--f-card);text-align:left;padding:13px 14px;font-weight:600;font-size:14.5px}
 .list button:last-child{border:0}
 .list button span{flex:1}
+.btn.profile-logout{display:flex;width:calc(100% - 40px);margin:0 20px 16px;border-color:var(--red);color:var(--red-deep)}
 .list svg:last-child{color:#9aa0a8}
 /* ===== Stage 2: conversation, showcase, cooking, fridge, recipe book ===== */
 .sb{position:relative;z-index:2}
