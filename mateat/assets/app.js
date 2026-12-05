@@ -1306,9 +1306,9 @@ const cartPurchaseUrl = name => cartProduct(name)?.url || 'https://search.shoppi
 F.B8 = () => {
   const rows = personalRows('shopping');
   const allSelected = rows.length > 0 && rows.every((_, index) => S.cartSelected.has(index));
+  const disabled = rows.some((_, index) => S.cartSelected.has(index)) ? '' : 'disabled';
   return `${hd('장바구니', S.shoppingFrom || 'B2')}<div class="sc" data-sc><div class="recipe-prep">
-    ${rows.length ? `<header><label class="cart-select"><input id="cart-select-all" type="checkbox" ${allSelected ? 'checked' : ''}>전체 선택</label>
-      <button class="btn sm2 pri" data-act="cartBuy" ${S.cartSelected.size ? '' : 'disabled'}>일괄 구매</button></header>
+    ${rows.length ? `<header><label class="cart-select"><input id="cart-select-all" type="checkbox" ${allSelected ? 'checked' : ''}>전체 선택</label></header>
       <ul role="list">${rows.map((row, i) => {
       const options = cartOptions(row.name);
       const product = options.length === 1 ? cartProduct(options[0]) : null;
@@ -1322,7 +1322,12 @@ F.B8 = () => {
           <button class="btn sm2" data-act="shopRemove" data-index="${i}">삭제</button>
           <button class="btn sm2 cart-complete" data-act="cartComplete" data-index="${i}">구매 완료</button></div></li>`;
     }).join('')}</ul>` : emp('장바구니가 비어 있어요.', '')}
-  </div></div>`;
+  </div></div>
+  <div class="bar cart-bulk-actions">
+    <button class="btn sm2" data-act="cartBuy" ${disabled}>일괄 구매</button>
+    <button class="btn sm2" data-act="shopRemove" ${disabled}>삭제</button>
+    <button class="btn sm2 pri" data-act="cartComplete" ${disabled}>완료</button>
+  </div>`;
 };
 F.B9 = () => {
   const rows = personalRows('shopping').map((row, index) => ({row, index})).filter(({index}) => S.cartPurchase.includes(index));
@@ -1359,16 +1364,19 @@ function updateCartReceiptSheet() {
   if (dialog) dialog.innerHTML = cartReceiptMarkup();
 }
 function openCartReceiptSheet(trigger) {
-  const purchase = S.cartReceipt;
   const dialog = document.createElement('dialog');
   dialog.id = 'cart-receipt-sheet';
   dialog.className = 'cart-receipt-sheet';
   dialog.setAttribute('aria-labelledby', 'cart-receipt-title');
   dialog.addEventListener('cancel', event => { if (S.busy) event.preventDefault(); });
   dialog.addEventListener('close', () => {
-    if (S.cartReceipt === purchase) S.cartReceipt = null;
+    const active = $('#cart-receipt-sheet', app) === dialog;
+    const refresh = active && S.cartReceipt?.refreshOnClose;
+    if (active) S.cartReceipt = null;
     dialog.remove();
-    if (trigger?.isConnected) trigger.focus({preventScroll:true});
+    if (refresh) render(true);
+    const target = trigger?.isConnected ? trigger : $('.cart-bulk-actions [data-act="cartComplete"]:not([disabled])', app);
+    target?.focus({preventScroll:true});
   }, {once:true});
   app.append(dialog);
   updateCartReceiptSheet();
@@ -1783,8 +1791,13 @@ async function saveCartReceipt(form) {
     }
     const rows = personalRows('shopping');
     const index = rows.findIndex(row => JSON.stringify(row) === JSON.stringify(purchase.row));
-    if (index >= 0 && !removeCartRow(rows, index)) {
+    if (index >= 0 && !removeCartRows(rows, new Set([index]))) {
       purchase.error = '냉장고에 추가했어요. 장바구니를 정리하려면 다시 눌러 주세요.';
+      return;
+    }
+    const next = purchase.bulk && index >= 0 ? nextCartReceipt() : null;
+    if (next) {
+      S.cartReceipt = {...next, refreshOnClose:true};
       return;
     }
     S.cartReceipt = null;
@@ -1807,16 +1820,29 @@ async function saveCartReceipt(form) {
     if (error.status === 409) purchase.conflict = true;
   } finally {
     S.busy = false;
-    if (S.cartReceipt === purchase) updateCartReceiptSheet();
+    if (S.cartReceipt) updateCartReceiptSheet();
   }
 }
-function removeCartRow(rows, index) {
-  rows.splice(index, 1);
-  if (!storePersonalRows('shopping', rows)) return false;
-  S.cartSelected.delete(index);
-  S.cartSelected = new Set([...S.cartSelected].map(i => i > index ? i - 1 : i));
-  S.cartPurchase = S.cartPurchase.filter(i => i !== index).map(i => i > index ? i - 1 : i);
+function removeCartRows(rows, indexes) {
+  const retainedIndexes = new Map(), remaining = [];
+  for (const [index, row] of rows.entries()) {
+    if (indexes.has(index)) continue;
+    retainedIndexes.set(index, remaining.length);
+    remaining.push(row);
+  }
+  if (remaining.length === rows.length || !storePersonalRows('shopping', remaining)) return false;
+  S.cartSelected = new Set([...S.cartSelected].filter(i => retainedIndexes.has(i)).map(i => retainedIndexes.get(i)));
+  S.cartPurchase = S.cartPurchase.filter(i => retainedIndexes.has(i)).map(i => retainedIndexes.get(i));
   return true;
+}
+function cartReceiptFor(row, bulk) {
+  const options = cartOptions(row.name);
+  return {row, bulk, owner:personalKey('shopping'), data:row.purchaseRequest,
+    name:options.length === 1 ? options[0] : '', amount:UNITS.includes(row.unit) ? row.amount : null, unit:row.unit};
+}
+function nextCartReceipt() {
+  const row = personalRows('shopping').find((_, index) => S.cartSelected.has(index));
+  return row ? cartReceiptFor(row, true) : null;
 }
 async function finish() { await busy(async () => {
   timerOff();
@@ -2093,11 +2119,9 @@ const A = {
   },
   cartComplete(d, trigger) {
     if (S.busy || S.cartReceipt) return;
-    const index = Number(d.index), row = personalRows('shopping')[index];
-    if (!row) return;
-    const options = cartOptions(row.name);
-    S.cartReceipt = {row, owner:personalKey('shopping'), data:row.purchaseRequest,
-      name:options.length === 1 ? options[0] : '', amount:UNITS.includes(row.unit) ? row.amount : null, unit:row.unit};
+    const row = personalRows('shopping')[Number(d.index)];
+    S.cartReceipt = d.index === undefined ? nextCartReceipt() : row ? cartReceiptFor(row, false) : null;
+    if (!S.cartReceipt) return;
     openCartReceiptSheet(trigger);
   },
   closeCartReceipt() { if (!S.busy) $('#cart-receipt-sheet', app)?.close(); },
@@ -2116,7 +2140,8 @@ const A = {
   },
   shopRemove(d) {
     const rows = personalRows('shopping');
-    if (removeCartRow(rows, Number(d.index))) render(true);
+    const indexes = d.index === undefined ? S.cartSelected : new Set([Number(d.index)]);
+    if (removeCartRows(rows, indexes)) render(true);
   },
   originalRecipe() { S.cook.showOriginal = true; render(true); },
   englishRecipe() { S.cook.showOriginal = false; render(true); },

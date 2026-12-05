@@ -108,6 +108,8 @@ assert.equal(personalRows('shopping')[0].amount,500);
 const cart=F.B8();
 assert(cart.includes('shopping.naver.com')&&cart.includes('>구매</a>')&&cart.includes('>삭제</button>'));
 assert(cart.indexOf('>구매</a>')<cart.indexOf('>삭제</button>'));
+const cartFooter=cart.slice(cart.indexOf('cart-bulk-actions'));
+assert(cartFooter.includes('disabled>일괄 구매')&&cartFooter.includes('disabled>삭제')&&cartFooter.includes('disabled>완료'));
 S.shoppingProducts=[{ingredient:'두부',name:'상품 표시 검사',capacity:'300 g',price:'3,000원',url:'https://example.com/',image:'https://example.com/food.jpg'}];
 assert(F.B8().includes('300 g · 3,000원'));
 assert(F.B8().includes('href="https://example.com/"'));
@@ -276,5 +278,28 @@ vm.runInContext(`(async()=>{
  assert.equal(S.items[0].name,'모짜렐라치즈');
  assert.equal(personalRows('shopping').length,1);
  assert.equal(personalRows('shopping')[0].name,'감자');
+
+ storePersonalRows('shopping',[{name:'감자',amount:1,unit:'개'},{name:'양파',amount:2,unit:'개'},{name:'두부',amount:1,unit:'팩'}]);
+ S.cur='B8';S.cartSelected=new Set([0,2]);
+ A.shopRemove({});
+ assert.deepEqual(personalRows('shopping').map(row=>row.name),['양파']);
+ storePersonalRows('shopping',[...personalRows('shopping'),{name:'두부',amount:1,unit:'팩'},{name:'감자',amount:1,unit:'개'}]);
+ S.cartSelected=new Set([0,1]);A.cartComplete({});
+ const confirmed=[];
+ api=async(path,data)=>{
+   if (path==='/api/fridge?purchase=1') return {revision:confirmed.length};
+   confirmed.push(data.name);
+   return {items:[]};
+ };
+ const formFor=(name,amount,unit)=>({elements:{ingredient:{value:name},amount:{valueAsNumber:amount},unit:{value:unit}}});
+ assert.equal(S.cartReceipt.name,'양파');
+ await saveCartReceipt(formFor('양파',2,'개'));
+ assert.equal(S.cartReceipt.name,'두부');
+ assert(S.cartReceipt.refreshOnClose);
+ await saveCartReceipt(formFor('두부',1,'팩'));
+ assert.equal(S.cartReceipt,null);
+ assert.equal(S.cur,'B8');
+ assert.deepEqual(confirmed,['양파','두부']);
+ assert.deepEqual(personalRows('shopping').map(row=>row.name),['감자']);
 
 })()`,context).catch(error=>{console.error(error);process.exitCode=1;});
