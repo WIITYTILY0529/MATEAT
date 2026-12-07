@@ -280,7 +280,9 @@ class DemoHandler(BaseHTTPRequestHandler):
                     if not isinstance(recipe_id, str) or not 0 < len(recipe_id) <= 150:
                         raise InputError("레시피를 다시 선택해 주세요.")
                 titles_only = scope == "browse_titles"
-                with recipe_catalog(home=titles_only, recipe_id=recipe_id):
+                # 범위 없는 번역도 이미 메모리에 있는 홈 레시피 목록으로 확인합니다.
+                # 전체 원본을 읽으면 요청 한 번에 40초, 메모리 180MB쯤 듭니다. 조리 단계는 recipe_content로 옵니다.
+                with recipe_catalog(home=recipe_id is None, recipe_id=recipe_id):
                     return self.respond(200, translate_texts(
                         data.get("texts") if isinstance(data, dict) else None, session, titles_only=titles_only))
             if self.path == "/api/language":
