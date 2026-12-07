@@ -608,8 +608,23 @@ def log_memory(every=60):
         time.sleep(every)
 
 
+def warm_catalog():
+    """서버가 켜지면 검색용 목록을 미리 읽어 둡니다. 첫 사용자가 20초씩 기다리지 않게 합니다."""
+    from . import diet, recipe_store
+    loaders = [recipe_store.list_recipe_titles, recipe_store.list_chat_summaries, diet.load_tags,
+               recipe_store.browse_categories, recipe_store.list_home_recipes]
+    started = time.monotonic()
+    for load in loaders:
+        try:
+            load()
+        except Exception as error:
+            print(f"미리 읽기 실패: {load.__name__} ({type(error).__name__})", flush=True)
+    print(f"검색 목록 미리 읽기 완료: {time.monotonic() - started:.1f}초", flush=True)
+
+
 def run(host, port):
     threading.Thread(target=log_memory, daemon=True, name="memory-log").start()
+    threading.Thread(target=warm_catalog, daemon=True, name="warm-catalog").start()
     with ThreadingHTTPServer((host, port), DemoHandler) as server:
         print(f"MATEat · http://127.0.0.1:{server.server_port}", flush=True)
         try:
