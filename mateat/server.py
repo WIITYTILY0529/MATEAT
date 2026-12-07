@@ -595,7 +595,7 @@ def memory_line():
     return f"메모리: 프로세스 {int(rss) // 1024 if rss.isdigit() else '?'}MB, 컨테이너 {mb(used)} / 한도 {mb(limit)}, 스레드 {threading.active_count()}"
 
 
-def log_memory(every=300):
+def log_memory(every=60):
     while True:
         line = memory_line()
         if line is None:
