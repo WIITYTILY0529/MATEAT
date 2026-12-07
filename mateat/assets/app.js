@@ -1383,7 +1383,7 @@ function openCartReceiptSheet(trigger) {
   dialog.showModal();
 }
 function renderSug() { const box = $('#sug'), q = norm($('#ing4').value);
-  const all = [...new Set([...Object.values(CATS).flat(), ...(S.home || []).flatMap(r => r.art)])];
+  const all = [...new Set(Object.values(CATS).flat())];
   const list = q ? all.filter(n => (norm(n).includes(q) || norm(I18N.t(n)).includes(q)) && norm(n) !== q && norm(I18N.t(n)) !== q).slice(0, 6) : [];
   box.innerHTML = list.length ? `<span>추천</span>${list.map(n => `<button type="button" class="pill" data-act="pickSug" data-n="${esc(n)}">${esc(n)}</button>`).join('')}` : ''; }
 F.B6 = () => { const D = S.draftDesign, t = D[S.target], ex = S.target === 'ext';
@@ -1874,7 +1874,6 @@ function go(id) {
     S.shoppingProducts = data.products;
     if (S.cur === 'B8' && !S.cartReceipt) render(true);
   }).catch(() => {});
-  if (id === 'B4' && !S.home) load('/api/home', 'home', 'A2').catch(() => {});
   if (id === 'B7' && S.user) load('/api/book', 'book', 'B7').catch(e => toast(e.message));
   if (id === 'C3') { S.historyErr=null; load('/api/history', 'history', 'C3').catch(e => { S.historyErr=e.message; if(S.cur==='C3')render(true); }); }
 }
