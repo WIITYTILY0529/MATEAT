@@ -21,10 +21,12 @@ _catalog = ContextVar("recipe_catalog")
 
 
 @contextmanager
-def recipe_catalog(*, home=False, recipe_id=None, chat=False):
+def recipe_catalog(*, home=False, recipe_id=None, recipe_ids=None, chat=False):
     # 같은 요청의 검색, 상세 조회, 재고 비교에서 조회한 레시피를 재사용합니다.
     if chat:
         rows = ChatCatalog()
+    elif recipe_ids is not None:
+        rows = index_recipes(list_recipe_records(recipe_ids)) if recipe_ids else {}
     elif home:
         rows = index_recipes(list_home_recipes())
     elif recipe_id is not None:

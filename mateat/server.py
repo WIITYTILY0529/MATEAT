@@ -176,7 +176,9 @@ class DemoHandler(BaseHTTPRequestHandler):
                     return self.respond(200, {"recipes": home(session)})
             if url.path == "/api/history":
                 session = self.book_session()
-                with recipe_catalog():
+                # 요리한 레시피만 읽습니다. 전체 원본을 읽으면 요청 한 번에 메모리를 180MB쯤 씁니다.
+                cooked = [row["recipe_id"] for row in session.recipes.values() if row["cook_count"]]
+                with recipe_catalog(recipe_ids=cooked):
                     return self.respond(200, {"recipes": self.history(session)})
             if url.path == "/api/book":
                 session = self.book_session()
