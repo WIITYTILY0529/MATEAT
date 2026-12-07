@@ -102,15 +102,44 @@ CHAT_SELECT = HOME_SELECT + ",cooking_tools:original_record->cooking_tools"
 TITLE_SELECT = "recipe_id,recipe_name:original_record->>recipe_name,aliases:original_record->aliases,category:original_record->category"
 
 
+CATALOG_SECONDS = 600  # 전체 목록은 자주 바뀌지 않고, 처음부터 다시 읽는 데 수십 초가 걸립니다.
+_fetch_locks, _fetch_locks_guard = {}, Lock()
+
+
 def query_all(table: str, select: str, key: str, *, page_size: int = 200) -> list[dict]:
-    """키 순서로 가져온 데이터를 60초 동안 재사용합니다."""
+    """키 순서로 가져온 데이터를 10분 동안 재사용합니다.
+
+    만료되면 이전 목록을 바로 돌려주고 뒤에서 한 번만 새로 읽습니다. 처음 읽을 때는 동시 요청이 한 번의 조회를 함께 기다립니다.
+    """
     cache_key = (table, select, key)
     saved = _cache.get(cache_key)
-    if saved and time.monotonic() - saved[0] < CACHE_SECONDS:
+    if saved and time.monotonic() - saved[0] < CATALOG_SECONDS:
         return saved[1]
-    rows = fetch_pages(table, select, key, page_size=page_size)
-    _cache[cache_key] = (time.monotonic(), rows)
-    return rows
+    with _fetch_locks_guard:
+        lock = _fetch_locks.setdefault(cache_key, Lock())
+
+    def fetch():
+        rows = fetch_pages(table, select, key, page_size=page_size)
+        _cache[cache_key] = (time.monotonic(), rows)
+        return rows
+
+    if saved:
+        if lock.acquire(blocking=False):
+            def refresh():
+                try:
+                    fetch()
+                except Exception as error:
+                    log.warning("%s 목록 갱신 실패 (%s)", table, type(error).__name__)
+                finally:
+                    lock.release()
+            try:
+                Thread(target=refresh, daemon=True, name=f"refresh-{table}").start()
+            except RuntimeError:
+                lock.release()
+        return saved[1]
+    with lock:
+        saved = _cache.get(cache_key)
+        return saved[1] if saved else fetch()
 
 
 def fetch_pages(table: str, select: str, key: str, *, page_size: int) -> list[dict]:
