@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from contextlib import contextmanager
+from functools import lru_cache
 from contextvars import ContextVar
 
 from .preferences import cuisine_score
@@ -342,7 +343,9 @@ def get_recipe_record(recipe_id):
     return catalog.record(recipe_id) if isinstance(catalog, ChatCatalog) else catalog[recipe_id]
 
 
+@lru_cache(maxsize=8192)
 def exclusion_key(name):
+    # 같은 재료 이름을 요청마다 수십만 번 정리하므로 결과를 기억합니다(동의어 표는 시작할 때 한 번 읽고 바뀌지 않습니다).
     key = normalize(name)
     return normalize(SYNONYMS.get(key, key))
 
