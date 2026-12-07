@@ -2,6 +2,8 @@
 import json
 import logging
 import os
+import threading
+import time
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
@@ -85,14 +87,19 @@ class DemoHandler(BaseHTTPRequestHandler):
             payload = body
         else:
             payload = json.dumps(body, ensure_ascii=False).encode()
-        self.send_response(status)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(payload)))
-        self.send_header("Cache-Control", "no-store")
-        for header in self.cookie_headers():
-            self.send_header("Set-Cookie", header)
-        self.end_headers()
-        self.wfile.write(payload)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Cache-Control", "no-store")
+            for header in self.cookie_headers():
+                self.send_header("Set-Cookie", header)
+            self.end_headers()
+            self.wfile.write(payload)
+        except (BrokenPipeError, ConnectionResetError):
+            # 응답 전에 상대가 연결을 끊었습니다. 보낼 곳이 없으니 한 줄만 남깁니다.
+            self.close_connection = True
+            print(f"응답 전 연결 끊김: {self.command} {urlsplit(self.path).path}", flush=True)
 
     def start_chat_stream(self):
         self.session()  # 응답을 열기 전에 기존 방식으로 세션 쿠키를 확보합니다.
@@ -571,7 +578,34 @@ def main(argv=None):
     run("127.0.0.1", options.port)
 
 
+def memory_line():
+    """프로세스 RSS와 컨테이너(cgroup) 메모리 사용량/한도. 리눅스가 아니면 None입니다."""
+    def read(path):
+        try:
+            with open(path) as file:
+                return file.read()
+        except OSError:
+            return None
+    status = read("/proc/self/status")
+    if status is None:
+        return None
+    rss = next((line.split()[1] for line in status.splitlines() if line.startswith("VmRSS:")), "?")
+    used, limit = read("/sys/fs/cgroup/memory.current"), read("/sys/fs/cgroup/memory.max")
+    mb = lambda text: f"{int(text) // 2**20}MB" if text and text.strip().isdigit() else (text or "?").strip()
+    return f"메모리: 프로세스 {int(rss) // 1024 if rss.isdigit() else '?'}MB, 컨테이너 {mb(used)} / 한도 {mb(limit)}, 스레드 {threading.active_count()}"
+
+
+def log_memory(every=300):
+    while True:
+        line = memory_line()
+        if line is None:
+            return
+        print(line, flush=True)
+        time.sleep(every)
+
+
 def run(host, port):
+    threading.Thread(target=log_memory, daemon=True, name="memory-log").start()
     with ThreadingHTTPServer((host, port), DemoHandler) as server:
         print(f"MATEat · http://127.0.0.1:{server.server_port}", flush=True)
         try:
