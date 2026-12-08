@@ -1,11 +1,39 @@
 """First-use profile setup stored with the account's existing profile JSON."""
+from datetime import datetime, timedelta, timezone
+
 from .diet import DIETS, validate_profile
 from .errors import InputError
+from .fridge import DEFAULT_FRIDGE, stock_name
 from .user_store import preference_list, UserStoreError
 
 
 INITIAL = {"step": 1, "draft": {}}
 KEY = "mateat_onboarding"
+INITIAL_AMOUNTS = {**DEFAULT_FRIDGE, "스팸": (200, "g")}
+# 등록일로부터 표시하는 확인 일정. 구매일이나 제품 표시 날짜는 가입할 때 알 수 없습니다.
+FRIDGE_REVIEW_DAYS = {"밥": 1, "계란": 7, "김치": 7, "두부": 2, "양파": 7, "스팸": 0}
+
+
+def seed_fridge(session, available):
+    today = datetime.now(timezone(timedelta(hours=9))).date()
+    updated = dict(session.fridge)
+    review_dates = {}
+    for name in available:
+        default_name = stock_name(INITIAL_AMOUNTS, name)
+        item_name = stock_name(updated, default_name)
+        if item_name not in updated:
+            updated[item_name] = INITIAL_AMOUNTS.get(default_name, (1, "개"))
+        if not session.fridge_details.get(item_name, {}).get("use_by"):
+            days = FRIDGE_REVIEW_DAYS.get(default_name, 0)
+            review_dates[item_name] = (today + timedelta(days=days)).isoformat()
+    if updated != session.fridge:
+        session.commit_fridge(updated)
+        session.load()  # 데이터베이스가 부여한 추가 시각으로 확인 일정을 해당 재고에 연결합니다.
+    return {
+        name: {"date": date, "created_at": session.fridge_details[name]["created_at"]}
+        for name, date in review_dates.items()
+        if session.fridge_details.get(name, {}).get("created_at")
+    }
 
 
 def restriction_choices(value):
@@ -54,6 +82,8 @@ def save_setup(session, data):
         if action in ("next", "skip") and step == 4:
             profile.update(clean, available_ingredients=available, custom_diet=[diet for diet in diets if diet not in DIETS])
             profile["restriction_choices"] = none
+            if action == "next" and available:
+                profile["onboarding_fridge_review_dates"] = seed_fridge(session, available)
             profile[KEY] = None
         else:
             next_step = step + (1 if action in ("next", "skip") else -1 if action == "back" else 0)

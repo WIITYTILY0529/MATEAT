@@ -1143,12 +1143,18 @@ const calendarDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth(
 function daysUntil(useBy, today = calendarDay()) {
   return useBy ? Math.round((Date.parse(useBy) - Date.parse(today)) / 86400000) : null;
 }
+function fridgeReviewDate(stock) {
+  const review = S.user?.profile?.onboarding_fridge_review_dates?.[stock.name];
+  if (!stock.use_by && stock.created_at && review?.created_at === stock.created_at) return review.date;
+  return '';
+}
 function item(n, list = false) {
   const stock = itemOf(n), amount = amountText(stock);
-  const days = daysUntil(stock.use_by);
-  const expiry = days === null ? I18N.t('기한 미등록') : days < 0 ? I18N.t('기한 지남') : days === 0 ? I18N.t('오늘') : days <= EXPIRING_DAYS ? `D-${days}` : stock.use_by;
+  const days = daysUntil(stock.use_by), reviewDate = fridgeReviewDate(stock);
+  const expiry = reviewDate ? I18N.t('확인 예정일') + ' ' + reviewDate
+    : days === null ? I18N.t('기한 미등록') : days < 0 ? I18N.t('기한 지남') : days === 0 ? I18N.t('오늘') : days <= EXPIRING_DAYS ? `D-${days}` : stock.use_by;
   const meta = list ? ` · ${expiry}` : '';
-  return `<button class="item ${S.newItem === n ? 'new' : ''} ${S.sel === n ? 'sel' : ''}" type="button" data-act="editFridgeItem" aria-expanded="${S.sel === n}" data-name="${esc(n)}" aria-label="${esc(n + ' ' + amount + meta)}"><span class="ico" aria-hidden="true">${icoFor(n)}</span><span class="nm">${esc(n)}</span><span class="am2">${esc(amount)}</span>${list ? `<span class="stock-expiry ${days !== null && days <= EXPIRING_DAYS ? 'urgent' : ''}" title="${esc(stock.use_by || '')}">${esc(expiry)}</span>` : ''}</button>`;
+  return `<button class="item ${S.newItem === n ? 'new' : ''} ${S.sel === n ? 'sel' : ''}" type="button" data-act="editFridgeItem" aria-expanded="${S.sel === n}" data-name="${esc(n)}" aria-label="${esc(n + ' ' + amount + meta)}"><span class="ico" aria-hidden="true">${icoFor(n)}</span><span class="nm">${esc(n)}</span><span class="am2">${esc(amount)}</span>${list ? `<span class="stock-expiry ${days !== null && days <= EXPIRING_DAYS ? 'urgent' : ''}" title="${esc(stock.use_by || reviewDate)}">${esc(expiry)}</span>` : ''}</button>`;
 }
 function fridgeListMarkup(shelves) {
   const labels = Object.entries(FRIDGE_ORDER).map(([key, label]) =>
@@ -1179,7 +1185,8 @@ function fridgeListMarkup(shelves) {
   </div>`;
 }
 function fridgeFields(stock = {}) {
-  return `<label class="stock-field">${I18N.t('소비기한')}<input id="use-by" class="in1" type="date" value="${esc(stock.use_by || '')}"></label>`;
+  const reviewDate = fridgeReviewDate(stock);
+  return `<label class="stock-field">${I18N.t('소비기한 (선택)')}<input id="use-by" class="in1" type="date" value="${esc(stock.use_by || '')}" ${reviewDate ? 'aria-describedby="fridge-review-date"' : ''}></label>${reviewDate ? `<p class="hint" id="fridge-review-date">${I18N.t('확인 예정일')} ${esc(reviewDate)} · ${I18N.t('보관 상태를 확인하고, 포장에 소비기한이 있으면 입력해 주세요.')}</p>` : ''}`;
 }
 const fridgeFieldValues = () => ({use_by: $('#use-by').value || null});
 const unitSel = u => `<select class="in1" id="unit" required aria-label="단위">${u && !UNITS.includes(u) ? `<option value="">${esc(u)} → 선택</option>` : ''}${UNITS.map(x => `<option ${x === (u || 'g') ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
@@ -1496,7 +1503,7 @@ const setupKo = {
   'We’ll use these choices to filter recommendations. Always check recipe ingredients yourself.':'입력한 정보는 추천에 반영돼요. 조리 전 재료는 직접 확인해 주세요.',
   'Your kitchen, your way':'나의 주방', 'Start with what<br>you already have.':'지금 있는 재료로<br>시작해 보세요.',
   'Add a few ingredients and any final preferences. You can fine-tune these later.':'가지고 있는 재료와 기타 선호를 알려 주세요. 나중에 바꿀 수 있어요.',
-  'We’ll prioritize recipes that use these ingredients.':'이 재료를 사용하는 레시피를 우선 보여드려요.',
+  'Selected ingredients go to My Fridge with a starting quantity and a date to check them.':'고른 재료는 기본 수량과 소비기한 확인 예정일을 넣어 내 냉장고에 추가해요.',
   'A little less food waste.<br>A little more possibility.':'재료를 남기지 않고<br>더 다양한 요리를 만들어 보세요.',
   'You’re all set':'설정 완료', 'Your profile is ready. Let’s make everyday cooking a little more you.':'프로필이 준비됐어요. 이제 나에게 맞는 요리를 찾아보세요.',
   'Your name':'이름', 'Your cooking journey starts here':'지금부터 요리를 시작해요', 'A profile that grows with you':'언제든 바꿀 수 있어요',
@@ -1540,7 +1547,7 @@ function renderSetup(step, draft, error) {
   F.O1=()=>`${head(1)}<div class="sc" data-sc><div class="onbody">${title('Welcome to MATEAT','A little about you.<br>A better way to cook.','Let’s set up your kitchen profile for recipes that feel like you.')}${namefield()}${experience()}</div></div>${dock('Continue')}`;
   F.O2=()=>`${head(2,'O1')}<div class="sc" data-sc><div class="onbody">${title('Your cooking style','What sounds good<br>to you?','Tell us what you enjoy and how much time you have.')}${chips('pref','Cooking preferences','Choose the recipes you’d like to see more often.')}${time()}<div class="notice">${svg(icons.heart)}<span>${t('Your tastes help us find your next everyday favorite.')}</span></div></div></div>${dock('Continue')}`;
   F.O3=()=>`${head(3,'O2')}<div class="sc" data-sc><div class="onbody">${title('Made for your needs','What works<br>for your plate?','Share any dietary restrictions and ingredients you need to avoid.')}${chips('diet','Dietary restrictions','Help us recommend recipes that fit your diet.')}${chips('allergy','Allergies','Tell us which ingredients to exclude.')}<div class="notice allergy">${svg(icons.shield)}<span>${t('We’ll use these choices to filter recommendations. Always check recipe ingredients yourself.')}</span></div></div></div>${dock('Continue')}`;
-  F.O4=()=>`${head(4,'O3')}<div class="sc" data-sc><div class="onbody">${title('Your kitchen, your way','Start with what<br>you already have.','Add a few ingredients and any final preferences. You can fine-tune these later.')}${chips('avail','Available ingredients','We’ll prioritize recipes that use these ingredients.')}${otherfield()}<div class="notice">${svg(icons.leaf)}<span>${t('A little less food waste.<br>A little more possibility.')}</span></div></div></div>${dock('Complete setup')}`;
+  F.O4=()=>`${head(4,'O3')}<div class="sc" data-sc><div class="onbody">${title('Your kitchen, your way','Start with what<br>you already have.','Add a few ingredients and any final preferences. You can fine-tune these later.')}${chips('avail','Available ingredients','Selected ingredients go to My Fridge with a starting quantity and a date to check them.')}${otherfield()}<div class="notice">${svg(icons.leaf)}<span>${t('A little less food waste.<br>A little more possibility.')}</span></div></div></div>${dock('Complete setup')}`;
   F.O6=()=>{const d=draft;return `${head(5)}<div class="sc" data-sc><div class="onbody success"><div class="success-icon">${svg(icons.check,36)}</div>${title('You’re all set',I18N.lang === 'ko' ? `${esc(d.name)}님,<br>환영해요!` : `Welcome to your<br>kitchen${d.name?', '+esc(d.name):''}.`,'Your profile is ready. Let’s make everyday cooking a little more you.')}<span class="saved-badge">${svg(icons.check,15)}${t('Profile setup complete')}</span><div class="profile-tile"><span class="avatar">${esc((d.name.trim()[0]||'M').toUpperCase())}</span><div><b translate="no">${esc(d.name || t('Your name'))}</b><p>${esc(d.exp ? (I18N.lang === 'ko' ? '요리 경험 · ' + SEG.exp[SETUP_EXP.indexOf(d.exp)] : d.exp + ' cook') : t('Your cooking journey starts here'))}</p></div></div><div class="mini-overview"><h3>${t('A profile that grows with you')}</h3><p>${t('Your tastes, dietary needs and kitchen preferences are ready for your first visit.')}</p></div></div></div><div class="dock"><button class="btn pri" data-act="setup-home">${t('Go to Chat')}</button></div>`};
   if (step === 'settings') return `<header class="topbar"><button class="ib sp" data-go="C1" aria-label="${t('Back')}">${svg(icons.back)}</button><h4 class="page-header-title">${t('Profile Settings')}</h4>${languageButton()}</header>
     <div class="sc" data-sc><div class="pform"><section class="fs profile-photo-editor"><span class="av" id="setup-avatar-preview">${avatarMarkup(draft.avatar)}</span><div><button class="btn sm2" data-act="setup-photo-pick">${I18N.lang==='ko'?'사진 변경':'Change photo'}</button><button class="text-btn" data-act="setup-photo-remove">${I18N.lang==='ko'?'사진 삭제':'Remove photo'}</button><input id="setup-photo-file" type="file" accept="image/jpeg,image/png,image/webp" hidden></div></section>${namefield()}${demographic('gender','Gender')}${experience()}

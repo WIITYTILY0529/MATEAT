@@ -52,7 +52,7 @@ const I18N = (() => {
     // 냉장고
     '목록 보기': 'List view', '선반 보기': 'Shelf view', '냉장고에 재료가 없어요.': 'Your fridge is empty.',
     '정렬': 'Sort', '이름순': 'Name', '소비기한순': 'Use-by date', '최근 등록순': 'Newest first',
-    '소비기한': 'Use-by date', '빈 카테고리': 'Empty categories', '기한 미등록': 'No date',
+    '소비기한 (선택)': 'Use-by date (optional)', '빈 카테고리': 'Empty categories', '확인 예정일': 'Review date', '보관 상태를 확인하고, 포장에 소비기한이 있으면 입력해 주세요.': 'Check how the ingredient is stored and enter the use-by date if it is on the package.', '기한 미등록': 'No date',
     '오늘': 'Today', '기한 지남': 'Date passed', '임박 재료만': 'Use soon only',
     '소비기한이 임박한 재료가 없어요.': 'No ingredients are due soon.',
     '이 재료로 요리 찾기': 'Find recipes with this ingredient', '이 재료를 포함한 레시피': 'Recipes with this ingredient', '해제': 'Clear',

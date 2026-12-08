@@ -78,6 +78,51 @@ class OnboardingTest(unittest.TestCase):
         self.assertEqual(self.session.user_profile['allergy'], [])
         self.assertEqual(self.session.user_profile['available_ingredients'], [])
 
+    def test_completed_setup_saves_selected_default_stock_once(self):
+        self.session.fridge = {"양파": (3, "개")}
+        self.session.fridge_details = {"양파": {"use_by": "2026-12-30"}}
+        self.draft["avail"] = ["밥", "계란", "김치", "두부", "양파", "스팸", "테스트 재료", "두부"]
+        for step in (1, 2, 3):
+            self.save(step, "next")
+        with patch.object(self.session, "token", return_value=self.session.auth), \
+                patch.object(self.session, "load"), \
+                patch.object(user_store, "rpc", return_value=1) as rpc:
+            self.save(4, "pause")
+            rpc.assert_not_called()
+            self.save(4, "next")
+            self.assertEqual(self.save(4, "next"), 0)
+        rpc.assert_called_once()
+        self.assertEqual(rpc.call_args.args[1], "fridge_apply")
+        change = rpc.call_args.args[2]
+        self.assertEqual(change["p_deletes"], [])
+        self.assertEqual({row["name"]: (row["amount"], row["unit"]) for row in change["p_upserts"]},
+                         {"밥": (420, "g"), "계란": (6, "개"), "김치": (600, "g"),
+                          "두부": (300, "g"), "스팸": (200, "g"), "테스트 재료": (1, "개")})
+        self.assertEqual(self.session.fridge["양파"], (3, "개"))
+        self.assertEqual(self.session.fridge_details["양파"]["use_by"], "2026-12-30")
+        dates = self.session.user_profile["onboarding_fridge_review_dates"]
+        self.assertEqual(set(dates), set(self.session.fridge) - {"양파"})
+        self.assertLess(dates["밥"]["date"], dates["계란"]["date"])
+        self.assertEqual(dates["계란"]["created_at"], self.session.fridge_details["계란"]["created_at"])
+        self.assertTrue(all("use_by" not in row for row in change["p_upserts"]))
+
+    def test_profile_save_retry_does_not_add_the_same_stock_twice(self):
+        self.session.fridge = {}
+        for step in (1, 2, 3):
+            self.save(step, "next")
+        request = {"step": 4, "action": "next", "draft": self.draft}
+        with patch.object(self.session, "token", return_value=self.session.auth), \
+                patch.object(self.session, "load"), \
+                patch.object(user_store, "rpc", return_value=1) as rpc:
+            with patch.object(self.session, "save_profile", side_effect=OSError):
+                with self.assertRaises(OSError):
+                    save_setup(self.session, request)
+            self.assertEqual(pending_setup(self.session)["step"], 4)
+            self.save(4, "next")
+        rpc.assert_called_once()
+        self.assertEqual(self.session.fridge, {"두부": (300, "g")})
+        self.assertIn("두부", self.session.user_profile["onboarding_fridge_review_dates"])
+
     def test_custom_diet_survives_resume_without_becoming_an_automatic_filter(self):
         draft = {**self.draft, 'diet': ['채식', '저염식']}
         for step in (1, 2, 3):
