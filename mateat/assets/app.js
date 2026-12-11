@@ -305,12 +305,17 @@ function filterLine() { const p = S.user && S.user.profile; if (!p) return '';
 const BROWSE_CATEGORIES = [{"code": "all", "label": "전체", "emoji": "🍽️"}, {"code": "rice", "label": "밥·죽", "emoji": "🍚"}, {"code": "noodles", "label": "면", "emoji": "🍜"}, {"code": "soup", "label": "국·탕", "emoji": "🥣"}, {"code": "stew", "label": "찌개·전골", "emoji": "🍲"}, {"code": "stir_fry", "label": "볶음", "emoji": "🍳"}, {"code": "braise", "label": "조림", "emoji": "🥘"}, {"code": "grill", "label": "구이", "emoji": "🍖"}, {"code": "steam", "label": "찜·수육", "emoji": "♨️"}, {"code": "fried", "label": "튀김", "emoji": "🍤"}, {"code": "pancake", "label": "전·부침", "emoji": "🥞"}, {"code": "pickle", "label": "절임·김치", "emoji": "🥒"}, {"code": "sauce", "label": "소스·양념", "emoji": "🥫"}, {"code": "salad", "label": "무침·샐러드", "emoji": "🥗"}, {"code": "dessert", "label": "빵·디저트", "emoji": "🍪"}, {"code": "drink", "label": "음료", "emoji": "🥤"}, {"code": "other", "label": "기타", "emoji": "🍽️"}, {"code": "unknown", "label": "미분류", "emoji": "❔"}];
 const BROWSE_CUISINES = {"all": "모든 음식 문화", "korean": "한식", "western": "양식", "japanese": "일식", "chinese": "중식", "southeast_asian": "동남아식", "south_asian": "남아시아식", "middle_eastern_mediterranean": "중동·지중해식", "latin_american": "중남미식", "other": "기타", "unknown": "미분류"};
 const englishBrowseTitle = r => r.english_title || I18N.cachedEnglish(r.recipe_name);
+function stockSummary(fridge) {
+  return I18N.lang === 'en'
+    ? `In fridge ${fridge.present}/${fridge.total} types · Enough ${fridge.covered}`
+    : `보유 ${fridge.present}/${fridge.total}종 · 수량 충분 ${fridge.covered}종`;
+}
 function recipeListCard(r, from, loading = false) {
   const f=r.fridge;
   const title = from === 'A2' && I18N.lang === 'en'
     ? (englishBrowseTitle(r) || (r.englishTitleChecked ? 'English title unavailable' : 'Translating title…'))
     : r.recipe_name;
-  return `<div class="favorite-card-shell"><button class="browse-card" ${loading?'disabled':''} data-act="selectId" data-r="${esc(r.recipe_id)}" data-from="${from}">${scene(r,132,87,0.9)}<span class="browse-copy"><b>${esc(title)}</b>${metaRow(r)}${f?`<span class="browse-stock">${svg(P.fridge,12)} 재료 ${f.present}/${f.total}개 있어요</span>`:''}${from==='B7'?dietNote(r):''}</span></button>${cuisineBadge(r)}${favoriteStar(r,title)}</div>`;
+  return `<div class="favorite-card-shell"><button class="browse-card" ${loading?'disabled':''} data-act="selectId" data-r="${esc(r.recipe_id)}" data-from="${from}">${scene(r,132,87,0.9)}<span class="browse-copy"><b>${esc(title)}</b>${metaRow(r)}${f?`<span class="browse-stock">${svg(P.fridge,12)}<span>${stockSummary(f)}</span></span>`:''}${from==='B7'?dietNote(r):''}</span></button>${cuisineBadge(r)}${favoriteStar(r,title)}</div>`;
 }
 const browseCard = (r,i) => recipeListCard(r,'A2',S.browseLoading);
 F.A2 = () => {
@@ -394,7 +399,7 @@ function recipeCard(r, ti) {
   const key = `data-t="${ti}" data-r="${esc(r.recipe_id)}"`;
   const metrics = searchMetrics(r);
   if (!r.open) return `<div class="opt cand">
-    <div class="search-card-heading"><div><b class="search-card-name">${esc(r.recipe_name)}</b>${metaRow(r)}${r.fridge ? `<p>${r.fridge.total}개 중 ${r.fridge.covered}개 충족</p>` : ''}</div>${metrics}${favoriteStar(r)}</div>
+    <div class="search-card-heading"><div><b class="search-card-name">${esc(r.recipe_name)}</b>${metaRow(r)}${r.fridge ? `<p>${stockSummary(r.fridge)}</p>` : ''}</div>${metrics}${favoriteStar(r)}</div>
     ${dietNote(r)}${r.recipe_summary ? `<p>${esc(r.recipe_summary)}</p>` : ''}<div class="rowb"><button class="btn sm2" data-act="openCard" ${key}>조리 카드 보기</button><button class="btn pri sm2" data-act="select" ${key}>이 레시피 선택</button></div></div>`;
   const timed = r.timed_steps.filter(t => t.minutes_min != null).map(t => `${t.label} ${timeRange(t.minutes_min,t.minutes_max)}`).join(' · ');
   return `<div class="rc favorite-card-shell">${favoriteStar(r)}${scene(r, 216, 124, 1.3)}<div class="in">
@@ -527,7 +532,7 @@ F.A5 = () => { const r = S.selected, f = r.fridge;
   const intro = summary ? `<p class="lead">${esc(summary)}</p>` : I18N.lang === 'en' && r.recipe_summary?.trim()
     ? `<p class="lead" role="status">${r.previewTranslationDone ? 'Translation unavailable' : 'Waiting for translation…'}</p>`
     : '';
-  return `<div class="herow">${scene(r, 420, 240, 1, 'hero')}${favoriteStar(r, title)}<button class="ib bk" data-go="${S.from}" aria-label="뒤로">${svg(P.back)}</button><span class="hbadge">${svg(P.fridge, 16)} 냉장고 재료 ${f.covered} / ${f.total}</span></div>
+  return `<div class="herow">${scene(r, 420, 240, 1, 'hero')}${favoriteStar(r, title)}<button class="ib bk" data-go="${S.from}" aria-label="뒤로">${svg(P.back)}</button><span class="hbadge">${svg(P.fridge, 16)}${stockSummary(f)}</span></div>
 <div class="showtx" data-sc><p class="eyebrow" style="margin:0">${f.covered === f.total ? '냉장고 재료로 만들 수 있어요' : esc(r.category || r.cuisine || '오늘의 레시피')}</p><h3 class="stitle">${esc(title)}</h3>
   ${intro}${dietNote(r)}
   <div class="facts"><div class="fact"><small>시간</small><b>${timeText(r)}</b></div>${r.difficulty ? `<div class="fact"><small>난이도</small><b>${esc(r.difficulty)}</b></div>` : ''}${servText(r) ? `<div class="fact"><small>분량</small><b>${esc(servText(r))}</b></div>` : ''}</div>
