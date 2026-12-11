@@ -21,7 +21,7 @@ def browse(session, params):
     ingredient_key = exclusion_key(ingredient) if ingredient else None
     facets=browse_categories()
     rows=[]
-    for row in home_rows(session, prefer_fridge=fridge=='1'):
+    for row in home_rows(session, fridge_weight=4 if fridge == '1' else 1):
         if ingredient_key and not any(exclusion_key(name) == ingredient_key for name in row.get('art', ())):
             continue
         if difficulty!='all' and row.get('difficulty_info',{}).get('code','unknown')!=difficulty:continue

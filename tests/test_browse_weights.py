@@ -1,7 +1,7 @@
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
-from mateat import cards
+from mateat import browse, cards
 from mateat.diet import DietFilter
 
 
@@ -19,8 +19,10 @@ class BrowseWeightTests(unittest.TestCase):
             diet=DietFilter({'allergy':list(allergy)}))
         token=cards._catalog.set({r['recipe_id']:r for r in recipes})
         try:
-            with patch.object(cards,'compare_recipe_to_fridge',side_effect=lambda rid,**kw: {'present':shares[rid],'total':4}):
-                return [r['recipe_id'] for r in cards.home_rows(session,prefer_fridge=on)]
+            with patch.object(cards,'compare_recipe_to_fridge',side_effect=lambda rid,**kw: {'present':shares[rid],'total':4}), \
+                    patch.object(browse,'browse_categories',return_value={}), \
+                    patch.object(browse,'add_time_displays',side_effect=lambda rows: rows):
+                return [r['recipe_id'] for r in browse.browse(session, {'fridge': '1' if on else '0'})['recipes']]
         finally:
             cards._catalog.reset(token)
 
@@ -31,10 +33,10 @@ class BrowseWeightTests(unittest.TestCase):
         self.assertEqual(self.ranked(rows,{'popular':0,'pasta':0},on=False,preferred=['면']),['pasta','popular'])
         self.assertEqual(self.ranked(rows,{'popular':0,'pasta':0},on=False,preferred=['든든한 요리']),['popular','pasta'])
 
-    def test_on_boosts_fridge_weight_while_off_keeps_existing_weight(self):
-        rows=[recipe('liked','선호요리'),recipe('stock','다른요리')]
-        self.assertEqual(self.ranked(rows,{'liked':0,'stock':3},on=False),['liked','stock'])
-        self.assertEqual(self.ranked(rows,{'liked':0,'stock':3},on=True),['stock','liked'])
+    def test_off_prioritizes_preference_and_on_can_prioritize_full_fridge_coverage(self):
+        rows=[recipe('liked','선호요리'),recipe('stock','다른요리',likes=100)]
+        self.assertEqual(self.ranked(rows,{'liked':0,'stock':4},on=False),['liked','stock'])
+        self.assertEqual(self.ranked(rows,{'liked':0,'stock':4},on=True),['stock','liked'])
 
     def test_preferences_can_outweigh_full_fridge_coverage(self):
         rows=[recipe('liked','선호요리'),recipe('disliked','다른요리','양식',['오이'],likes=100000)]
