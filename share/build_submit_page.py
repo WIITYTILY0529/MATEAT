@@ -4,12 +4,11 @@
 
     python share/build_submit_page.py --site https://<worker 주소>
 
-SUPABASE_URL, SUPABASE_KEY가 필요합니다. 'Claude로 추출' 버튼이 열 주소는 MATEAT_CLAUDE_PAGE로 줍니다. 기본은 Claude Artifact용 share/recipe_submit.html이고,
+SUPABASE_URL, SUPABASE_KEY가 필요합니다. 기본은 Claude Artifact용 share/recipe_submit.html이고,
 --site를 주면 GitHub Pages용 recipe-submit-site/index.html(Worker로 링크 가져오기·추출)을 만듭니다.
 """
 import datetime
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -32,7 +31,7 @@ data = {
 }
 embed = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
 template = (ROOT / "share" / "recipe_submit.template.html").read_text(encoding="utf-8")
-page = template.replace("__EMBED__", embed).replace("__CLAUDE_PAGE__", os.environ.get("MATEAT_CLAUDE_PAGE", ""))
+page = template.replace("__EMBED__", embed)
 if data["worker"]:  # Pages는 문서 골격을 직접 씁니다.
     out = ROOT / "recipe-submit-site" / "index.html"
     page = ('<!doctype html><html lang="ko"><head><meta charset="utf-8">'
