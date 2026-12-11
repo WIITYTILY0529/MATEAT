@@ -74,7 +74,7 @@ class Session:
                 return
             self.switch_user(None)
             self.demo = True
-            self.profile = {"username": "demo", "preferred_foods": ["한식"], "disliked_ingredients": []}
+            self.profile = {"username": "demo", "preferred_foods": ["감자전"], "disliked_ingredients": []}
 
     def token(self):
         """만료가 가까우면 refresh 토큰으로 새 토큰을 받습니다. 로그인이 끊겼으면 로그아웃 상태로 바꿉니다."""
