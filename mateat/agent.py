@@ -302,6 +302,17 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
             return finish("", "timeout")
         calls = message.get("tool_calls") or []
         if not calls:
+            checked_substitution = any(name == "lookup_substitution" for name, _, _ in results)
+            if selected_id and not checked_substitution:
+                target = next((item.get("normalized_name") or item["name"]
+                               for item in selected_recipe["ingredients"]
+                               if any(re.search(re.escape(name) + r"\s*(?:을|를)?\s*대신", request)
+                                      for name in (item["name"], item.get("normalized_name") or item["name"]))), None)
+                if target:
+                    calls = [{"id": "selected_substitution", "type": "function", "function": {
+                        "name": "lookup_substitution", "arguments": json.dumps({"ingredient": target})}}]
+                    message = {"tool_calls": calls}
+        if not calls:
             forced = forced_details((message.get("content") or ""))
             if forced:
                 message, calls = forced, forced["tool_calls"]
