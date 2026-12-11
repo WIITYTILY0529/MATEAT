@@ -447,7 +447,7 @@ function turnHTML(t, i) {
         };
         for (const s of r.substitutions.filter(s => s.available_substitutes?.length)) parts.push(sourceCard(s));
         if (r.fridge_candidates?.length) {
-          const candidates = r.fridge_candidates.map(c => `<p><b class="fridge-candidate-name">${esc(c.name)}</b> · ${esc(c.reason)}</p>`).join('');
+          const candidates = r.fridge_candidates.map(c => `<p><b class="fridge-candidate-name">${esc(c.name)}</b> · ${esc(c.reason)}</p>${c.evidence ? `<p>원문 ${esc(c.step_order)}단계 · ${esc(c.evidence)}</p>` : ''}`).join('');
           const usage = r.cooking_usage;
           const evidence = usage ? `<p><b>조리 용도</b> · ${esc(usage.purpose)}</p><p><b>원문 ${esc(usage.step_order)}단계</b> · ${esc(usage.evidence)}</p>` : '';
           parts.push(`<div class="opt"><small>냉장고 대체 후보</small>${candidates}${evidence}<p>대체 분량은 확인이 필요해요.</p></div>`);

@@ -73,6 +73,25 @@ class SubstitutionTest(unittest.TestCase):
             result = catalog.resolve_substitution("roe", "명란젓", fridge={"분란 명란젓": (100, "g")})
             self.assertNotIn("분란 명란젓", [row["name"] for row in result["fridge_candidates"]])
 
+    def test_product_names_are_equivalent_but_different_ingredient_types_remain_distinct(self):
+        for name in ("국산 양배추", "국산양배추"):
+            self.assertEqual(catalog.substitution_key(name), catalog.substitution_key("양배추"))
+        self.assertEqual(catalog.substitution_key("브랜드 진간장"), catalog.substitution_key("진간장"))
+        for left, right in (("땅콩버터", "버터"), ("연두부", "두부"), ("국간장", "진간장")):
+            self.assertNotEqual(catalog.substitution_key(left), catalog.substitution_key(right))
+
+    def test_tofu_type_candidate_depends_on_cooking_method_and_exposes_evidence(self):
+        soup = recipe("soup-tofu", "두부찌개", "두부", "두부를 국물에 넣고 끓인다.", role="main")
+        fried = recipe("fried-tofu", "두부구이", "두부", "두부를 팬에서 노릇하게 굽는다.", role="main")
+        stock = {"연두부": (300, "g"), "국산 두부": (300, "g")}
+        with patch.object(catalog, "list_recipes", return_value=[soup, fried]), catalog.recipe_catalog():
+            result = catalog.resolve_substitution("soup-tofu", "두부", fridge=stock, include_alternatives=False)
+            self.assertEqual([row["name"] for row in result["fridge_candidates"]], ["연두부"])
+            self.assertEqual(result["fridge_candidates"][0]["step_order"], 2)
+            self.assertIn("국물", result["fridge_candidates"][0]["evidence"])
+            result = catalog.resolve_substitution("fried-tofu", "두부", fridge=stock, include_alternatives=False)
+            self.assertEqual(result["fridge_candidates"], [])
+
     def test_specific_replacement_question_keeps_complete_grounded_answer_and_no_other_dishes(self):
         messages = [
             {"tool_calls": [{"id": "sub", "type": "function", "function": {

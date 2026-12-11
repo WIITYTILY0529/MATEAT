@@ -375,18 +375,29 @@ INGREDIENT_ALIASES = {normalize(name): tuple(aliases) for name, aliases in ingre
 SUBSTITUTION_ALIASES = {normalize(alias): key for key, aliases in INGREDIENT_ALIASES.items() for alias in aliases}
 EXCLUSION_FAMILIES = {family: set(members) for family, members in ingredient_dictionary["exclusion_families"].items()}
 INGREDIENT_PARTS = re.compile(r"\s*(?:또는|혹은|/|,|·|및)\s*")
+IDENTITY_PREFIXES = re.compile(r"^(?:국산|국내산|유기농|무농약|저염|저나트륨|프리미엄)+")
+COOKING_RULE_DATA = json.loads((ASSETS_DIR / "cooking_substitution_rules.json").read_text(encoding="utf-8"))
+KNOWN_SUBSTITUTION_NAMES = set(INGREDIENT_ALIASES) | set(SUBSTITUTION_ALIASES) | {
+    normalize(name) for rule in COOKING_RULE_DATA for name in rule["ingredients"]
+} | {"명란", "명란젓", "양배추", "고추장", "두부", "연두부", "순두부", "간장"}
 
 
 def substitution_key(name):
     key = normalize(name)
-    if key.endswith(("명란젓", "명란")):
+    # 긴 복합 이름을 먼저 보존하고, 공백으로 분리된 상품명과 확인된 수식어를 정리합니다.
+    if key not in KNOWN_SUBSTITUTION_NAMES:
+        tail = normalize(name.split()[-1]) if name.split() else key
+        if tail in KNOWN_SUBSTITUTION_NAMES:
+            key = tail
+    key = IDENTITY_PREFIXES.sub("", key)
+    if key in ("명란젓", "명란"):
         return "명란젓"
-    return SUBSTITUTION_ALIASES.get(key, exclusion_key(name))
+    return SUBSTITUTION_ALIASES.get(key, exclusion_key(key))
 
 
 def same_substitution_ingredient(candidate, targets):
     key = substitution_key(candidate)
-    return key in targets or any(len(target) >= 3 and key.endswith(target) for target in targets)
+    return key in targets
 
 
 def substitution_names(recipe):
@@ -420,7 +431,7 @@ FRIDGE_SUBSTITUTION_RULES = [
         reason=rule["reason"],
         preserve_butter_flavor=rule.get("preserve_butter_flavor", False),
     )
-    for rule in json.loads((ASSETS_DIR / "cooking_substitution_rules.json").read_text(encoding="utf-8"))
+    for rule in COOKING_RULE_DATA
 ]
 
 BUTTER_INGREDIENTS = {"버터", "가염버터", "무염버터"}
@@ -558,6 +569,22 @@ def fridge_substitution_candidates(stock, target_keys, rules_for_target, allowed
     return list(options.values())[:3]
 
 
+def attach_substitution_evidence(options, rules, recipe, target_items):
+    evidence = ingredient_step_evidence(recipe, set().union(*(item_keys(item) for item in target_items)))
+    for option in options:
+        key = substitution_key(option["name"])
+        for rule in rules:
+            if key not in rule.candidates:
+                continue
+            match = next(((order, sentence) for order, (_, mentions) in evidence.items()
+                          for sentence in mentions if rule.step_pattern.search(sentence)), None)
+            if match:
+                option.update(purpose=rule.purpose, step_order=match[0], evidence=match[1],
+                              relation="조리 용도에 따른 후보")
+                break
+    return options
+
+
 def classify_rule_usage(recipe, ingredient, target_items, stock, target_keys, allowed, classify):
     rules, evidence = cooking_rule_evidence(recipe, target_items, infer_role=True)
     supported = [
@@ -633,7 +660,8 @@ def resolve_substitution(recipe_id, ingredient, exclude_ingredients=(), *, recip
             if usage:
                 result["cooking_usage"] = usage
         if options:
-            result["fridge_candidates"] = options
+            result["fridge_candidates"] = attach_substitution_evidence(
+                options, cooking_rule_evidence(selected, target_items, infer_role=True)[0], selected, target_items)
     if sources:
         return result
     if not include_alternatives:
