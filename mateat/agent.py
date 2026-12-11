@@ -308,7 +308,7 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
         if not calls:
             answer = (message.get("content") or "").strip()
             substitutions = [d for n, _, d in results if n == "lookup_substitution" and "error" not in d]
-            if substitutions and (not answer or all(name == "lookup_substitution" for name, _, _ in results)):
+            if substitutions and (selected_id or not answer or all(name == "lookup_substitution" for name, _, _ in results)):
                 answer = "\n\n".join(dict.fromkeys(row["grounded_summary"] for row in substitutions))
             if answer:
                 messages.append({"role": "assistant", "content": answer})
@@ -419,6 +419,8 @@ def run_agent(request, use_fridge=False, selected_recipe=None, step=None, sessio
                         inferred_allowed=lambda name: not diet_filter.ingredient(name)[1],
                         fridge=fridge if use_fridge else None,
                         classify_usage=classify_usage,
+                        include_alternatives=not (selected_id and re.search(
+                            r"(?:대신|대체).{0,40}(?:써|쓰|사용|넣|되|가능)", request)),
                     )
                     # 도구가 고른 근거 문장을 함께 넘겨 모델이 원문 밖 대체재를 만들지 않게 합니다.
                     data["grounded_summary"] = substitution_answer(data)
@@ -556,7 +558,8 @@ def recipe_cards(request, answer, results, selected, ranked, candidates, *, sess
         cards.append({**recipe_card(rid, session, use_fridge=use_fridge, fridge=fridge.get(rid), include_time_display=False), "open": is_open})
     add_time_displays(cards)
     add_search_metrics(cards, (row["recipe_id"] for row in [*ranked, *candidates]))
-    if wanted and len(details) == 1 and is_recipe_text(answer):
+    has_substitution = any(name == "lookup_substitution" for name, _, _ in results)
+    if wanted and len(details) == 1 and is_recipe_text(answer) and not has_substitution:
         answer = intro_only(answer)
     return answer, cards
 

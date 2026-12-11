@@ -64,6 +64,22 @@ class SubstitutionTest(unittest.TestCase):
         self.assertEqual(card["substitutes"], ["단무지", "아보카도", "깻잎"])
         self.assertEqual(card["available_substitutes"], ["단무지"])
 
+    def test_specific_replacement_question_keeps_complete_grounded_answer_and_no_other_dishes(self):
+        messages = [
+            {"tool_calls": [{"id": "sub", "type": "function", "function": {
+                "name": "lookup_substitution", "arguments": json.dumps({"ingredient": "오이"})}}]},
+            {"tool_calls": [{"id": "detail", "type": "function", "function": {
+                "name": "get_recipe_details", "arguments": json.dumps({"recipe_id": "dip"})}}]},
+            {"content": "지금 단계에서는:"},
+        ]
+        with patch.object(agent, "completion_message", side_effect=messages):
+            result = agent.chat_result({"request": "오이 대신 쪽파를 써도 돼? 지금 단계에서 어떻게 해?",
+                                        "recipe_id": "dip", "use_fridge": False}, self.session)
+        substitution = result["results"][0][2]
+        self.assertEqual(substitution["alternatives"], [])
+        self.assertEqual(result["answer"], substitution["grounded_summary"])
+        self.assertNotIn("지금 단계에서는:", result["answer"])
+
     def test_unstocked_source_uses_fridge_rules_on_the_selected_original(self):
         dish = recipe("omelette", "오므라이스", "애호박", "애호박을 잘게 썰어 양파와 함께 볶는다.",
                       substitutions=[entry("애호박", "가지")], role="vegetable")

@@ -571,7 +571,8 @@ def classify_rule_usage(recipe, ingredient, target_items, stock, target_keys, al
 
 
 def resolve_substitution(recipe_id, ingredient, exclude_ingredients=(), *, recipe_allowed=None,
-                         substitute_allowed=None, inferred_allowed=None, fridge=None, classify_usage=None):
+                         substitute_allowed=None, inferred_allowed=None, fridge=None, classify_usage=None,
+                         include_alternatives=True):
     selected = get_recipe_record(recipe_id)
     result = lookup_substitution(recipe_id, ingredient)
     target_items = substitution_targets(selected, ingredient)
@@ -622,6 +623,8 @@ def resolve_substitution(recipe_id, ingredient, exclude_ingredients=(), *, recip
         if options:
             result["fridge_candidates"] = options
     if sources:
+        return result
+    if not include_alternatives:
         return result
 
     cooking_uses = {rule.purpose for rule in rules}
