@@ -861,6 +861,9 @@ a.tag{text-decoration:none}
 .signup-screen .auth-card{text-align:left;color:var(--f-ink)}
 .signup-screen .auth-card[aria-pressed="true"]{border-color:var(--red);background:var(--red-soft)}
 .signup-screen .auth-card span{display:block;color:var(--f-sub);font-size:14px;overflow-wrap:anywhere}
+.signup-screen .auth-saved-account{position:relative;min-width:0}
+.signup-screen .auth-saved-account .auth-card{width:100%;padding-right:60px}
+.signup-screen .auth-account-remove{position:absolute;right:8px;top:50%;transform:translateY(-50%);min-width:44px;min-height:44px;color:var(--f-sub)}
 
 /* Planning estimates reuse the app palette and type; existing controls retain their sizes. */
 .time-estimate-badge{display:inline-flex;align-items:center;white-space:nowrap;border-radius:5px;background:var(--sage-soft);color:var(--sage-deep);padding:2px 6px;font:600 10px/1.5 var(--body);letter-spacing:0}

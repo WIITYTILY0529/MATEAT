@@ -1438,7 +1438,7 @@ function accountForm(mode) {
   const action = signup ? text('회원가입', 'Sign up') : text('로그인', 'Log in');
   const accounts = useForm ? '' : `<div class="auth-accounts" role="group" aria-label="${text('로그인할 계정','Account to log in with')}">
     <button type="button" class="auth-card" data-act="pick-demo" aria-pressed="${S.authChoice === 'demo'}"><b>${text('MATEAT 체험 계정','MATEAT Demo Account')}</b><span>demo@example.com</span></button>
-    ${S.recentAccounts.map(account => `<button type="button" class="auth-card" data-act="pick-account" data-user="${esc(account.username)}"><b>${esc(account.name)}</b><span>${esc(account.username)}</span></button>`).join('')}
+    ${S.recentAccounts.map(account => `<div class="auth-saved-account"><button type="button" class="auth-card" data-act="pick-account" data-user="${esc(account.username)}"><b>${esc(account.name)}</b><span>${esc(account.username)}</span></button><button type="button" class="ib auth-account-remove" data-act="forget-account" data-user="${esc(account.username)}" aria-label="${esc(account.username)} ${text('로그인 목록에서 삭제','remove from login list')}">${svg(P.x,16)}</button></div>`).join('')}
     <button type="button" class="text-btn auth-other-account" data-act="pick-account">${text('다른 계정으로 로그인','Log in with another account')}</button></div>`;
   const heading = useForm ? `<div class="hd auth-heading"><button class="ib" data-go="C1" aria-label="${text('계정 선택으로 돌아가기','Back to account selection')}">${svg(P.back)}</button><h4>${action}</h4>${languageButton()}</div>` : `<div class="setup-pause-language">${languageButton()}</div>`;
   return `${signupStatus()}${heading}<div class="sc" data-sc><div class="onbody auth">
@@ -2283,6 +2283,13 @@ const A = {
   },
   'pick-demo'() { S.authChoice = S.authChoice === 'demo' ? null : 'demo'; S.authErr = ''; render(true); $('[data-act="pick-demo"]')?.focus({preventScroll:true}); },
   'pick-account'({user}) { S.authChoice = null; S.authName = user || ''; go('L3'); $(user ? '#lp' : '#lu')?.focus(); },
+  'forget-account'({user}) {
+    S.recentAccounts = S.recentAccounts.filter(account => account.username !== user);
+    try { sessionStorage.setItem(RECENT_ACCOUNT_KEY, JSON.stringify(S.recentAccounts)); } catch { /* keep the current list */ }
+    if (S.authName === user) S.authName = '';
+    render(true);
+    toast(byLanguage('로그인 목록에서 삭제했어요', 'Removed from the login list'));
+  },
   lang(d) {
     const v = d.v || (I18N.lang === 'ko' ? 'en' : 'ko');
     if (v === I18N.lang || S.setupBusy) return;
