@@ -38,6 +38,11 @@ class BrowseWeightTests(unittest.TestCase):
         self.assertEqual(self.ranked(rows,{'liked':0,'stock':4},on=False),['liked','stock'])
         self.assertEqual(self.ranked(rows,{'liked':0,'stock':4},on=True),['stock','liked'])
 
+    def test_off_ignores_fridge_coverage_in_ranking(self):
+        rows=[recipe('popular','요리 가',likes=100),recipe('stock','요리 나')]
+        self.assertEqual(self.ranked(rows,{'popular':0,'stock':4},on=False),['popular','stock'])
+        self.assertEqual(self.ranked(rows,{'popular':0,'stock':4},on=True),['stock','popular'])
+
     def test_preferences_can_outweigh_full_fridge_coverage(self):
         rows=[recipe('liked','선호요리'),recipe('disliked','다른요리','양식',['오이'],likes=100000)]
         self.assertEqual(self.ranked(rows,{'liked':2,'disliked':4},on=True,disliked=['오이'],preferences={'한식':5,'양식':1}),['liked','disliked'])
