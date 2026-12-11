@@ -64,6 +64,15 @@ class SubstitutionTest(unittest.TestCase):
         self.assertEqual(card["substitutes"], ["단무지", "아보카도", "깻잎"])
         self.assertEqual(card["available_substitutes"], ["단무지"])
 
+    def test_branded_pollock_roe_is_not_a_substitute_for_pollock_roe(self):
+        dish = recipe("roe", "명란 비빔밥", "명란젓", "명란젓을 넣는다.",
+                      substitutions=[entry("명란젓", "분란 명란젓", "저염 명란", "아보카도")])
+        with patch.object(catalog, "list_recipes", return_value=[dish]), catalog.recipe_catalog():
+            source = catalog.lookup_substitution("roe", "명란젓")
+            self.assertEqual(source["substitutions"][0]["substitutes"], ["아보카도"])
+            result = catalog.resolve_substitution("roe", "명란젓", fridge={"분란 명란젓": (100, "g")})
+            self.assertNotIn("분란 명란젓", [row["name"] for row in result["fridge_candidates"]])
+
     def test_specific_replacement_question_keeps_complete_grounded_answer_and_no_other_dishes(self):
         messages = [
             {"tool_calls": [{"id": "sub", "type": "function", "function": {

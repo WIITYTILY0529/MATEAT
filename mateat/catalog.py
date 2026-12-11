@@ -379,7 +379,14 @@ INGREDIENT_PARTS = re.compile(r"\s*(?:또는|혹은|/|,|·|및)\s*")
 
 def substitution_key(name):
     key = normalize(name)
+    if key.endswith(("명란젓", "명란")):
+        return "명란젓"
     return SUBSTITUTION_ALIASES.get(key, exclusion_key(name))
+
+
+def same_substitution_ingredient(candidate, targets):
+    key = substitution_key(candidate)
+    return key in targets or any(len(target) >= 3 and key.endswith(target) for target in targets)
 
 
 def substitution_names(recipe):
@@ -456,6 +463,10 @@ def lookup_substitution(recipe_id, ingredient):
             original.startswith(name) and original[len(name):len(name) + 1].isdigit()
             for name in names
         ):
+            entry = {**entry, "substitutes": [option for option in entry["substitutes"]
+                                             if not same_substitution_ingredient(option, names)]}
+            if not entry["substitutes"]:
+                continue
             if butter_flavor:
                 options = [option for option in entry["substitutes"]
                            if not NEUTRAL_OILS & substitution_names({"ingredients": [{"name": option}]})]
@@ -584,7 +595,8 @@ def resolve_substitution(recipe_id, ingredient, exclude_ingredients=(), *, recip
             stock.setdefault(substitution_key(name), name)
 
     def allowed(name, *, inferred=False):
-        return (not excluded & substitution_names({"ingredients": [{"name": name}]})
+        return (not same_substitution_ingredient(name, keys)
+                and not excluded & substitution_names({"ingredients": [{"name": name}]})
                 and (substitute_allowed is None or substitute_allowed(name))
                 and (not inferred or inferred_allowed is None or inferred_allowed(name)))
 
