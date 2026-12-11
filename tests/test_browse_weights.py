@@ -12,14 +12,14 @@ def recipe(rid, title, cuisine='한식', ingredients=('쌀',), likes=0):
 
 
 class BrowseWeightTests(unittest.TestCase):
-    def ranked(self, recipes, shares, *, on, disliked=(), preferences=None, allergy=(), preferred=('선호요리',)):
+    def ranked(self, recipes, shares, *, on, disliked=(), preferences=None, allergy=(), preferred=('선호요리',), totals=None):
         session=SimpleNamespace(user_profile={'time':'상관없음'},
             profile={'preferred_foods':list(preferred),'disliked_ingredients':list(disliked)},
             preferences=preferences or {},favorites=set(),fridge={},signed_in=True,
             diet=DietFilter({'allergy':list(allergy)}))
         token=cards._catalog.set({r['recipe_id']:r for r in recipes})
         try:
-            with patch.object(cards,'compare_recipe_to_fridge',side_effect=lambda rid,**kw: {'present':shares[rid],'total':4}), \
+            with patch.object(cards,'compare_recipe_to_fridge',side_effect=lambda rid,**kw: {'present':shares[rid],'total':(totals or {}).get(rid, 4)}), \
                     patch.object(browse,'browse_categories',return_value={}), \
                     patch.object(browse,'add_time_displays',side_effect=lambda rows: rows):
                 return [r['recipe_id'] for r in browse.browse(session, {'fridge': '1' if on else '0'})['recipes']]
@@ -42,6 +42,13 @@ class BrowseWeightTests(unittest.TestCase):
         rows=[recipe('popular','요리 가',likes=100),recipe('stock','요리 나')]
         self.assertEqual(self.ranked(rows,{'popular':0,'stock':4},on=False),['popular','stock'])
         self.assertEqual(self.ranked(rows,{'popular':0,'stock':4},on=True),['stock','popular'])
+
+    def test_fridge_priority_balances_coverage_and_number_of_ingredients(self):
+        rows = [recipe(rid, rid) for rid in ('one', 'two', 'partial', 'eight')]
+        present = {'one': 1, 'two': 2, 'partial': 2, 'eight': 8}
+        totals = {'one': 1, 'two': 2, 'partial': 3, 'eight': 9}
+        self.assertEqual(self.ranked(rows, present, totals=totals, on=False), ['one', 'two', 'partial', 'eight'])
+        self.assertEqual(self.ranked(rows, present, totals=totals, on=True), ['eight', 'two', 'one', 'partial'])
 
     def test_preferences_can_outweigh_full_fridge_coverage(self):
         rows=[recipe('liked','선호요리'),recipe('disliked','다른요리','양식',['오이'],likes=100000)]

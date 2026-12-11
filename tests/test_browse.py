@@ -36,7 +36,7 @@ class BrowseTests(unittest.TestCase):
         with patch.object(module,'home_rows',return_value=rows) as ranking,patch.object(module,'browse_categories',return_value={}),patch.object(module,'add_time_displays',side_effect=lambda r:r):
             first=module.browse(None,{'fridge':'1'});second=module.browse(None,{'fridge':'1','offset':'24'})
         self.assertEqual(first['total'],30);self.assertEqual(len(first['recipes']),24);self.assertTrue(first['has_more']);self.assertFalse(second['has_more'])
-        ranking.assert_called_with(None,fridge_weight=4)
+        ranking.assert_called_with(None,fridge_weight=4,fridge_coverage_offset=0.5)
         self.assertEqual(first['recipes'][0]['recipe_id'],'r0')  # Keep weighted preference order, not raw fridge ratio.
         self.assertEqual(len({r['recipe_id'] for r in first['recipes']+second['recipes']}),30)
 

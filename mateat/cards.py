@@ -117,7 +117,7 @@ def add_search_metrics(cards, candidate_ids):
             }
 
 
-def home_rows(session, *, fridge_weight=2):
+def home_rows(session, *, fridge_weight=2, fridge_coverage_offset=0):
     """홈 추천: 알레르기·식단에 맞지 않는 것을 빼고, 내 설정 점수 → 공감 수 순입니다."""
     profile, diet = session.user_profile, session.diet
     limit = preferred_minutes(profile.get("time"))
@@ -139,12 +139,13 @@ def home_rows(session, *, fridge_weight=2):
         match = compare_recipe_to_fridge(recipe["recipe_id"], fridge=session.fridge) if session.signed_in else None
         row["fridge"] = match
         share = match["present"] / match["total"] if match and match["total"] else 0
+        ranking_share = match["present"] / (match["total"] + fridge_coverage_offset) if match and match["total"] else 0
         fits_time = bool(limit and known and minutes <= limit)
         favorite = recipe["recipe_id"] in session.favorites
         meal_ingredients = {exclusion_key(name) for name in row["art"]}
         hated = bool(disliked & meal_ingredients)
         uses_available = bool(available & meal_ingredients)
-        score = 2 * likes_food + (taste - NEUTRAL_SCORE) + favorite + fridge_weight * share + fits_time - 2 * hated + 0.5 * uses_available
+        score = 2 * likes_food + (taste - NEUTRAL_SCORE) + favorite + fridge_weight * ranking_share + fits_time - 2 * hated + 0.5 * uses_available
         if limit and known and minutes > limit:
             score -= 1
         row["badge"] = (["내 냉장고 재료 %d/%d" % (match["present"], match["total"]), "olive"] if share >= 0.5 else
