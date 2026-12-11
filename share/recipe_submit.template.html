@@ -311,7 +311,7 @@ async function fetchPost() {
   } finally { $('fetch').disabled = false; }
 }
 /* Claude 판으로 넘기기: 글 정보 줄 + 본문을 복사하고 Claude 페이지를 엽니다. 붙여 넣으면 Claude 판이 URL·날짜·댓글 수를 다시 찾습니다. */
-const CLAUDE_PAGE = 'https://claude.ai/artifact/C1tXxtLAoGKVK6NJxhaA4k';
+const CLAUDE_PAGE = '__CLAUDE_PAGE__';  // build_submit_page.py가 MATEAT_CLAUDE_PAGE 값으로 채웁니다.
 async function toClaude() {
   const lines = [`원문 URL: ${normalizeUrl($('url').value)}`];
   if ($('author').value) lines.push(`작성자: ${$('author').value}`);
@@ -319,6 +319,7 @@ async function toClaude() {
   if ($('likes').value) lines.push(`공감 ${$('likes').value}`);
   if ($('comments').value) lines.push(`댓글 ${$('comments').value}`);
   if ($('mate').checked) lines.push('네이버 메이트 글');
+  if (!CLAUDE_PAGE) return note('source-note', 'warn', 'Claude 페이지 주소가 설정되지 않았어요. 관리자에게 문의해 주세요.');
   const text = `${lines.join('\n')}\n\n${$('text').value}`;
   const win = window.open(CLAUDE_PAGE, '_blank', 'noopener');
   try { await navigator.clipboard.writeText(text); note('source-note', 'ok', 'Claude 페이지를 열고 글을 복사했어요. 그 페이지의 \'블로그 글 전체\' 칸을 누르고 Ctrl+V 하세요. 추출이 끝나면 거기서 SQL을 저장하거나, \'JSON 복사\'한 뒤 여기 \'Claude에서 만든 JSON 붙여넣기\'에 넣어 .sql로 저장할 수 있어요.'); }
