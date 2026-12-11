@@ -45,6 +45,10 @@ DEFAULT_FRIDGE = {
 # 냉장고 재고에 쓸 수 있는 단위. 레시피와 비교할 때는 kg→g, L→ml로 바꿔 같은 단위끼리 비교합니다.
 UNITS = ("kg", "g", "ml", "L", "개", "팩")
 BASE_UNITS = {"kg": ("g", 1000), "L": ("ml", 1000), "l": ("ml", 1000)}
+VOLUME_UNITS = {
+    "ml": 1, "㎖": 1, "큰술": 15, "tbsp": 15, "tablespoon": 15, "tablespoons": 15,
+    "작은술": 5, "tsp": 5, "teaspoon": 5, "teaspoons": 5,
+}
 
 
 def base_amount(amount, unit):
@@ -52,8 +56,41 @@ def base_amount(amount, unit):
     return amount * factor, to
 
 
+def comparison_amount(amount, unit, name):
+    unit = "".join(unit.split())
+    if unit in ("T", "t"):
+        return amount * (15 if unit == "T" else 5), "ml"
+    volume_factor = VOLUME_UNITS.get(unit.casefold())
+    if volume_factor:
+        return amount * volume_factor, "ml"
+    if name == "대파" and unit == "대":
+        return amount, "개"
+    return base_amount(amount, unit)
+
+
+def recipe_comparison_measure(item, name):
+    """비교에 쓸 범위와 기본 단위를 준비합니다. 확인할 수 없는 양은 None입니다."""
+    unit = item.get("unit")
+    low = item.get("amount_min")
+    high = item.get("amount_max")
+    if low is None:
+        low = item.get("amount_value")
+    if high is None:
+        high = item.get("amount_value")
+    if (not isinstance(unit, str) or not unit.strip()
+            or any(type(value) not in (int, float) or not 0 < value < 1e9 for value in (low, high))
+            or low > high):
+        return None
+    low, _ = comparison_amount(low, unit, name)
+    high, unit = comparison_amount(high, unit, name)
+    return {"min": low, "max": high, "unit": unit}
+
+
 def compare_fridge(recipe, fridge):
-    fridge = {exclusion_key(name): stock for name, stock in fridge.items()}
+    stocks = {}
+    for name, stock in fridge.items():
+        if stock[0] > 0:
+            stocks.setdefault(exclusion_key(name), []).append(stock)
     # 같은 재료가 여러 구성에 쓰이면 필요량을 합산합니다.
     required = {}
     for item in recipe["ingredients"]:
@@ -65,21 +102,35 @@ def compare_fridge(recipe, fridge):
     details = []
     missing = []  # 없거나 모자라서 사야 하는 재료 이름(화면에서 구매 링크를 붙입니다). 물은 뺍니다.
     for key, (name, items) in required.items():
-        if key not in fridge or fridge[key][0] <= 0:
+        stock = stocks.get(key)
+        if not stock:
             details.append(f"{name} 없음")
             if key != "물":
                 missing.append(name)
             continue
         present += 1
-        stock, unit = base_amount(*fridge[key])
-        if any(item.get("amount_value") is None or base_amount(1, item.get("unit"))[1] != unit for item in items):
-            details.append(f"{name} 보유 · 필요량 확인")
-            continue
-        needed = sum(base_amount(item["amount_value"], item["unit"])[0] for item in items)
-        if stock >= needed:
+        available = {}
+        for amount, unit in stock:
+            amount, unit = comparison_amount(amount, unit, key)
+            available[unit] = available.get(unit, 0) + amount
+        needed = {}
+        unknown = []
+        for item in items:
+            measure = recipe_comparison_measure(item, key)
+            if measure is None or measure["unit"] not in available:
+                unknown.append(item.get("amount_raw") or "필요량 확인")
+                continue
+            unit = measure["unit"]
+            needed[unit] = needed.get(unit, 0) + measure["max"]
+        shortages = [(unit, amount - available[unit]) for unit, amount in needed.items()
+                     if amount - available[unit] > 1e-9]
+        if not unknown and not shortages:
             covered += 1
-        else:
-            details.append(f"{name} {needed - stock:g}{unit} 부족")
+        if unknown:
+            saved = ", ".join(f"{amount:g}{unit}" for amount, unit in stock)
+            details.append(f"{name} 보유 {saved} · 필요 {', '.join(unknown)}")
+        if shortages:
+            details.extend(f"{name} {amount:g}{unit} 부족" for unit, amount in shortages)
             if key != "물":
                 missing.append(name)
     total = len(required)

@@ -5,7 +5,7 @@ from zlib import crc32
 
 from .catalog import (_catalog, exclusion_key, get_recipe_record, lookup_substitution, normalize, rank_substitutes,
                       recipe_details, recipe_time, substitution_key)
-from .fridge import compare_recipe_to_fridge
+from .fridge import comparison_amount, compare_recipe_to_fridge, recipe_comparison_measure
 from .difficulty import normalize_difficulty
 from .diet import preferred_minutes
 from .preferences import NEUTRAL_SCORE, cuisine_score
@@ -41,6 +41,16 @@ def recipe_card(recipe_id, session, *, use_fridge=False, fridge=None, include_ti
     substitute_stock = ({substitution_key(name) for name, (amount, _) in session.fridge.items() if amount > 0}
                         if use_fridge else set())
     missing = {exclusion_key(name) for name in fridge["missing"]} if fridge else set()
+    stock_rows = {}
+    if use_fridge:
+        for label, (amount, unit) in session.fridge.items():
+            if amount <= 0:
+                continue
+            key = exclusion_key(label)
+            comparable_amount, comparable_unit = comparison_amount(amount, unit, key)
+            stock_rows.setdefault(key, []).append({
+                "amount": amount, "unit": unit, "comparison_amount": comparable_amount, "comparison_unit": comparable_unit,
+            })
     names = [item["name"] for item in recipe["ingredients"]]
     details = recipe_details(recipe_id)
     for row, item in zip(details["ingredients"], recipe["ingredients"]):
@@ -51,8 +61,8 @@ def recipe_card(recipe_id, session, *, use_fridge=False, fridge=None, include_ti
         row["shop"] = name
         row["stock_key"] = key
         row["measure"] = {field: item.get(field) for field in ("amount_value", "amount_min", "amount_max", "unit")}
-        row["stock"] = [{"amount": amount, "unit": unit} for label, (amount, unit) in session.fridge.items()
-                        if exclusion_key(label) == key] if use_fridge else []
+        row["comparison_measure"] = recipe_comparison_measure(item, key)
+        row["stock"] = stock_rows.get(key, [])
         row["state"] = None if not fridge or key == "물" else \
             "missing" if key in missing else "have" if key in stock else None
         found = lookup_substitution(recipe_id, name)["substitutions"]

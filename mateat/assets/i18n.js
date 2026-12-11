@@ -59,6 +59,7 @@ const I18N = (() => {
     '필요한 조리 도구': 'Tools you’ll need', '인분 줄이기': 'Decrease servings', '인분 늘리기': 'Increase servings',
     '장바구니': 'Cart', '장바구니에 담았어요.': 'Added to your cart.',
     '+ 담기': '+ Add', '부족한 재료 한 번에 담기': 'Add all missing ingredients', '필요량 확인': 'Check amount needed',
+    '보유': 'In fridge', '필요': 'Needed',
     '구매': 'Buy', '삭제': 'Delete', '장바구니가 비어 있어요.': 'Your cart is empty.',
     '전체 선택': 'Select all', '일괄 구매': 'Buy selected', '구매할 재료': 'Ingredients to buy',
     '구매 완료': 'Mark purchased', '구매한 재료': 'Purchased ingredient', '구매 수량': 'Quantity purchased',

@@ -475,9 +475,6 @@ function recipeBookInfo(r) {
 const previewTitle = r => I18N.lang === 'en' ? r.previewEnglishTitle || I18N.cachedEnglish(r.recipe_name) || 'Recipe' : r.recipe_name;
 const recipeServings = r => r.servings?.min > 0 && r.servings.min === r.servings.max ? r.servings.min : null;
 const shortAmount = amount => +amount.toFixed(3);
-function stockMeasure(amount, unit) {
-  return unit === 'kg' ? [amount * 1000, 'g'] : /^(L|l)$/.test(unit) ? [amount * 1000, 'ml'] : [amount, unit];
-}
 function ingredientPlan(r) {
   const base = recipeServings(r);
   const ratio = base ? (r.planServings || base) / base : 1;
@@ -487,20 +484,23 @@ function ingredientPlan(r) {
     const low = m.amount_min ?? m.amount_value, high = m.amount_max ?? m.amount_value;
     const numeric = unit && Number.isFinite(low) && Number.isFinite(high) && low > 0 && high >= low;
     const amount = numeric ? `${shortAmount(low * ratio)}${low === high ? '' : '–' + shortAmount(high * ratio)}${unit}` : g.amount || '';
-    const [needed, baseUnit] = numeric ? stockMeasure(high * ratio, unit) : [null, null];
+    const comparison = g.comparison_measure;
+    const needed = comparison ? comparison.max * ratio : null;
+    const baseUnit = comparison?.unit ?? null;
     const name = g.shop || g.name;
     const key = JSON.stringify([g.stock_key || name, baseUnit]);
     const stock = g.stock || [];
-    const sameUnit = stock.map(s => stockMeasure(s.amount, s.unit)).filter(([, u]) => u === baseUnit);
-    if (!available.has(key)) available.set(key, sameUnit.reduce((sum, [n]) => sum + n, 0));
+    const sameUnit = stock.filter(s => s.comparison_unit === baseUnit);
+    if (!available.has(key)) available.set(key, sameUnit.reduce((sum, s) => sum + s.comparison_amount, 0));
     const before = available.get(key);
-    if (needed !== null) available.set(key, Math.max(0, before - needed));
+    if (needed !== null && !g.optional) available.set(key, Math.max(0, before - needed));
+    const comparable = needed !== null && (sameUnit.length > 0 || !stock.length);
     const shortage = !g.optional && (g.stock_key || name) !== '물'
-      && (needed !== null && (sameUnit.length || !stock.length) ? needed > before : g.state === 'missing');
-    const missing = shortage ? {name, key:g.stock_key || norm(name), unit:needed !== null && (sameUnit.length || !stock.length) ? baseUnit : null,
-      amount:needed !== null && (sameUnit.length || !stock.length) ? shortAmount(needed - before) : null} : null;
+      && (comparable ? needed - before > 1e-9 : !stock.length && g.state === 'missing');
+    const missing = shortage ? {name, key:g.stock_key || norm(name), unit:comparable ? baseUnit : null,
+      amount:comparable ? shortAmount(needed - before) : null} : null;
     return {g, amount, missing: missing?.amount === 0 ? null : missing,
-      checkUnits: numeric && stock.length > 0 && !sameUnit.length};
+      unconfirmedStock: stock.length > 0 && !comparable ? stock.map(s => `${shortAmount(s.amount)}${s.unit}`).join(', ') : ''};
   });
 }
 function recipePrep(r) {
@@ -511,9 +511,9 @@ function recipePrep(r) {
     <header><h4>재료 준비</h4>${base ? `<div class="serving-buttons">
       <button class="ib" data-act="recipeServings" data-d="-1" aria-label="인분 줄이기" ${count <= 1 ? 'disabled' : ''}>−</button>
       <b aria-live="polite">${count}인분</b><button class="ib" data-act="recipeServings" data-d="1" aria-label="인분 늘리기" ${count >= 99 ? 'disabled' : ''}>+</button></div>` : ''}</header>
-    <ul role="list">${rows.map(({g, amount, missing, checkUnits}, i) => `<li><div><b>${esc(g.name)}</b> <span>${esc(amount)}</span>
+    <ul role="list">${rows.map(({g, amount, missing, unconfirmedStock}, i) => `<li><div><b>${esc(g.name)}</b> <span>${esc(amount)}</span>
       ${missing ? `<small>${missing.amount === null ? '필요량 확인' : `부족 ${missing.amount}${esc(missing.unit)}`}</small>` : ''}
-      ${checkUnits ? '<small>냉장고 재료와 단위가 달라요.</small>' : ''}
+      ${unconfirmedStock ? `<small>${I18N.t('보유')} ${esc(unconfirmedStock)} · ${I18N.t('필요')} ${esc(amount || I18N.t('필요량 확인'))}</small>` : ''}
       ${g.substitutes?.length ? `<small>원문 대체재 · ${esc(g.substitutes.join(', '))}</small>` : ''}</div>
       ${missing ? `<button class="btn sm2" data-act="shopAdd" data-index="${i}">+ 담기</button>` : ''}</li>`).join('')}</ul>
     ${rows.some(row => /큰술|작은술|tbsp|tsp/i.test(row.amount)) ? '<div class="unit-help"><button class="btn sm2" data-act="measurement" data-unit="tbsp">큰술</button><button class="btn sm2" data-act="measurement" data-unit="tsp">작은술</button></div>' : ''}
