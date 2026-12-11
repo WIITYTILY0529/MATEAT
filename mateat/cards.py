@@ -5,11 +5,11 @@ from zlib import crc32
 
 from .catalog import (_catalog, exclusion_key, get_recipe_record, lookup_substitution, normalize, rank_substitutes,
                       recipe_details, recipe_time, substitution_key)
-from .fridge import comparison_amount, compare_recipe_to_fridge, recipe_comparison_measure
+from .fridge import comparison_amount, compare_fridge, compare_recipe_to_fridge, recipe_comparison_measure
 from .difficulty import normalize_difficulty
 from .diet import preferred_minutes
 from .preferences import NEUTRAL_SCORE, cuisine_score
-from .recipe_store import RecipeStoreError, recipe_blogger_citations, recipe_time_displays
+from .recipe_store import RecipeStoreError, recipe_blogger_citations, recipe_time_displays, recipes_by_id
 
 HOME_LIMIT = 30
 log = logging.getLogger("mateat")
@@ -169,5 +169,19 @@ def home_rows(session, *, fridge_weight=2, fridge_coverage_offset=0):
     rows.sort(key=lambda item: (-item[0], -item[1]))
     return [row for _, _, row in rows]
 
+def add_fridge_amount_details(rows, session):
+    """표시할 카드만 원문 재료를 조회해 상세와 같은 분량으로 비교합니다."""
+    if not session or not session.signed_in:
+        return
+    matches = {row["recipe_id"]: row["fridge"] for row in rows if row.get("fridge")}
+    if not matches:
+        return
+    for recipe in recipes_by_id(matches, "recipe_id,ingredients:original_record->ingredients"):
+        covered, present, total, details, missing = compare_fridge(recipe, session.fridge)
+        matches[recipe["recipe_id"]].update(covered=covered, present=present, total=total, details=details, missing=missing)
+
+
 def home(session):
-    return add_time_displays(home_rows(session)[:HOME_LIMIT])
+    rows = home_rows(session)[:HOME_LIMIT]
+    add_fridge_amount_details(rows, session)
+    return add_time_displays(rows)

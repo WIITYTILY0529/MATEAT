@@ -1,5 +1,8 @@
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
+from mateat.cards import add_fridge_amount_details
 from mateat.fridge import compare_fridge, recipe_comparison_measure
 
 
@@ -24,6 +27,15 @@ class FridgeUnitTests(unittest.TestCase):
     def test_heaped_spoon_is_not_treated_as_a_level_spoon(self):
         item = {**ingredient("고추장", 1, "T"), "amount_raw": "볼록하게 1T"}
         self.assertIsNone(recipe_comparison_measure(item, "고추장"))
+
+    def test_recommendation_refreshes_quantities_from_the_original_ingredients(self):
+        item = {**ingredient("고추장", 1, "T"), "amount_raw": "볼록하게 1T"}
+        row = {"recipe_id": "recipe", "fridge": {"present": 1, "total": 1, "covered": 1}}
+        session = SimpleNamespace(signed_in=True, fridge={"고추장": (30, "ml")})
+        with patch("mateat.cards.recipes_by_id", return_value=[{"recipe_id": "recipe", "ingredients": [item]}]):
+            add_fridge_amount_details([row], session)
+        self.assertEqual(row["fridge"]["covered"], 0)
+        self.assertEqual(row["fridge"]["details"], ["고추장 보유 30ml · 필요 볼록하게 1T"])
 
     def test_unknown_conversion_shows_both_amounts_without_claiming_shortage(self):
         recipe = {"ingredients": [ingredient("두부", 300, "g"), ingredient("소금", 0.5, "tsp")]}

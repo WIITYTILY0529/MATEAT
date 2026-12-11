@@ -21,6 +21,7 @@ class BrowseWeightTests(unittest.TestCase):
         try:
             with patch.object(cards,'compare_recipe_to_fridge',side_effect=lambda rid,**kw: {'present':shares[rid],'total':(totals or {}).get(rid, 4)}), \
                     patch.object(browse,'browse_categories',return_value={}), \
+                    patch.object(browse,'add_fridge_amount_details'), \
                     patch.object(browse,'add_time_displays',side_effect=lambda rows: rows):
                 return [r['recipe_id'] for r in browse.browse(session, {'fridge': '1' if on else '0'})['recipes']]
         finally:

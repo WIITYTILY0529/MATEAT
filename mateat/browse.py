@@ -1,5 +1,5 @@
 """Recipe browsing uses existing DB classification, profile safety and source/estimated time."""
-from .cards import home_rows, add_time_displays
+from .cards import home_rows, add_fridge_amount_details, add_time_displays
 from .catalog import exclusion_key
 from .errors import InputError
 from .recipe_store import RecipeStoreError, browse_categories, in_filter, query
@@ -35,7 +35,9 @@ def browse(session, params):
             time=row['time'];duration=time['minutes'] if time['time_known'] else facet.get('estimated_cooking_max')
             if type(duration) is not int or duration>minutes:continue
         row['browse_cuisine']=CUISINES.get(culture,'미분류');rows.append(row)
-    page=add_time_displays(rows[offset:offset+24])
+    page=rows[offset:offset+24]
+    add_fridge_amount_details(page, session)
+    page=add_time_displays(page)
     if page and params.get('language') == 'en':
         ids = in_filter(row['recipe_id'] for row in page)
         try:
