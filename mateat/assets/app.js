@@ -2089,6 +2089,17 @@ async function finish() { await busy(async () => {
   const b = c.done.book; c.save = !!(b && b.saved_at); c.rating = (b && b.rating) || 0; c.note = (b && b.note) || ''; c.used = {}; c.err = '';
   go('A8');
 }); if(S.cur==='A8')render(true); }
+function addSetupChoice(draft, key, value) {
+  const entry = value.trim().replace(/\s+/g, ' ');
+  if (!entry) return 'empty';
+  const option = SETUP_PRESET[key].find((item, index) =>
+    item.toLowerCase() === entry.toLowerCase() || SETUP_KO[key][index] === entry) || entry;
+  if (draft[key].some(item => item.toLowerCase() === option.toLowerCase())) return 'duplicate';
+  if (draft[key].length >= 20) return 'limit';
+  draft[key].push(option);
+  if (key in draft.none) draft.none[key] = false;
+  return 'added';
+}
 function editSetup(action, {single, toggle, none, add, remove, value}) {
   if (S.setupBusy) return;
   const draft = S.setupDraft;
@@ -2109,13 +2120,10 @@ function editSetup(action, {single, toggle, none, add, remove, value}) {
   }
   if (action === 'setup-add') {
     const input = $(`[data-custom="${add}"]`);
-    const entry = input.value.trim().replace(/\s+/g, ' ');
-    if (!entry) return;
-    const option = SETUP_PRESET[add].find((item, index) => item.toLowerCase() === entry.toLowerCase() || SETUP_KO[add][index] === entry) || entry;
-    if (draft[add].some(item => item.toLowerCase() === option.toLowerCase())) { toast(setupText('Already added')); return; }
-    if (draft[add].length >= 20) return toast(setupText('You can add up to 20 items.'));
-    draft[add].push(option);
-    if (add in draft.none) draft.none[add] = false;
+    const result = addSetupChoice(draft, add, input.value);
+    if (result === 'empty') return;
+    if (result === 'duplicate') return toast(setupText('Already added'));
+    if (result === 'limit') return toast(setupText('You can add up to 20 items.'));
   }
   render(true);
   if (add) $(`[data-custom="${add}"]`)?.focus({preventScroll:true});
@@ -2239,6 +2247,13 @@ const A = {
   closeTimeInfo(d, trigger) { trigger.closest('dialog').close(); },
   'settings-save'() {
     if(S.photoBusy || !commitCustomTime() || $$('[data-setup-cuisine]',app).some(input=>!input.reportValidity()))return;
+    const foodInput = $('[data-custom="pref"]', app);
+    const foodResult = addSetupChoice(S.setupDraft, 'pref', foodInput?.value || '');
+    if (foodResult === 'limit') {
+      toast(setupText('You can add up to 20 items.'));
+      foodInput.focus();
+      return;
+    }
     const {pref, disliked, cuisines, avail, none, ...profile} = setupPayload();
     if (!profile.name.trim()) { S.setupError = true; render(true); $('#setup-name')?.focus(); return; }
     const extraDiet = profile.diet.filter(value => !SETUP_KO.diet.includes(value));
