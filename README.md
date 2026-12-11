@@ -2,7 +2,7 @@
 
 네이버 메이트 블로그 레시피 **5,624개**를 구조화한 DB를 바탕으로, 내 재료와 상황에 맞는 레시피를 추천하고 조리 과정까지 돕는 대화형 요리 에이전트입니다.
 
-- 배포 주소: https://mateat-chatbot.ai.hy.miwork.ai (VibeHub 비공개 앱)
+- 배포 주소: https://mateat-chatbot.ai.hy.miwork.ai (VibeHub 공개 앱)
 - 실행 환경: Python 3.10 이상, 표준 라이브러리만 사용 (서버에 추가 패키지 없음)
 
 ## 주요 기능
