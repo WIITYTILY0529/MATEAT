@@ -95,7 +95,7 @@ const I18N = (() => {
     '레시피 이름 검색': 'Search by recipe name', '어떤 요리가 생각나세요?': 'What would you like to cook?',
     '검색어 지우기': 'Clear search', '레시피 찾기': 'Find recipes', '요리 카테고리': 'Recipe categories',
     '음식 문화': 'Cuisine', '모든 음식 문화': 'All cuisines', '조리시간': 'Cooking time', '시간 전체': 'Any cooking time',
-    '난이도 전체': 'Any difficulty', '내 재료 우선': 'Prioritize my ingredients',
+    '난이도 전체': 'Any difficulty', '냉장고 ON': 'Fridge ON', '냉장고 OFF': 'Fridge OFF',
     '전체': 'All', '밥·죽': 'Rice & Porridge', '면': 'Noodles', '국·탕': 'Soups', '찌개·전골': 'Stews & Hot Pot',
     '볶음': 'Stir-fries', '조림': 'Braised Dishes', '구이': 'Grilled Dishes', '찜·수육': 'Steamed & Boiled Dishes',
     '튀김': 'Fried Dishes', '전·부침': 'Pan-fried Dishes', '절임·김치': 'Pickles & Kimchi', '소스·양념': 'Sauces & Seasonings',
