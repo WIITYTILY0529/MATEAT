@@ -21,6 +21,10 @@ class FridgeUnitTests(unittest.TestCase):
         self.assertEqual(compare_fridge(recipe, {"대파": (1, "개")})[:3], (1, 1, 1))
         self.assertEqual(recipe_comparison_measure(ingredient("갈비", 1, "대"), "갈비")["unit"], "대")
 
+    def test_heaped_spoon_is_not_treated_as_a_level_spoon(self):
+        item = {**ingredient("고추장", 1, "T"), "amount_raw": "볼록하게 1T"}
+        self.assertIsNone(recipe_comparison_measure(item, "고추장"))
+
     def test_unknown_conversion_shows_both_amounts_without_claiming_shortage(self):
         recipe = {"ingredients": [ingredient("두부", 300, "g"), ingredient("소금", 0.5, "tsp")]}
         result = compare_fridge(recipe, {"두부": (1, "팩"), "소금": (100, "g")})

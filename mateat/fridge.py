@@ -2,6 +2,7 @@
 import math
 from datetime import date
 from decimal import Decimal
+import re
 
 from .errors import InputError
 from .preferences import cuisine_score
@@ -49,6 +50,7 @@ VOLUME_UNITS = {
     "ml": 1, "㎖": 1, "큰술": 15, "tbsp": 15, "tablespoon": 15, "tablespoons": 15,
     "작은술": 5, "tsp": 5, "teaspoon": 5, "teaspoons": 5,
 }
+HEAPED_MEASURE = re.compile(r"볼록|수북|듬뿍|\bheaped\b", re.IGNORECASE)
 
 
 def base_amount(amount, unit):
@@ -80,6 +82,8 @@ def recipe_comparison_measure(item, name):
     if (not isinstance(unit, str) or not unit.strip()
             or any(type(value) not in (int, float) or not 0 < value < 1e9 for value in (low, high))
             or low > high):
+        return None
+    if HEAPED_MEASURE.search(item.get("amount_raw") or ""):
         return None
     low, _ = comparison_amount(low, unit, name)
     high, unit = comparison_amount(high, unit, name)

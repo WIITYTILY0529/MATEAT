@@ -483,7 +483,8 @@ function ingredientPlan(r) {
     const m = g.measure || {}, unit = m.unit;
     const low = m.amount_min ?? m.amount_value, high = m.amount_max ?? m.amount_value;
     const numeric = unit && Number.isFinite(low) && Number.isFinite(high) && low > 0 && high >= low;
-    const amount = numeric ? `${shortAmount(low * ratio)}${low === high ? '' : '–' + shortAmount(high * ratio)}${unit}` : g.amount || '';
+    const amount = ratio === 1 && g.amount ? g.amount
+      : numeric ? `${shortAmount(low * ratio)}${low === high ? '' : '–' + shortAmount(high * ratio)}${unit}` : g.amount || '';
     const comparison = g.comparison_measure;
     const needed = comparison ? comparison.max * ratio : null;
     const baseUnit = comparison?.unit ?? null;
